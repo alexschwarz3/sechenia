@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Golos+Text:wght@400;500;600&family=PT+Serif:ital,wght@1,400;1,700&display=swap">
-<link rel="stylesheet" href="css/style.css?v=9">
+<link rel="stylesheet" href="css/style.css?v=10">
 </head>
 <body>
 <header class="top">
@@ -49,7 +49,8 @@
   <div class="sheet">
     <div class="goalbar">
       <div class="goal-main">
-        <p class="goal-step" id="goal-step"></p>
+        <p class="goal-step"><span id="goal-step"></span><button class="linkbtn" id="btn-cond" aria-expanded="false" aria-controls="cond">Условие ▾</button></p>
+        <div class="cond" id="cond" hidden></div>
         <p class="goal-text" id="goal-text"></p>
         <p class="goal-fb" id="goal-fb" aria-live="polite"></p>
       </div>
@@ -57,6 +58,14 @@
         <button class="btn" id="btn-hint">Подсказка</button>
         <button class="btn" id="btn-undo" title="Ctrl+Z">Отменить</button>
         <button class="btn primary" id="btn-next" hidden>Следующая задача</button>
+        <div class="more-wrap">
+          <button class="btn" id="btn-more" aria-expanded="false" aria-controls="more-menu">Ещё ▾</button>
+          <div class="more-menu" id="more-menu" hidden>
+            <button class="btn ghost" id="btn-step">Сделать шаг за меня</button>
+            <button class="btn ghost" id="btn-reset">Начать заново</button>
+            <button class="btn ghost" id="btn-answer">Показать ответ</button>
+          </div>
+        </div>
       </div>
     </div>
     <canvas id="cv" aria-label="Чертёж многогранника. Нажми две точки, чтобы провести прямую"></canvas>
@@ -82,7 +91,6 @@
       <h2 id="done-title">Сечение построено!</h2>
       <p id="done-text"></p>
     </div>
-    <div class="hint" id="hint" hidden></div>
     <details class="help" id="help">
       <summary>Как управлять</summary>
       <ul>
@@ -96,11 +104,6 @@
     <div id="log-wrap" hidden>
       <p class="eyebrow" style="margin-bottom:4px">Ход построения</p>
       <ol class="log" id="log"></ol>
-    </div>
-    <div class="more">
-      <button class="btn ghost" id="btn-step">Сделать шаг за меня</button>
-      <button class="btn ghost" id="btn-reset">Начать заново</button>
-      <button class="btn ghost" id="btn-answer">Показать ответ</button>
     </div>
   </aside>
 </section>
@@ -171,7 +174,7 @@
 </section>
 </main>
 
-<script src="js/core.js?v=9"></script>
-<script src="js/app.js?v=9"></script>
+<script src="js/core.js?v=10"></script>
+<script src="js/app.js?v=10"></script>
 </body>
 </html>

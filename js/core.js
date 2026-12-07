@@ -186,14 +186,14 @@ function nextAction(st){
     const i=surf[a],j=surf[b],P=st.points[i].p,Q=st.points[j].p;
     if(findLine(st,P,Q)>=0) continue;
     const f=S.faces.find(f=>insideFace(f,P)&&insideFace(f,Q));
-    if(f) return {type:'line',goal:'Соедини две точки сечения, которые лежат в одной грани',args:[i,j],why:`Точки ${pname(st,i)} и ${pname(st,j)} лежат в одной грани ${faceName(f)}. Соедини их: это сторона сечения.`,hl:{points:[i,j],lines:[]}};
+    if(f) return {type:'line',goal:'Соедини две точки сечения в одной грани',args:[i,j],why:`Точки ${pname(st,i)} и ${pname(st,j)} лежат в одной грани ${faceName(f)}. Соедини их: это сторона сечения.`,hl:{points:[i,j],lines:[]}};
   }
   // 2. section line in a face plane meets an edge of that face
   for(const li of alphaLines)for(const fi of lineFaces(li))for(const ei of S.faceEdges[fi]){
     if(ei===li) continue;
     const r=lineInter(st.lines[li],st.lines[ei]);
     if(r.type==='point'&&inSeg(ei,r.p)&&findPoint(st,r.p)<0)
-      return {type:'cross',goal:'Найди, где прямая сечения пересекает ребро той же грани',args:[li,ei],why:`Прямая ${lname(st.lines[li])} лежит в плоскости грани ${faceName(S.faces[fi])} и пересекает ребро ${lname(st.lines[ei])}. Нажми точно туда, где они пересекаются: это вершина сечения.`,hl:{points:[],lines:[li,ei]}};
+      return {type:'cross',goal:'Найди, где прямая сечения пересекает ребро',args:[li,ei],why:`Прямая ${lname(st.lines[li])} лежит в плоскости грани ${faceName(S.faces[fi])} и пересекает ребро ${lname(st.lines[ei])}. Нажми точно туда, где они пересекаются: это вершина сечения.`,hl:{points:[],lines:[li,ei]}};
   }
   // 3. two plane points in one face plane, the line through them hits an edge of that face
   for(let a=0;a<alpha.length;a++)for(let b=a+1;b<alpha.length;b++){
@@ -204,7 +204,7 @@ function nextAction(st){
       if(!inFacePlane(f,P)||!inFacePlane(f,Q)) continue;
       const tmp={p:P,d:norm(sub(Q,P))};
       const hit=S.faceEdges[fi].some(ei=>{const r=lineInter(tmp,st.lines[ei]);return r.type==='point'&&inSeg(ei,r.p)&&findPoint(st,r.p)<0;});
-      if(hit) return {type:'line',goal:'Проведи прямую через две точки, лежащие в плоскости одной грани',args:[i,j],why:`Точки ${pname(st,i)} и ${pname(st,j)} лежат и в плоскости сечения, и в плоскости грани ${faceName(f)}. Проведи прямую ${pname(st,i)}${pname(st,j)}: она пересечёт рёбра этой грани.`,hl:{points:[i,j],lines:[]}};
+      if(hit) return {type:'line',goal:'Проведи прямую через две точки одной плоскости',args:[i,j],why:`Точки ${pname(st,i)} и ${pname(st,j)} лежат и в плоскости сечения, и в плоскости грани ${faceName(f)}. Проведи прямую ${pname(st,i)}${pname(st,j)}: она пересечёт рёбра этой грани.`,hl:{points:[i,j],lines:[]}};
     }
   }
   // 4. parallel faces
@@ -217,7 +217,7 @@ function nextAction(st){
         if(!insideFace(G,P)) continue;
         if(alphaLines.some(k=>onLine(st.lines[k],P)&&inFacePlane(G,add(st.lines[k].p,st.lines[k].d))&&inFacePlane(G,st.lines[k].p))) continue;
         if(findLine(st,P,add(P,st.lines[li].d))>=0) continue;
-        return {type:'par',goal:'Используй параллельные грани: проведи прямую, параллельную стороне сечения',args:[i,li],why:`Грани ${faceName(F)} и ${faceName(G)} параллельны, а плоскость пересекает параллельные плоскости по параллельным прямым. Через ${pname(st,i)} проведи прямую, параллельную ${lname(st.lines[li])}.`,hl:{points:[i],lines:[li]}};
+        return {type:'par',goal:'Проведи параллельную в параллельной грани',args:[i,li],why:`Грани ${faceName(F)} и ${faceName(G)} параллельны, а плоскость пересекает параллельные плоскости по параллельным прямым. Через ${pname(st,i)} проведи прямую, параллельную ${lname(st.lines[li])}.`,hl:{points:[i],lines:[li]}};
       }
     }
   }
@@ -236,8 +236,8 @@ function nextAction(st){
     const X=lname(st.lines[best.li]),E=lname(st.lines[best.ei]),F=faceName(S.faces[best.fi]);
     // the trace takes two moves, like on paper: first extend the edge, then mark the crossing
     if(!st.ext.includes(st.lines[best.ei].edge))
-      return {type:'ext',goal:'Продли ребро, которое лежит в одной плоскости с прямой сечения',args:[best.ei],why:`Прямая ${X} лежит в плоскости грани ${F}. В этой же плоскости лежит ребро ${E}, и они не параллельны, но встречаются за пределами грани. Продли ребро ${E}: нажми на него.`,hl:{points:[],lines:[best.li,best.ei]}};
-    return {type:'cross',trace:true,goal:'Найди, где продолжение ребра пересекает прямую сечения',args:[best.li,best.ei],why:`Продолжение ребра ${E} и прямая ${X} лежат в одной плоскости ${F}, значит, пересекаются. Нажми туда, где они встречаются. Эта точка лежит и в плоскости грани ${faceName(best.G)}, через неё можно перейти в соседнюю грань.`,hl:{points:[],lines:[best.li,best.ei]}};
+      return {type:'ext',goal:'Продли ребро из плоскости прямой сечения',args:[best.ei],why:`Прямая ${X} лежит в плоскости грани ${F}. В этой же плоскости лежит ребро ${E}, и они не параллельны, но встречаются за пределами грани. Продли ребро ${E}: нажми на него.`,hl:{points:[],lines:[best.li,best.ei]}};
+    return {type:'cross',trace:true,goal:'Найди, где продолжение ребра встречает прямую',args:[best.li,best.ei],why:`Продолжение ребра ${E} и прямая ${X} лежат в одной плоскости ${F}, значит, пересекаются. Нажми туда, где они встречаются. Эта точка лежит и в плоскости грани ${faceName(best.G)}, через неё можно перейти в соседнюю грань.`,hl:{points:[],lines:[best.li,best.ei]}};
   }
   return null;
 }

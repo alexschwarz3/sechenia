@@ -18,7 +18,6 @@ function loadTask(given){
   sel=null;undo=[];stepsDone=0;hintHL=null;solved=false;revealed=false;
   yaw=VIEW0.yaw;pitch=VIEW0.pitch;zoom=1;fitSc=null;
   setFeedback('',mode==='guide'?'':'Строй сечение сам. Когда найдёшь все вершины, оно закрасится.');
-  $('hint').hidden=true;
   recompute();renderAll();
 }
 function newTask(){presetKey='';presetTitle='';loadTask(makeTask(solidKey,level));}
@@ -55,16 +54,16 @@ function build(fn,byMe){
   const snap=snapshot(),before=expected;
   const res=fn();
   if(!res.ok){setFeedback('err',res.msg);renderAll();return false;}
-  undo.push(snap);hintHL=null;$('hint').hidden=true;
+  undo.push(snap);hintHL=null;hover=null;hoverCross=null;
   const newPts=st.points.slice(snap.np),newLines=st.lines.slice(snap.nl);
   const useful=newPts.some(q=>onPlane(st,q.p))||newLines.some(l=>onPlane(st,l.p)&&onPlane(st,add(l.p,l.d)));
   if(byMe){stepsDone++;setFeedback('ok','Сделано за тебя. '+res.msg);}
   else if(targetMet(before)){stepsDone++;setFeedback('ok','Верно! '+res.msg);}
-  else if(useful){stepsDone++;setFeedback('ok','Так тоже можно. '+res.msg);}
+  else if(useful){stepsDone++;setFeedback('ok','Верно! '+res.msg);}
   else if(st.ext.length>snap.ext.length)setFeedback(mode==='guide'?'warn':'',res.msg+(mode==='guide'?' Но сейчас это ребро не помогает. Продлевать стоит ребро, которое лежит в одной плоскости с уже построенной прямой сечения.':''));
   else setFeedback('warn',res.msg+' Но к сечению это не приближает: построение не лежит в его плоскости.');
   recompute();
-  if(solved)setFeedback('ok',`Готово! Сечение — ${POLY_NAMES[st.truth.length]||'многоугольник'} ${sectionName(st)}.`);
+  if(solved)setFeedback('ok',`Готово! Сечение — ${polyTitle()}.`);
   renderAll();return true;
 }
 function tryLine(i,j){
@@ -105,7 +104,7 @@ function crossingAt(x,y,radius){
     if(t<0||t>1||v<0||v>1)continue;
     const cx=p.a[0]+r[0]*t,cy=p.a[1]+r[1]*t,d=Math.hypot(cx-x,cy-y);
     // crossings that sit on an existing point are just that point
-    if(d<bd&&!screenPts.some(s=>Math.hypot(s.x-cx,s.y-cy)<6)){bd=d;best={pair:[p.i,q.i],x:cx,y:cy};}
+    if(d<bd&&!screenPts.some(s=>Math.hypot(s.x-cx,s.y-cy)<6)){bd=d;best={pair:[p.i,q.i],x:cx,y:cy,d};}
   }
   return best;
 }
@@ -125,9 +124,11 @@ function toggleExt(li){
   setFeedback('',`Продолжение ребра ${lname(l)} убрано.`);recompute();renderAll();
 }
 function onTap(hit,x,y,touch){
-  if(!hit||hit.t==='l'){
-    const cr=crossingAt(x,y,touch?18:11);
-    if(cr)return tapCrossing(cr);
+  hover=null;hoverCross=null;
+  const cr=crossingAt(x,y,touch?18:11);
+  if(cr){
+    const pd=hit&&hit.t==='p'?Math.hypot(screenPts[hit.i].x-x,screenPts[hit.i].y-y):Infinity;
+    if(cr.d<pd)return tapCrossing(cr);
   }
   if(!hit){sel=null;renderAll();return;}
   if(hit.t==='p'){
@@ -152,6 +153,10 @@ function ratioText(g){
   return `∈ ${fmt(a)}${fmt(b)}, ${fmt(a)}${g.name} : ${g.name}${fmt(b)} = ${p} : ${q-p}`;
 }
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function polyTitle(){
+  const kind=POLY_NAMES[st.truth.length]||'многоугольник',nm=sectionName(st);
+  return nm.includes('?')?kind:`${kind} ${nm}`;
+}
 function renderPanel(){
   $('solid-title').textContent=(presetTitle?presetTitle+' · ':'')+fmt(SOLID_DEFS[solidKey].title);
   $('givens').innerHTML=st.given.map(g=>`<span class="math"><b>${g.name}</b> ${esc(ratioText(g))}</span>`).join('');
@@ -161,7 +166,8 @@ function renderPanel(){
     $('stepper').innerHTML=Array.from({length:totalSteps},(_,k)=>`<i class="${k<stepsDone?'on':k===stepsDone?'now':''}"></i>`).join('');
   }
   // the current goal and the answer to the last action sit right above the drawing
-  $('goal-step').textContent=solved?(revealed?'Ответ':'Готово'):guide?`Шаг ${Math.min(stepsDone+1,totalSteps)} из ${totalSteps}`:'Свободный режим';
+  $('goal-step').textContent=(presetTitle?presetTitle+' · ':'')+(solved?(revealed?'Ответ':'Готово'):guide?`Шаг ${Math.min(stepsDone+1,totalSteps)} из ${totalSteps}`:'Свободный режим');
+  $('cond').innerHTML=$('givens').innerHTML;
   $('goal-text').textContent=solved?(revealed?'Ответ показан':'Сечение построено!')
     :guide?(expected?expected.goal:'Попробуй вспомогательную прямую или посмотри ответ'):'Построй сечение плоскостью KLM';
   const f=$('goal-fb');f.className='goal-fb'+(fb.kind?' '+fb.kind:'');f.textContent=fb.text;
@@ -169,7 +175,7 @@ function renderPanel(){
   $('done').hidden=!solved;
   if(solved){
     $('done-title').textContent=revealed?'Ответ показан':'Сечение построено!';
-    $('done-text').textContent=`${(POLY_NAMES[st.truth.length]||'многоугольник').replace(/^./,c=>c.toUpperCase())} ${sectionName(st)}. Решено задач: ${solvedCount}.`;
+    $('done-text').textContent=`${polyTitle().replace(/^./,c=>c.toUpperCase())}. Решено задач: ${solvedCount}.`;
   }
   $('log').innerHTML=st.log.map(s=>`<li>${esc(s)}</li>`).join('');
   $('log-wrap').hidden=!st.log.length;
@@ -286,12 +292,26 @@ function draw(){
     if(isSel('p',i)||isHint('p',i)){ctx.beginPath();ctx.arc(s[0],s[1],11,0,Math.PI*2);ctx.strokeStyle=isSel('p',i)?C.accent:C.hint;ctx.lineWidth=2.4;ctx.stroke();}
   });
   if(revealed)st.truth.forEach(t=>{if(findPoint(st,t)<0){const s=P(t);ctx.beginPath();ctx.arc(s[0],s[1],5,0,Math.PI*2);ctx.fillStyle=C.section;ctx.fill();}});
-  st.points.forEach((q,i)=>{
-    const s=[screenPts[i].x,screenPts[i].y];
-    let dx=s[0]-cen[0],dy=s[1]-cen[1];const dl=Math.hypot(dx,dy)||1;dx/=dl;dy/=dl;
+  // labels: given and built points first, each tries several spots around its dot and takes the first free one
+  const placed=[],rank={given:0,built:1,vertex:2};
+  const order=st.points.map((q,i)=>i).sort((a,b)=>rank[st.points[a].kind]-rank[st.points[b].kind]);
+  const OFFS=[0,0.7,-0.7,1.4,-1.4,2.1,-2.1,Math.PI];
+  for(const i of order){
+    const q=st.points[i],s=screenPts[i];
+    const base=Math.atan2(s.y-cen[1],s.x-cen[0]);
+    let pos=null;
+    for(const r of [16,24])for(const o of OFFS){
+      if(pos)break;
+      const lx=s.x+Math.cos(base+o)*r,ly=s.y+Math.sin(base+o)*r;
+      const hitsLabel=placed.some(b=>Math.abs(b.x-lx)<20&&Math.abs(b.y-ly)<17);
+      const hitsDot=screenPts.some(p=>p.i!==i&&Math.hypot(p.x-lx,p.y-ly)<10);
+      if(!hitsLabel&&!hitsDot)pos={x:lx,y:ly};
+    }
+    if(!pos)pos={x:s.x+Math.cos(base)*16,y:s.y+Math.sin(base)*16};
+    placed.push(pos);
     const col=q.kind==='vertex'?C.ink:q.kind==='given'?C.given:C.built;
-    drawLabel(q.name,s[0]+dx*16,s[1]+dy*16,truthIdx.has(i)?C.section:col,C.paper);
-  });
+    drawLabel(q.name,pos.x,pos.y,truthIdx.has(i)?C.section:col,C.paper);
+  }
   if(mouse&&(hoverCross||(hover&&hover.t==='l'))){
     let txt;
     if(hoverCross)txt=`${lname(st.lines[hoverCross.pair[0]])} и ${lname(st.lines[hoverCross.pair[1]])} — нажми, чтобы отметить пересечение`;
@@ -335,7 +355,7 @@ cv.addEventListener('pointermove',e=>{
   if(down){
     const dx=e.offsetX-down.x,dy=e.offsetY-down.y;
     if(Math.hypot(dx,dy)>(down.touch?8:5))down.moved=true;
-    if(down.moved){yaw=down.yaw+dx*0.009;pitch=Math.max(-1.3,Math.min(1.3,down.pitch+dy*0.009));cv.style.cursor='grabbing';draw();}
+    if(down.moved){yaw=down.yaw+dx*0.006;pitch=Math.max(-1.3,Math.min(1.3,down.pitch+dy*0.006));cv.style.cursor='grabbing';draw();}
     return;
   }
   const h=hitTest(e.offsetX,e.offsetY,false);
@@ -363,26 +383,32 @@ $('btn-zin').onclick=()=>setZoom(zoom*1.25);
 $('btn-zout').onclick=()=>setZoom(zoom/1.25);
 $('btn-view').onclick=()=>{yaw=VIEW0.yaw;pitch=VIEW0.pitch;zoom=1;draw();};
 $('btn-undo').onclick=doUndo;
+// the hint is shown in the goal bar, right where the student is already looking
 $('btn-hint').onclick=()=>{
-  const h=$('hint');h.hidden=false;
-  if(!expected){h.textContent='Стандартного шага не нашлось. Попробуй вспомогательную прямую или посмотри ответ.';hintHL=null;}
-  else{h.textContent=expected.why;hintHL=expected.hl;}
-  draw();
+  if(!expected){setFeedback('hint','Стандартного шага не нашлось. Попробуй вспомогательную прямую или посмотри ответ.');hintHL=null;}
+  else{setFeedback('hint',expected.why);hintHL=expected.hl;}
+  renderAll();
 };
+const moreMenu=$('more-menu');
+const closeMore=()=>{moreMenu.hidden=true;$('btn-more').setAttribute('aria-expanded','false');};
+$('btn-more').onclick=e=>{e.stopPropagation();moreMenu.hidden=!moreMenu.hidden;$('btn-more').setAttribute('aria-expanded',!moreMenu.hidden);};
+document.addEventListener('click',e=>{if(!moreMenu.hidden&&!moreMenu.contains(e.target)&&e.target!==$('btn-more'))closeMore();});
 $('btn-step').onclick=()=>{
+  closeMore();
   if(!expected){$('btn-hint').click();return;}
-  const a=expected;build(()=>runAction(st,a),true);
-  const h=$('hint');h.hidden=false;h.textContent='Почему так: '+a.why;
+  const a=expected;
+  if(build(()=>runAction(st,a),true)&&!solved){setFeedback('ok','Сделано за тебя. '+a.why);renderAll();}
 };
-$('btn-reset').onclick=()=>{loadTask(st.given);setFeedback('','Чертёж очищен, задача та же.');renderPanel();};
-$('btn-answer').onclick=()=>{revealed=true;solved=true;expected=null;renderAll();};
-$('btn-next').onclick=newTask;
+$('btn-reset').onclick=()=>{closeMore();loadTask(st.given);setFeedback('','Чертёж очищен, задача та же.');renderPanel();};
+$('btn-answer').onclick=()=>{closeMore();revealed=true;solved=true;expected=null;setFeedback('','');renderAll();};
+$('btn-next').onclick=()=>{newTask();if(document.activeElement)document.activeElement.blur();};
+$('btn-cond').onclick=()=>{const c=$('cond');c.hidden=!c.hidden;$('btn-cond').setAttribute('aria-expanded',!c.hidden);$('btn-cond').textContent=c.hidden?'Условие ▾':'Условие ▴';};
 document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{mode=b.dataset.mode;store.set('sech-mode',mode);setFeedback('',mode==='guide'?'Режим по шагам: на каждом шаге — одна подсказка-цель.':'Свободный режим: строй как хочешь, проверка автоматическая.');renderAll();});
 const menu=$('menu');
 $('btn-menu').onclick=e=>{e.stopPropagation();menu.hidden=!menu.hidden;$('btn-menu').setAttribute('aria-expanded',!menu.hidden);};
 document.addEventListener('click',e=>{if(!menu.hidden&&!menu.contains(e.target)&&e.target!==$('btn-menu')){menu.hidden=true;$('btn-menu').setAttribute('aria-expanded','false');}});
-document.querySelectorAll('[data-solid]').forEach(b=>b.onclick=()=>{solidKey=b.dataset.solid;store.set('sech-solid',solidKey);newTask();});
-document.querySelectorAll('[data-level]').forEach(b=>b.onclick=()=>{level=+b.dataset.level;store.set('sech-level',level);newTask();});
+document.querySelectorAll('[data-solid]').forEach(b=>b.onclick=()=>{solidKey=b.dataset.solid;store.set('sech-solid',solidKey);newTask();menu.hidden=true;});
+document.querySelectorAll('[data-level]').forEach(b=>b.onclick=()=>{level=+b.dataset.level;store.set('sech-level',level);newTask();menu.hidden=true;});
 document.querySelectorAll('[data-preset]').forEach(b=>b.onclick=()=>{loadPreset(b.dataset.preset);menu.hidden=true;});
 $('btn-new').onclick=()=>{newTask();menu.hidden=true;};const help=$('help');
 if(store.get('sech-help-seen','')!=='1')help.open=true;
@@ -390,7 +416,7 @@ help.addEventListener('toggle',()=>{if(!help.open)store.set('sech-help-seen','1'
 document.addEventListener('keydown',e=>{
   if(e.target.closest&&e.target.closest('input,select,textarea'))return;
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();doUndo();return;}
-  if(e.key==='Escape'){sel=null;menu.hidden=true;renderAll();}
+  if(e.key==='Escape'){sel=null;menu.hidden=true;closeMore();renderAll();}
   if(e.key==='h'||e.key==='р')$('btn-hint').click();
   if(e.key==='+'||e.key==='=')setZoom(zoom*1.25);
   if(e.key==='-')setZoom(zoom/1.25);
@@ -402,6 +428,7 @@ function route(){
   const theory=location.hash==='#theory';
   $('view-train').hidden=theory;$('view-theory').hidden=!theory;
   $('tab-train').setAttribute('aria-pressed',!theory);$('tab-theory').setAttribute('aria-pressed',theory);
+  window.scrollTo(0,0);
   if(!theory)requestAnimationFrame(draw);
 }
 $('tab-train').onclick=()=>{history.replaceState(null,'',location.pathname+location.search);route();};

@@ -59,11 +59,15 @@ button:focus-visible,select:focus-visible,summary:focus-visible{outline:2px soli
 .chip[aria-pressed="true"]{background:var(--chip);border-color:var(--accent);color:var(--accent);font-weight:600}
 
 /* trainer layout */
-.trainer{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px;padding-bottom:20px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.trainer{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px;align-items:start;padding-bottom:16px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 @media (max-width:860px){.trainer{grid-template-columns:minmax(0,1fr)}}
+/* desktop: the sheet is exactly one window tall, the drawing takes what the goal bar leaves */
+.sheet{display:flex;flex-direction:column;height:calc(100vh - 84px);min-height:460px}
+.sheet #cv{flex:1 1 0;min-height:0}
+/* phone: the sheet fills the screen below the header, so zoom buttons are always on screen */
+@media (max-width:860px){.sheet{height:calc(100vh - 124px);height:calc(100svh - 124px);min-height:440px}}
 .sheet{overscroll-behavior:contain;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;position:relative;background-color:var(--paper);background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:20px 20px;border:1px solid var(--border);border-radius:14px;overflow:hidden}
-#cv{display:block;width:100%;height:min(calc(100vh - 190px),760px);min-height:380px;touch-action:none;cursor:grab}
-@media (max-width:860px){#cv{height:62vh;min-height:340px}}
+#cv{display:block;width:100%;touch-action:none;cursor:grab}
 #cv.pick{cursor:pointer}
 /* current goal + answer to the last action, always visible above the drawing */
 .goalbar{display:flex;gap:10px 14px;align-items:center;flex-wrap:wrap;padding:12px 14px;background:var(--panel);border-bottom:1px solid var(--border)}
@@ -73,14 +77,36 @@ button:focus-visible,select:focus-visible,summary:focus-visible{outline:2px soli
 /* reserved heights: messages of different length must not push the drawing up and down */
 .goal-text{min-height:2.6em}
 .goal-fb{margin:2px 0 0;font-size:14.5px;line-height:1.4;min-height:2.8em}
-@media (max-width:600px){.goal-fb{min-height:4.2em}}
 .goal-fb.ok{color:var(--ok)} .goal-fb.err{color:var(--err)}
+.goal-fb.hint{border-left:3px solid var(--hint);padding-left:9px}
 .goal-actions{display:flex;gap:8px;flex-wrap:wrap}
+.linkbtn{border:0;background:none;color:var(--accent);font-size:12px;font-weight:600;padding:0 0 0 10px;cursor:pointer;min-height:24px}
+@media (min-width:861px){.linkbtn{display:none}}
+.cond{display:flex;flex-wrap:wrap;gap:2px 14px;font-family:var(--f-math);font-style:italic;font-size:15px;margin:2px 0 4px}
+.cond b{color:var(--given)}
+.more-wrap{position:relative}
+.more-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:15;background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:6px;display:flex;flex-direction:column;min-width:220px;box-shadow:0 10px 28px rgba(10,20,40,.18)}
+.more-menu .btn{justify-content:flex-start;min-height:44px;font-size:14.5px;color:var(--ink)}
 @media (max-width:600px){
   .goalbar{padding:10px 12px}
   .goal-text{font-size:15.5px}
   .goal-actions{width:100%}
-  .goal-actions .btn{flex:1}
+  .goal-actions>.btn,.more-wrap{flex:1}
+  .more-wrap .btn{width:100%}
+  .goal-actions .btn{min-height:44px}
+}
+/* phone held sideways: drawing on the left at full height, panel on the right */
+@media (orientation:landscape) and (max-height:520px){
+  .trainer{grid-template-columns:minmax(0,1fr) 280px;gap:10px}
+  .top{padding-block:6px}
+  .sheet{height:calc(100vh - 70px);min-height:0}
+  .sheet-foot{display:none}
+  .goalbar{padding:6px 10px;gap:6px}
+  .goal-text{font-size:14px;min-height:0}
+  .goal-fb{min-height:0;font-size:13px}
+  .goal-actions .btn{min-height:36px;padding:6px 10px}
+  .linkbtn{display:none}
+  .panel{max-height:calc(100vh - 70px)}
 }
 .givens{display:flex;flex-direction:column;gap:2px;margin-top:6px;font-family:var(--f-math);font-style:italic;font-size:16px}
 .givens b{color:var(--given)}
@@ -91,7 +117,14 @@ button:focus-visible,select:focus-visible,summary:focus-visible{outline:2px soli
 
 /* side panel */
 .panel{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:14px;align-self:start}
-@media (min-width:861px){.panel{position:sticky;top:12px}}
+@media (min-width:861px){.panel{position:sticky;top:12px;max-height:calc(100vh - 84px);overflow:auto}}
+@media (orientation:landscape) and (max-height:520px){.panel{position:sticky;top:6px;overflow:auto;padding:12px}}
+@media (max-width:600px){
+  .top{gap:8px;padding-block:8px}
+  .logo{font-size:17px}
+  .seg button{padding:6px 9px;font-size:13px}
+  #btn-menu{padding:6px 10px;min-height:36px}
+}
 .eyebrow{font-size:12px;font-weight:600;color:var(--muted);margin:0}
 .solid-title{font-family:var(--f-display);font-weight:500;font-size:15px;margin:2px 0 0}
 .stepper{display:flex;gap:4px}
