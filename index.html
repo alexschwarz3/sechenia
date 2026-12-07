@@ -9,17 +9,18 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Golos+Text:wght@400;500;600&family=PT+Serif:ital,wght@1,400;1,700&display=swap">
-<link rel="stylesheet" href="css/style.css?v=11">
+<link rel="stylesheet" href="css/style.css?v=13">
 </head>
 <body>
 <header class="top">
   <p class="logo">Сечения<span>.</span></p>
   <div class="seg" role="group" aria-label="Раздел">
-    <button id="tab-train" aria-pressed="true">Тренажёр</button>
-    <button id="tab-theory" aria-pressed="false">Как строить</button>
+    <button id="tab-learn" aria-pressed="false">Обучение</button>
+    <button id="tab-train" aria-pressed="true">Практика</button>
+    <button id="tab-theory" aria-pressed="false">Теория</button>
   </div>
   <span class="spacer"></span>
-  <div class="seg" role="group" aria-label="Режим">
+  <div class="seg" role="group" aria-label="Режим" id="mode-seg">
     <button data-mode="guide" aria-pressed="true">По шагам</button>
     <button data-mode="free" aria-pressed="false">Сам</button>
   </div>
@@ -45,6 +46,21 @@
 </header>
 
 <main>
+<section id="view-learn" class="learn" hidden>
+  <div class="learn-head">
+    <div>
+      <h1 class="learn-title">Курс по сечениям</h1>
+      <p class="learn-sub">10 коротких уроков: от вращения куба до задания из контрольной. В каждом уроке — правило и задача, которую ты строишь сам.</p>
+    </div>
+    <div class="learn-side">
+      <p class="learn-progress" id="learn-progress"></p>
+      <div class="progress"><i id="learn-bar"></i></div>
+      <button class="btn primary" id="learn-cta">Начать первый урок</button>
+    </div>
+  </div>
+  <div id="learn-list"></div>
+</section>
+
 <section id="view-train" class="trainer">
   <div class="sheet">
     <div class="goalbar">
@@ -64,6 +80,7 @@
             <button class="btn ghost" id="btn-step">Сделать шаг за меня</button>
             <button class="btn ghost" id="btn-reset">Начать заново</button>
             <button class="btn ghost" id="btn-answer">Показать ответ</button>
+            <button class="btn ghost" id="btn-exit" hidden>Выйти к урокам</button>
           </div>
         </div>
       </div>
@@ -75,6 +92,18 @@
       <button class="btn" id="btn-view" aria-label="Вернуть вид" title="Вернуть вид (0)">⟲</button>
     </div>
     <div class="sheet-foot">Тяни, чтобы вращать · колесо или два пальца — масштаб</div>
+    <div class="tour" id="lcard" hidden role="dialog" aria-modal="true" aria-labelledby="lcard-title">
+      <div class="tour-card lcard">
+        <p class="tour-count" id="lcard-count"></p>
+        <h2 class="tour-title" id="lcard-title"></h2>
+        <div class="tour-text" id="lcard-text"></div>
+        <div class="tour-nav">
+          <button class="btn ghost" id="lcard-alt"></button>
+          <span style="flex:1"></span>
+          <button class="btn primary" id="lcard-go"></button>
+        </div>
+      </div>
+    </div>
     <div class="tour" id="tour" hidden role="dialog" aria-modal="true" aria-labelledby="tour-title">
       <div class="tour-card">
         <div class="tour-pic" id="tour-pic" aria-hidden="true"></div>
@@ -96,10 +125,10 @@
       <span><b>Как управлять</b><br><small>Короткая инструкция: 5 карточек, меньше минуты</small></span>
     </button>
     <div>
-      <p class="eyebrow">Задача</p>
+      <p class="eyebrow" id="eyebrow-task">Задача</p>
       <p class="solid-title" id="solid-title"></p>
       <div class="givens" id="givens"></div>
-      <p style="margin:4px 0 0">Построй сечение плоскостью <span class="math">KLM</span>.</p>
+      <p style="margin:4px 0 0" id="task-plane">Построй сечение плоскостью <span class="math">KLM</span>.</p>
     </div>
     <div id="stepper-wrap">
       <div class="stepper" id="stepper"></div>
@@ -181,7 +210,8 @@
 </section>
 </main>
 
-<script src="js/core.js?v=11"></script>
-<script src="js/app.js?v=11"></script>
+<script src="js/lessons.js?v=13"></script>
+<script src="js/core.js?v=13"></script>
+<script src="js/app.js?v=13"></script>
 </body>
 </html>

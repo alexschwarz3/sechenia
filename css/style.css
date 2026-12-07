@@ -199,3 +199,28 @@ details.help ul{margin:8px 0 0;padding-left:18px;display:flex;flex-direction:col
 @keyframes t-fade{0%,30%{opacity:0}60%,100%{opacity:1}}
 .t-pop{animation:t-pop 2.6s ease-out infinite;transform-box:fill-box;transform-origin:center}
 @media (prefers-reduced-motion: reduce){.t-hand,.t-cube,.t-draw,.t-tap,.t-pop,.t-fade{animation:none}.t-draw{stroke-dashoffset:0}.t-pop{transform:none}}
+
+/* course map */
+.learn{max-width:1000px;padding-bottom:40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:18px}
+.learn-head{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:16px 28px;align-items:end;background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:22px}
+@media (max-width:720px){.learn-head{grid-template-columns:minmax(0,1fr)}}
+.learn-title{margin:0 0 6px;font-family:var(--f-display);font-weight:700;font-size:clamp(24px,4vw,34px);line-height:1.1;letter-spacing:-.01em}
+.learn-sub{margin:0;color:var(--muted);max-width:56ch}
+.learn-side{display:flex;flex-direction:column;gap:8px}
+.learn-progress{margin:0;font-weight:600;font-size:14px}
+.progress{height:8px;border-radius:4px;background:var(--chip);overflow:hidden}
+.progress i{display:block;height:100%;width:0;background:var(--ok);border-radius:4px;transition:width .4s}
+.learn-side .btn{min-height:46px}
+.learn-mod{margin:6px 0 0;font-family:var(--f-display);font-weight:500;font-size:16px}
+.learn-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:10px}
+.lesson-card{position:relative;display:flex;gap:12px;align-items:flex-start;text-align:left;border:1px solid var(--border);background:var(--panel);border-radius:14px;padding:14px;cursor:pointer;min-height:76px}
+.lesson-card:hover{border-color:var(--muted)}
+.lesson-card.is-next{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.lesson-num{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--chip);font-family:var(--f-display);font-weight:600;font-size:14px}
+.lesson-card.is-done .lesson-num{background:var(--ok);color:var(--accent-ink)}
+.lesson-card.is-next .lesson-num{background:var(--accent);color:var(--accent-ink)}
+.lesson-body{display:flex;flex-direction:column;gap:3px;padding-right:56px}
+.lesson-body small{color:var(--muted);font-size:13px;line-height:1.35}
+.lesson-badge{position:absolute;top:12px;right:12px;font-size:12px;font-weight:600;color:var(--accent)}
+.lcard .tour-text p{margin:0 0 8px}
+.lcard .tour-text p:last-child{margin:0}

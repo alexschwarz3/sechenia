@@ -12,6 +12,9 @@ let yaw=VIEW0.yaw,pitch=VIEW0.pitch,zoom=1,hover=null,mouse=null;
 let screenLines=[],screenPts=[],hoverCross=null;
 let fitSc=null,fitW=0,fitH=0,fitAnim=false;
 let solvedCount=+store.get('sech-solved','0')||0;
+let lesson=null; // {i, def, step, finished}
+const strict=()=>!!lesson||mode==='guide';
+const lessonsDone=()=>{try{return JSON.parse(store.get('sech-lessons','[]'))||[];}catch(e){return [];}};
 // ---------- task lifecycle ----------
 function loadTask(given){
   st=newState(SOLIDS[solidKey],given);
@@ -27,6 +30,12 @@ function loadPreset(key){
   loadTask(pr.given());
 }
 function recompute(){
+  if(lesson){
+    const s=curStep();
+    expected=s&&s.type==='solve'&&!isSolved(st)?nextAction(st):null;
+    if(expected){const rem=remainingSteps(st);totalSteps=stepsDone+(rem>0?rem:1);}
+    solved=lesson.finished;return;
+  }
   if(isSolved(st)){
     expected=null;totalSteps=stepsDone;
     if(!solved){solved=true;if(!revealed){solvedCount++;store.set('sech-solved',solvedCount);}}
@@ -60,27 +69,30 @@ function build(fn,byMe){
   if(byMe){stepsDone++;setFeedback('ok','Сделано за тебя. '+res.msg);}
   else if(targetMet(before)){stepsDone++;setFeedback('ok','Верно! '+res.msg);}
   else if(useful){stepsDone++;setFeedback('ok','Верно! '+res.msg);}
-  else if(st.ext.length>snap.ext.length)setFeedback(mode==='guide'?'warn':'',res.msg+(mode==='guide'?' Но сейчас это ребро не помогает. Продлевать стоит ребро, которое лежит в одной плоскости с уже построенной прямой сечения.':''));
+  else if(st.ext.length>snap.ext.length)setFeedback(strict()?'warn':'',res.msg+(strict()?' Но сейчас это ребро не помогает. Продлевать стоит ребро, которое лежит в одной плоскости с уже построенной прямой сечения.':''));
   else setFeedback('warn',res.msg+' Но к сечению это не приближает: построение не лежит в его плоскости.');
   recompute();
-  if(solved)setFeedback('ok',`Готово! Сечение — ${polyTitle()}.`);
+  if(lesson&&lessonCheck('build'))return true;
+  if(solved&&!lesson)setFeedback('ok',`Готово! Сечение — ${polyTitle()}.`);
   renderAll();return true;
 }
 function tryLine(i,j){
   const P=st.points[i],Q=st.points[j];
-  if(mode==='guide'){
+  if(strict()){
     for(const X of [P,Q]) if(!onPlane(st,X.p)){
       setFeedback('err',`Точка ${fmt(X.name)} не лежит в плоскости сечения. Прямые строим через точки сечения: данные или уже найденные.`);return renderAll();
     }
     if(!sharedPlanes(st,P.p,Q.p).length){
-      setFeedback('err',`${fmt(P.name)} и ${fmt(Q.name)} не лежат в одной грани. Прямая ${fmt(P.name)}${fmt(Q.name)} прошла бы внутри фигуры, по граням её не провести.`);return renderAll();
+      setFeedback('err',`${fmt(P.name)} и ${fmt(Q.name)} не лежат в одной грани. Прямая ${fmt(P.name)}${fmt(Q.name)} прошла бы внутри фигуры, по граням её не провести.`);
+      if(lessonCheck('reject'))return;
+      return renderAll();
     }
   }
   build(()=>addLine(st,i,j));
 }
 function tryPar(i,li){
   const P=st.points[i],l=st.lines[li];
-  if(mode==='guide'){
+  if(strict()){
     if(!onPlane(st,P.p)){setFeedback('err',`Точка ${fmt(P.name)} не лежит в плоскости сечения.`);return renderAll();}
     if(!(onPlane(st,l.p)&&onPlane(st,add(l.p,l.d)))){setFeedback('err',`Параллельную стоит проводить к стороне сечения, а ${l.kind==='edge'?'ребро':'прямая'} ${lname(l)} в плоскости сечения не лежит.`);return renderAll();}
   }
@@ -111,7 +123,11 @@ function crossingAt(x,y,radius){
 function tapCrossing(cr){
   const [i,j]=cr.pair,r=lineInter(st.lines[i],st.lines[j]);
   const nm=`${lname(st.lines[i])} и ${lname(st.lines[j])}`;
-  if(r.type==='skew'){setFeedback('err',`${nm} здесь только кажутся пересекающимися. В пространстве они скрещиваются: лежат в разных плоскостях, точки пересечения нет. Пересекаются только прямые одной плоскости.`);return renderAll();}
+  if(r.type==='skew'){
+    setFeedback('err',`${nm} здесь только кажутся пересекающимися. В пространстве они скрещиваются: лежат в разных плоскостях, точки пересечения нет. Пересекаются только прямые одной плоскости.`);
+    if(lessonCheck('skew'))return;
+    return renderAll();
+  }
   sel=null;build(()=>addCross(st,i,j));
 }
 function toggleExt(li){
@@ -132,6 +148,12 @@ function onTap(hit,x,y,touch){
   }
   if(!hit){sel=null;renderAll();return;}
   if(hit.t==='p'){
+    const s0=curStep();
+    if(s0&&s0.type==='vertex'){
+      const nm=st.points[hit.i].name;sel=null;
+      if(lessonCheck('vertex',nm))return;
+      setFeedback('err',`Это ${fmt(nm)}, а нужна ${fmt(s0.name)}. Покрути фигуру, если не видно.`);return renderAll();
+    }
     if(!sel){sel=hit;setFeedback('',`Выбрана точка ${fmt(st.points[hit.i].name)}. Нажми вторую точку, чтобы провести прямую, или прямую, чтобы провести через ${fmt(st.points[hit.i].name)} параллельную.`);return renderAll();}
     const a=sel.i;sel=null;
     if(a===hit.i){setFeedback('','Выбор снят.');return renderAll();}
@@ -158,6 +180,9 @@ function polyTitle(){
   return nm.includes('?')?kind:`${kind} ${nm}`;
 }
 function renderPanel(){
+  if(lesson)return renderLessonPanel();
+  $('task-plane').hidden=false;$('btn-cond').hidden=false;
+  $('eyebrow-task').textContent='Задача';$('btn-next').textContent='Следующая задача';
   $('solid-title').textContent=(presetTitle?presetTitle+' · ':'')+fmt(SOLID_DEFS[solidKey].title);
   $('givens').innerHTML=st.given.map(g=>`<span class="math"><b>${g.name}</b> ${esc(ratioText(g))}</span>`).join('');
   const guide=mode==='guide';
@@ -186,6 +211,30 @@ function renderPanel(){
   document.querySelectorAll('[data-solid]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.solid===solidKey&&!presetKey));
   document.querySelectorAll('[data-level]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.level===level));
   document.querySelectorAll('[data-preset]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.preset===presetKey));
+}
+const TIP={line:'Нажми одну точку, потом другую.',cross:'Нажми туда, где линии пересекаются.',ext:'Нажми на нужное ребро.',par:'Нажми точку, потом прямую, которой новая будет параллельна.'};
+function renderLessonPanel(){
+  const d=lesson.def,n=d.steps.length,s=curStep();
+  const hideG=!!d.hideGivens;
+  $('eyebrow-task').textContent=`Урок ${lesson.i+1} из ${LESSONS.length} · ${d.module}`;
+  $('solid-title').textContent=d.title;
+  $('givens').innerHTML=hideG?'':st.given.map(g=>`<span class="math"><b>${g.name}</b> ${esc(ratioText(g))}</span>`).join('');
+  $('task-plane').hidden=hideG||!isSectionLesson();
+  $('cond').innerHTML=$('givens').innerHTML;$('btn-cond').hidden=hideG;
+  $('stepper-wrap').hidden=false;
+  // a "build the section" lesson counts the solver's steps, scripted lessons count their own
+  const solve=s&&s.type==='solve',cnt=solve?totalSteps:n,cur=solve?stepsDone:lesson.step;
+  $('stepper').innerHTML=Array.from({length:cnt},(_,k)=>`<i class="${k<cur||lesson.finished?'on':k===cur?'now':''}"></i>`).join('');
+  $('goal-step').textContent=lesson.finished?`Урок ${lesson.i+1} пройден`:`Урок ${lesson.i+1} · шаг ${Math.min(cur+1,cnt)} из ${cnt}`;
+  $('goal-text').textContent=lesson.finished?'Готово!':s.type==='solve'?(expected?expected.goal:s.text):s.text;
+  const tip=!fb.text&&s&&s.type==='solve'&&expected&&TIP[expected.type];
+  const f=$('goal-fb');f.className='goal-fb'+(tip?' tip':fb.kind?' '+fb.kind:'');f.textContent=tip||fb.text;
+  $('btn-hint').hidden=$('btn-undo').hidden=lesson.finished;$('btn-next').hidden=!lesson.finished;
+  $('btn-next').textContent=lesson.i<LESSONS.length-1?'Следующий урок':'К практике';
+  $('done').hidden=!lesson.finished;
+  if(lesson.finished){$('done-title').textContent='Урок пройден!';$('done-text').textContent=d.outro;}
+  $('log').innerHTML=st.log.map(t=>`<li>${esc(t)}</li>`).join('');
+  $('log-wrap').hidden=!st.log.length;
 }
 function renderAll(){renderPanel();draw();}
 
@@ -235,7 +284,8 @@ function draw(){
   const radAll=Math.max(rad,...st.points.map(q=>len(sub(q.p,S.center))));
   const scSolid=box/(1.75*rad),scAll=box/(2*radAll);
   // far construction points may shrink the solid, but not below 80% — zoom out for the rest
-  const target=Math.max(Math.min(scSolid,scAll),scSolid*0.8);
+  // in lessons every construction point must stay visible, so the solid may shrink further
+  const target=Math.max(Math.min(scSolid,scAll),scSolid*(lesson?0.5:0.8));
   if(fitSc===null||fitW!==W||fitH!==H){fitSc=target;fitW=W;fitH=H;}
   else if(Math.abs(fitSc-target)>0.3){fitSc+=(target-fitSc)*0.25;if(!fitAnim){fitAnim=true;requestAnimationFrame(()=>{fitAnim=false;draw();});}}
   else fitSc=target;
@@ -251,7 +301,10 @@ function draw(){
   ctx.setLineDash([6,5]);ctx.strokeStyle=C.hidden;ctx.lineWidth=1.3;
   S.edges.forEach((e,i)=>{if(!edgeVis[i])seg(S.V[e.a],S.V[e.b]);});
   ctx.setLineDash([]);
-  if(solved||revealed)poly(st.truth,C.sfill,C.section,2.4);
+  // in lessons that are not about the section itself (rotating, single lines) nothing is filled
+  const secLesson=isSectionLesson();
+  const showSec=(solved||revealed)&&secLesson;
+  if(showSec)poly(st.truth,C.sfill,C.section,2.4);
   screenLines=[];
   const ranges=st.lines.map(lineRange);
   const isSel=(t,i)=>sel&&sel.t===t&&sel.i===i;
@@ -277,7 +330,7 @@ function draw(){
     screenLines.push({i,a:P(a),b:P(b)});
   });
   st.lines.forEach((l,i)=>{if(l.kind==='par'){const q=screenLines[i].b;drawLabel(l.name,q[0]-14,q[1]-10,C.line,C.paper);}});
-  if(!solved&&!revealed){
+  if(!solved&&!revealed&&secLesson){
     const ti=st.truth.map(t=>findPoint(st,t)),n=ti.length;
     ctx.strokeStyle=C.section;ctx.lineWidth=3.2;
     for(let k=0;k<n;k++){const a=ti[k],b=ti[(k+1)%n];if(a>=0&&b>=0&&findLine(st,st.points[a].p,st.points[b].p)>=0)seg(st.points[a].p,st.points[b].p);}
@@ -286,9 +339,11 @@ function draw(){
   if(hoverCross){ctx.beginPath();ctx.arc(hoverCross.x,hoverCross.y,8,0,Math.PI*2);ctx.strokeStyle=C.accent;ctx.lineWidth=2;ctx.stroke();}
   const cen=P(S.center);
   screenPts=[];
-  const truthIdx=new Set((solved||revealed)?st.truth.map(t=>findPoint(st,t)).filter(i=>i>=0):[]);
+  const truthIdx=new Set(showSec?st.truth.map(t=>findPoint(st,t)).filter(i=>i>=0):[]);
   st.points.forEach((q,i)=>{
-    const s=P(q.p);screenPts.push({i,x:s[0],y:s[1]});
+    const hid=!!(lesson&&lesson.def.hideGivens&&q.kind==='given');
+    const s=P(q.p);screenPts.push({i,x:s[0],y:s[1],hid});
+    if(hid)return;
     let col=q.kind==='vertex'?C.ink:q.kind==='given'?C.given:C.built;
     if(truthIdx.has(i))col=C.section;
     ctx.beginPath();ctx.arc(s[0],s[1],(q.kind==='vertex'?2.8:5)+(isHover('p',i)?1.6:0),0,Math.PI*2);ctx.fillStyle=col;ctx.fill();
@@ -301,6 +356,7 @@ function draw(){
   const OFFS=[0,0.7,-0.7,1.4,-1.4,2.1,-2.1,Math.PI];
   for(const i of order){
     const q=st.points[i],s=screenPts[i];
+    if(s.hid)continue;
     const base=Math.atan2(s.y-cen[1],s.x-cen[0]);
     let pos=null;
     for(const r of [16,24])for(const o of OFFS){
@@ -331,7 +387,7 @@ function draw(){
 function hitTest(x,y,touch){
   let best=null,bd=Infinity;
   const rp=touch?20:12,rl=touch?13:7;
-  for(const p of screenPts){const d=Math.hypot(p.x-x,p.y-y);if(d<rp&&d<bd){bd=d;best={t:'p',i:p.i};}}
+  for(const p of screenPts){if(p.hid)continue;const d=Math.hypot(p.x-x,p.y-y);if(d<rp&&d<bd){bd=d;best={t:'p',i:p.i};}}
   if(best)return best;
   for(const s of screenLines){
     const [ax,ay]=s.a,[bx,by]=s.b,vx=bx-ax,vy=by-ay,L2=vx*vx+vy*vy||1;
@@ -372,6 +428,7 @@ cv.addEventListener('pointerup',e=>{
   if(pinch){if(ptrs.size<2)pinch=null;down=null;return;}
   if(!down)return;cv.style.cursor='';
   if(!down.moved)onTap(hitTest(e.offsetX,e.offsetY,down.touch),e.offsetX,e.offsetY,down.touch);
+  else if(Math.abs(yaw-down.yaw)+Math.abs(pitch-down.pitch)>0.5)lessonCheck('rotate');
   down=null;
 });
 cv.addEventListener('pointercancel',e=>{ptrs.delete(e.pointerId);down=null;if(ptrs.size<2)pinch=null;});
@@ -388,6 +445,8 @@ $('btn-view').onclick=()=>{yaw=VIEW0.yaw;pitch=VIEW0.pitch;zoom=1;draw();};
 $('btn-undo').onclick=doUndo;
 // the hint is shown in the goal bar, right where the student is already looking
 $('btn-hint').onclick=()=>{
+  const s=curStep();
+  if(s&&s.type!=='solve'){setFeedback('hint',s.hint);hintHL=resolveHL(s.hl);return renderAll();}
   if(!expected){setFeedback('hint','Стандартного шага не нашлось. Попробуй вспомогательную прямую или посмотри ответ.');hintHL=null;}
   else{setFeedback('hint',expected.why);hintHL=expected.hl;}
   renderAll();
@@ -398,13 +457,24 @@ $('btn-more').onclick=e=>{e.stopPropagation();moreMenu.hidden=!moreMenu.hidden;$
 document.addEventListener('click',e=>{if(!moreMenu.hidden&&!moreMenu.contains(e.target)&&e.target!==$('btn-more'))closeMore();});
 $('btn-step').onclick=()=>{
   closeMore();
+  const s=curStep();
+  if(s&&s.type!=='solve'){
+    const f=lessonDoStep(s);
+    if(!f){$('btn-hint').click();return;}
+    build(f,true);return;
+  }
   if(!expected){$('btn-hint').click();return;}
   const a=expected;
   if(build(()=>runAction(st,a),true)&&!solved){setFeedback('ok','Сделано за тебя. '+a.why);renderAll();}
 };
-$('btn-reset').onclick=()=>{closeMore();loadTask(st.given);setFeedback('','Чертёж очищен, задача та же.');renderPanel();};
+$('btn-reset').onclick=()=>{closeMore();if(lesson)return startLesson(lesson.i,false);loadTask(st.given);setFeedback('','Чертёж очищен, задача та же.');renderPanel();};
 $('btn-answer').onclick=()=>{closeMore();revealed=true;solved=true;expected=null;setFeedback('','');renderAll();};
-$('btn-next').onclick=()=>{newTask();if(document.activeElement)document.activeElement.blur();};
+$('btn-next').onclick=()=>{
+  if(lesson){const n=lesson.i+1;if(n<LESSONS.length)startLesson(n);else goLearn();}
+  else newTask();
+  if(document.activeElement)document.activeElement.blur();
+};
+$('btn-exit').onclick=()=>{closeMore();goLearn();};
 $('btn-cond').onclick=()=>{const c=$('cond');c.hidden=!c.hidden;$('btn-cond').setAttribute('aria-expanded',!c.hidden);$('btn-cond').textContent=c.hidden?'Условие ▾':'Условие ▴';};
 document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{mode=b.dataset.mode;store.set('sech-mode',mode);setFeedback('',mode==='guide'?'Режим по шагам: на каждом шаге — одна подсказка-цель.':'Свободный режим: строй как хочешь, проверка автоматическая.');renderAll();});
 const menu=$('menu');
@@ -465,25 +535,157 @@ document.addEventListener('keydown',e=>{
   if(e.key==='0')$('btn-view').click();
 });
 
-// ---------- views ----------
-function route(){
-  const theory=location.hash==='#theory';
-  $('view-train').hidden=theory;$('view-theory').hidden=!theory;
-  $('tab-train').setAttribute('aria-pressed',!theory);$('tab-theory').setAttribute('aria-pressed',theory);
-  window.scrollTo(0,0);
-  if(!theory)requestAnimationFrame(draw);
+// ---------- lessons ----------
+const isSectionLesson=()=>!lesson||['solve','sides'].includes(lesson.def.steps[lesson.def.steps.length-1].type);
+const curStep=()=>lesson&&!lesson.finished?lesson.def.steps[lesson.step]:null;
+const ptIdx=n=>st.points.findIndex(q=>q.name===n);
+const edgeIdx=n=>st.lines.findIndex(l=>l.kind==='edge'&&(()=>{const e=st.solid.edges[l.edge];return e.a+e.b===n||e.b+e.a===n;})());
+const lineOf=spec=>typeof spec==='string'?st.lines[edgeIdx(spec)]:{p:st.points[ptIdx(spec[0])].p,d:norm(sub(st.points[ptIdx(spec[1])].p,st.points[ptIdx(spec[0])].p))};
+const lineIdxOf=spec=>typeof spec==='string'?edgeIdx(spec):findLine(st,st.points[ptIdx(spec[0])].p,st.points[ptIdx(spec[1])].p);
+function resolveHL(h){
+  if(!h)return null;
+  return {points:(h.points||[]).map(ptIdx).filter(i=>i>=0),lines:(h.edges||[]).map(edgeIdx).filter(i=>i>=0)};
 }
-$('tab-train').onclick=()=>{history.replaceState(null,'',location.pathname+location.search);route();};
+function sideMissing(){
+  const n=st.truth.length;
+  for(let k=0;k<n;k++){
+    const a=findPoint(st,st.truth[k]),b=findPoint(st,st.truth[(k+1)%n]);
+    if(a<0||b<0)return [a,b];
+    if(findLine(st,st.points[a].p,st.points[b].p)<0)return [a,b];
+  }
+  return null;
+}
+function stepDone(s,ev,data){
+  switch(s.type){
+    case 'rotate':return ev==='rotate';
+    case 'vertex':return ev==='vertex'&&data===s.name;
+    case 'reject':return ev==='reject';
+    case 'skew':return ev==='skew';
+    case 'line':return findLine(st,st.points[ptIdx(s.pts[0])].p,st.points[ptIdx(s.pts[1])].p)>=0;
+    case 'ext':return st.ext.includes(st.lines[edgeIdx(s.edge)].edge);
+    case 'cross':{const r=lineInter(lineOf(s.a),lineOf(s.b));return r.type==='point'&&findPoint(st,r.p)>=0;}
+    case 'sides':return !sideMissing();
+    case 'solve':return isSolved(st);
+  }
+  return false;
+}
+// the action "do it for me" performs for a scripted step
+function lessonDoStep(s){
+  if(s.type==='line')return ()=>addLine(st,ptIdx(s.pts[0]),ptIdx(s.pts[1]));
+  if(s.type==='ext')return ()=>extendEdge(st,edgeIdx(s.edge));
+  if(s.type==='cross'){const i=lineIdxOf(s.a),j=lineIdxOf(s.b);return i<0||j<0?null:()=>addCross(st,i,j);}
+  if(s.type==='sides'){const m=sideMissing();return m&&m[0]>=0&&m[1]>=0?()=>addLine(st,m[0],m[1]):null;}
+  return null;
+}
+function lessonCheck(ev,data){
+  const s=curStep();
+  if(!s||!stepDone(s,ev,data))return false;
+  lesson.step++;hintHL=null;sel=null;
+  setFeedback('ok',s.ok);
+  if(lesson.step>=lesson.def.steps.length){
+    lesson.finished=true;solved=true;expected=null;
+    const done=lessonsDone();if(!done.includes(lesson.i)){done.push(lesson.i);store.set('sech-lessons',JSON.stringify(done));}
+    renderAll();
+    setTimeout(showLessonEnd,700);
+  }else{recompute();renderAll();}
+  return true;
+}
+function startLesson(i,withIntro=true){
+  const def=LESSONS[i];
+  lesson={i,def,step:0,finished:false};
+  solidKey=def.solid;presetKey='';presetTitle='';
+  loadTask(def.given.map(([a,b,t,n])=>edgeGiven(SOLIDS[def.solid],a,b,t,n)));
+  setFeedback('','');
+  if(location.hash!=='#lesson-'+(i+1))history.replaceState(null,'','#lesson-'+(i+1));
+  showView('train');
+  if(withIntro)showCard({
+    count:`Урок ${i+1} из ${LESSONS.length} · ${def.module}`,title:def.title,paras:def.intro,
+    go:'Начать урок',alt:'К урокам',onAlt:goLearn
+  });
+}
+function showLessonEnd(){
+  if(!lesson||!lesson.finished)return;
+  const last=lesson.i===LESSONS.length-1;
+  showCard({
+    count:`Урок ${lesson.i+1} пройден`,title:'Готово!',paras:[lesson.def.outro],
+    go:last?'К практике':'Следующий урок',
+    onGo:()=>{if(last)goPractice();else startLesson(lesson.i+1);},
+    alt:'К урокам',onAlt:goLearn
+  });
+}
+// one dialog card for lesson intros and endings
+let cardGo=null;
+function showCard(o){
+  $('lcard-count').textContent=o.count;
+  $('lcard-title').textContent=o.title;
+  $('lcard-text').innerHTML=o.paras.map(t=>`<p>${esc(t)}</p>`).join('');
+  $('lcard-go').textContent=o.go;$('lcard-alt').textContent=o.alt;
+  cardGo=o.onGo||null;
+  $('lcard-alt').onclick=()=>{$('lcard').hidden=true;o.onAlt&&o.onAlt();};
+  $('lcard').hidden=false;
+  $('lcard').closest('.sheet').scrollIntoView({block:'start'});
+}
+$('lcard-go').onclick=()=>{$('lcard').hidden=true;if(cardGo)cardGo();};
+function renderLearn(){
+  const done=lessonsDone(),next=LESSONS.findIndex((_,i)=>!done.includes(i));
+  $('learn-progress').textContent=`Пройдено ${done.length} из ${LESSONS.length}`;
+  $('learn-bar').style.width=Math.round(100*done.length/LESSONS.length)+'%';
+  let html='',mod='';
+  LESSONS.forEach((l,i)=>{
+    if(l.module!==mod){if(mod)html+='</div>';mod=l.module;html+=`<h2 class="learn-mod">${esc(mod)}</h2><div class="learn-grid">`;}
+    const st8=done.includes(i)?'is-done':i===next?'is-next':'';
+    html+=`<button class="lesson-card ${st8}" data-lesson="${i}"><span class="lesson-num">${done.includes(i)?'✓':i+1}</span><span class="lesson-body"><b>${esc(l.title)}</b><small>${esc(l.sub)}</small></span>${i===next?'<span class="lesson-badge">Дальше</span>':''}</button>`;
+  });
+  html+='</div>';
+  $('learn-list').innerHTML=html;
+  $('learn-list').querySelectorAll('[data-lesson]').forEach(b=>b.onclick=()=>startLesson(+b.dataset.lesson));
+  $('learn-cta').textContent=next<0?'Повторить первый урок':next===0?'Начать первый урок':`Продолжить: урок ${next+1}`;
+  $('learn-cta').onclick=()=>startLesson(next<0?0:next);
+}
+
+// ---------- views: Обучение / Практика / Теория ----------
+function showView(v){
+  $('view-learn').hidden=v!=='learn';$('view-train').hidden=v!=='train';$('view-theory').hidden=v!=='theory';
+  const tab=v==='train'?(lesson?'learn':'train'):v;
+  $('tab-learn').setAttribute('aria-pressed',tab==='learn');$('tab-train').setAttribute('aria-pressed',tab==='train');$('tab-theory').setAttribute('aria-pressed',tab==='theory');
+  // practice-only controls
+  const practice=v==='train'&&!lesson;
+  $('mode-seg').hidden=$('btn-menu').hidden=!practice;
+  $('btn-exit').hidden=!lesson;$('btn-answer').hidden=!!lesson;
+  if(v==='learn')renderLearn();
+  window.scrollTo(0,0);
+  if(v==='train')requestAnimationFrame(draw);
+}
+function goLearn(){$('lcard').hidden=true;lesson=null;history.replaceState(null,'','#learn');showView('learn');}
+function goPractice(){
+  $('lcard').hidden=true;
+  const wasLesson=!!lesson;lesson=null;
+  history.replaceState(null,'',location.pathname+location.search);
+  if(wasLesson||!st)newTask();
+  showView('train');renderAll();
+  if(store.get('sech-tour-done','')!=='1'&&!lessonsDone().length)showTour(0);
+}
+function route(){
+  const h=location.hash,m=h.match(/^#lesson-(\d+)$/);
+  if(h==='#theory'){showView('theory');return;}
+  if(h==='#learn'){lesson=null;showView('learn');return;}
+  if(m&&LESSONS[+m[1]-1]){if(!lesson||lesson.i!==+m[1]-1)startLesson(+m[1]-1);return;}
+  goPractice();
+}
+$('tab-learn').onclick=()=>{location.hash='learn';};
+$('tab-train').onclick=goPractice;
 $('tab-theory').onclick=()=>{location.hash='theory';};
 window.addEventListener('hashchange',route);
-const ex=$('btn-example');if(ex)ex.onclick=()=>{$('tab-train').click();loadPreset('theory');};
+const ex=$('btn-example');if(ex)ex.onclick=()=>{goPractice();loadPreset('theory');};
 
 window.addEventListener('resize',draw);
 new ResizeObserver(draw).observe(cv);
 window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',draw);
 new MutationObserver(draw).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 if(document.fonts)document.fonts.ready.then(draw);
-route();
 newTask();
-if(store.get('sech-tour-done','')!=='1'&&location.hash!=='#theory')showTour(0);
+// first visit: open the course; later visits keep whatever the link says
+if(!location.hash&&!lessonsDone().length&&store.get('sech-visited','')!=='1')history.replaceState(null,'','#learn');
+store.set('sech-visited','1');
+route();
 }
