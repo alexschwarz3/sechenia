@@ -11,6 +11,7 @@ let st=null,sel=null,undo=[],stepsDone=0,totalSteps=0,expected=null,hintHL=null,
 let yaw=VIEW0.yaw,pitch=VIEW0.pitch,zoom=1,hover=null,mouse=null;
 let screenLines=[],screenPts=[],hoverCross=null;
 let fitSc=null,fitCy=0,fitW=0,fitH=0,fitAnim=false;
+let labels={},labAnim=false; // remembered label spots per point
 let solvedCount=+store.get('sech-solved','0')||0;
 let lesson=null; // {i, def, step, finished, placement?, review?, results?, secDone, tried}
 let stepHelp=false; // the student used a hint or "do it for me" on the current step
@@ -24,7 +25,7 @@ const lessonsDone=()=>Object.keys(prog).filter(i=>prog[i].done||prog[i].tested).
 function loadTask(given){
   st=newState(SOLIDS[solidKey],given);
   sel=null;undo=[];stepsDone=0;hintHL=null;solved=false;revealed=false;
-  yaw=VIEW0.yaw;pitch=VIEW0.pitch;zoom=1;fitSc=null;
+  yaw=VIEW0.yaw;pitch=VIEW0.pitch;zoom=1;fitSc=null;labels={};
   setFeedback('',mode==='guide'?'':'Строй сечение сам. Когда найдёшь все вершины, оно закрасится.');
   recompute();renderAll();
 }
@@ -415,23 +416,33 @@ function draw(){
   const placed=[],rank={given:0,built:1,vertex:2};
   const order=st.points.map((q,i)=>i).sort((a,b)=>rank[st.points[a].kind]-rank[st.points[b].kind]);
   const OFFS=[0,0.7,-0.7,1.4,-1.4,2.1,-2.1,Math.PI];
+  // A label keeps the spot it had while that spot stays free (hysteresis), and when it has to
+  // move it glides there over a few frames instead of jumping — so labels stay calm while turning.
+  let labMoving=false;
+  const free=(i,lx,ly,k)=>!placed.some(b=>Math.abs(b.x-lx)<20*k&&Math.abs(b.y-ly)<17*k)&&!screenPts.some(p=>p.i!==i&&!p.hid&&Math.hypot(p.x-lx,p.y-ly)<10*k);
   for(const i of order){
     const q=st.points[i],s=screenPts[i];
     if(s.hid)continue;
     const base=Math.atan2(s.y-cen[1],s.x-cen[0]);
-    let pos=null;
+    const prev=labels[i];
+    let pick=null;
+    // the previous spot is kept unless it is clearly taken (looser test than for a new spot)
+    if(prev&&free(i,s.x+Math.cos(base+prev.o)*prev.r,s.y+Math.sin(base+prev.o)*prev.r,0.7))pick={o:prev.o,r:prev.r};
     for(const r of [16,24])for(const o of OFFS){
-      if(pos)break;
-      const lx=s.x+Math.cos(base+o)*r,ly=s.y+Math.sin(base+o)*r;
-      const hitsLabel=placed.some(b=>Math.abs(b.x-lx)<20&&Math.abs(b.y-ly)<17);
-      const hitsDot=screenPts.some(p=>p.i!==i&&Math.hypot(p.x-lx,p.y-ly)<10);
-      if(!hitsLabel&&!hitsDot)pos={x:lx,y:ly};
+      if(pick)break;
+      if(free(i,s.x+Math.cos(base+o)*r,s.y+Math.sin(base+o)*r,1))pick={o,r};
     }
-    if(!pos)pos={x:s.x+Math.cos(base)*16,y:s.y+Math.sin(base)*16};
+    if(!pick)pick=prev?{o:prev.o,r:prev.r}:{o:0,r:16};
+    const tx=Math.cos(base+pick.o)*pick.r,ty=Math.sin(base+pick.o)*pick.r;
+    const L=labels[i]=labels[i]||{dx:tx,dy:ty};
+    L.o=pick.o;L.r=pick.r;
+    if(Math.hypot(tx-L.dx,ty-L.dy)>6){L.dx+=(tx-L.dx)*0.3;L.dy+=(ty-L.dy)*0.3;labMoving=true;}else{L.dx=tx;L.dy=ty;}
+    const pos={x:s.x+L.dx,y:s.y+L.dy};
     placed.push(pos);
     const col=q.kind==='vertex'?C.ink:q.kind==='given'?C.given:C.built;
     drawLabel(q.name,pos.x,pos.y,truthIdx.has(i)?C.section:col,C.paper);
   }
+  if(labMoving&&!labAnim){labAnim=true;requestAnimationFrame(()=>{labAnim=false;draw();});}
   if(mouse&&(hoverCross||(hover&&hover.t==='l'))){
     let txt;
     if(hoverCross)txt=`${lname(st.lines[hoverCross.pair[0]])} и ${lname(st.lines[hoverCross.pair[1]])} — нажми, чтобы отметить пересечение`;
