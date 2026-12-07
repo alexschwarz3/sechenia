@@ -294,6 +294,15 @@ function drawLabel(text,x,y,color,bg){
   };
   ctx.lineWidth=4;ctx.strokeStyle=bg;ctx.lineJoin='round';pass(true);ctx.fillStyle=color;pass(false);
 }
+// how far from the centre the solver's own solution reaches (traces lie outside the solid)
+function solutionRadius(s0){
+  const c=s0.solid.center,dist=q=>len(sub(q.p,c));
+  try{
+    const s=cloneState(s0);
+    for(let n=0;n<40;n++){const a=nextAction(s);if(!a||a.type==='done')break;if(!runAction(s,a).ok)break;}
+    return Math.max(...s.points.map(dist));
+  }catch(e){return Math.max(...s0.points.map(dist));}
+}
 function sphereRange(l,R){const b=dot(l.p,l.d),c=dot(l.p,l.p)-R*R,D=b*b-c;if(D<=0)return[0,0];const q=Math.sqrt(D);return[-b-q,-b+q];}
 function lineRange(l){
   const ts=st.points.filter(q=>onLine(l,q.p)).map(q=>dot(sub(q.p,l.p),l.d));
@@ -321,11 +330,17 @@ function draw(){
   const narrow=W<600,padX=narrow?14:36,padTop=narrow?18:26,padBot=Math.max(narrow?18:44,chH);
   const box=Math.min(W-2*padX,H-padTop-padBot);
   const rad=Math.max(...Object.values(S.V).map(v=>len(sub(v,S.center))));
-  const radAll=Math.max(rad,...st.points.map(q=>len(sub(q.p,S.center))));
-  const scSolid=box/(1.75*rad),scAll=box/(2*radAll);
-  // far construction points may shrink the solid, but not below 80% — zoom out for the rest
-  // in lessons every construction point must stay visible, so the solid may shrink further
-  const target=Math.max(Math.min(scSolid,scAll),scSolid*(lesson?0.5:0.8));
+  // the camera is fixed for the whole task: it already makes room for the far points
+  // of the expected solution (traces), and never moves when the student builds something
+  if(st.fitRad==null){
+    st.fitRad=solutionRadius(st);
+    // scripted lesson steps may ask for a trace the solver would not build
+    if(lesson)for(const x of lesson.def.steps)if(x.type==='cross'&&!x.gen&&!x.given){
+      try{const r=lineInter(lineOf(x.a),lineOf(x.b));if(r.type==='point')st.fitRad=Math.max(st.fitRad,len(sub(r.p,S.center)));}catch(e){}
+    }
+  }
+  const scSolid=box/(1.75*rad),scAll=box/(2*Math.max(rad,st.fitRad));
+  const target=Math.max(Math.min(scSolid,scAll),scSolid*0.55);
   // scale and vertical centre glide to their targets instead of jumping
   const cyT=padTop+(H-padTop-padBot)/2;
   if(fitSc===null||fitW!==W||fitH!==H){fitSc=target;fitCy=cyT;fitW=W;fitH=H;}
