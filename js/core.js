@@ -283,6 +283,20 @@ function makeTask(key,level,rnd=Math.random){
   }
   return best&&best.given;
 }
+// a random task whose solution needs (need) and does not need (avoid) given techniques: 'par', 'ext'
+function makeSkillTask(g,rnd=Math.random){
+  for(let tries=0;tries<1500;tries++){
+    const key=g.solids[Math.floor(rnd()*g.solids.length)],S=SOLIDS[key];
+    const ids=[];while(ids.length<3){const e=Math.floor(rnd()*S.edges.length);if(!ids.includes(e))ids.push(e);}
+    const given=ids.map((e,i)=>({edge:e,t:TS[Math.floor(rnd()*TS.length)],name:'KLM'[i]}));
+    const st=newState(S,given);if(!st)continue;
+    const types=[];let ok=false;
+    for(let n=0;n<40;n++){const a=nextAction(st);if(!a)break;if(a.type==='done'){ok=true;break;}types.push(a.type);if(!runAction(st,a).ok)break;}
+    if(!ok||types.length<2)continue;
+    if(g.need.every(x=>types.includes(x))&&!(g.avoid||[]).some(x=>types.includes(x)))return {solid:key,given};
+  }
+  return null;
+}
 function edgeGiven(solid,a,b,t,name){
   const E=solid.edges,i=E.findIndex(e=>(e.a===a&&e.b===b)||(e.a===b&&e.b===a));
   return {edge:i,t:E[i].a===a?t:[t[1]-t[0],t[1]],name,from:a,to:b,r:t};
@@ -302,4 +316,4 @@ const isSolved=st=>st.truth.every(t=>findPoint(st,t)>=0);
 const sharedPlanes=(st,P,Q)=>st.solid.faces.filter(f=>inFacePlane(f,P)&&inFacePlane(f,Q));
 const POLY_NAMES=['','','','треугольник','четырёхугольник','пятиугольник','шестиугольник'];
 const sectionName=st=>st.truth.map(t=>{const i=findPoint(st,t);return i>=0?fmt(st.points[i].name):'?';}).join('');
-if(typeof module!=='undefined')module.exports={extendEdge,SOLIDS,SOLID_DEFS,PRESETS,newState,nextAction,runAction,makeTask,solveProfile,levelOf,remainingSteps,isSolved,addLine,addCross,addPar,findPoint,findLine,lineInter,sectionName};
+if(typeof module!=='undefined')module.exports={makeSkillTask,edgeGiven,extendEdge,SOLIDS,SOLID_DEFS,PRESETS,newState,nextAction,runAction,makeTask,solveProfile,levelOf,remainingSteps,isSolved,addLine,addCross,addPar,findPoint,findLine,lineInter,sectionName};

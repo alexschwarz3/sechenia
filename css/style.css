@@ -224,3 +224,20 @@ details.help ul{margin:8px 0 0;padding-left:18px;display:flex;flex-direction:col
 .lesson-badge{position:absolute;top:12px;right:12px;font-size:12px;font-weight:600;color:var(--accent)}
 .lcard .tour-text p{margin:0 0 8px}
 .lcard .tour-text p:last-child{margin:0}
+
+/* answer options in questions */
+.choice-list{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.choice-btn{border:1.5px solid var(--border);background:var(--panel);color:var(--ink);border-radius:10px;padding:9px 14px;font-size:15px;cursor:pointer;min-height:44px;text-align:left}
+.choice-btn:hover{border-color:var(--accent)}
+.choice-btn:disabled{opacity:.45;cursor:default;text-decoration:line-through}
+@media (max-width:600px){.choice-btn{flex:1 1 100%}}
+/* levels on the course map */
+.level{display:flex;flex-direction:column;gap:8px}
+.level-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.level-count{font-size:13px;color:var(--muted);font-weight:600}
+.level-sub{margin:-4px 0 4px;color:var(--muted);font-size:14px}
+.lesson-card.is-tested .lesson-num{background:var(--chip);color:var(--ok)}
+.lesson-badge.muted{color:var(--muted);font-weight:500}
+.review-box{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:var(--panel);border:1px solid var(--hint);border-radius:14px;padding:14px 16px}
+.review-box p{margin:0;flex:1 1 240px}
+.review-ico{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--hint);color:var(--accent-ink);font-weight:700;flex:none}
