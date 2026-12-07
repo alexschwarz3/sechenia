@@ -338,7 +338,7 @@ cv.addEventListener('pointermove',e=>{
   if(down){
     const dx=e.offsetX-down.x,dy=e.offsetY-down.y;
     if(Math.hypot(dx,dy)>(down.touch?8:5))down.moved=true;
-    if(down.moved){yaw=down.yaw+dx*0.009;pitch=Math.max(-1.3,Math.min(1.3,down.pitch-dy*0.009));cv.style.cursor='grabbing';draw();}
+    if(down.moved){yaw=down.yaw+dx*0.009;pitch=Math.max(-1.3,Math.min(1.3,down.pitch+dy*0.009));cv.style.cursor='grabbing';draw();}
     return;
   }
   const h=hitTest(e.offsetX,e.offsetY,false);
