@@ -35,11 +35,22 @@ function loadPreset(key){
   presetKey=key;presetTitle=pr.title;solidKey=pr.solid;
   loadTask(pr.given());
 }
+// the step counter needs a full solver run: keep the old estimate on screen and refresh it right after
+let stepCountTimer=0;
+function countStepsLater(){
+  if(totalSteps<=stepsDone)totalSteps=stepsDone+1;
+  clearTimeout(stepCountTimer);
+  const s0=st,d0=stepsDone;
+  stepCountTimer=setTimeout(()=>{
+    if(st!==s0||stepsDone!==d0||!expected)return;
+    const rem=remainingSteps(st);totalSteps=stepsDone+(rem>0?rem:1);renderPanel();
+  },30);
+}
 function recompute(){
   if(lesson){
     const s=curStep();
     expected=s&&(s.type==='solve'||s.type==='demo')&&!isSolved(st)?nextAction(st):null;
-    if(expected){const rem=remainingSteps(st);totalSteps=stepsDone+(rem>0?rem:1);}
+    if(expected)countStepsLater();
     solved=lesson.finished;return;
   }
   if(isSolved(st)){
@@ -47,8 +58,7 @@ function recompute(){
     if(!solved){solved=true;if(!revealed){solvedCount++;store.set('sech-solved',solvedCount);}}
   }else{
     expected=nextAction(st);
-    const rem=remainingSteps(st);
-    totalSteps=stepsDone+(rem>0?rem:1);
+    countStepsLater();
   }
 }
 
@@ -240,7 +250,7 @@ function renderLessonPanel(){
   $('stepper').innerHTML=Array.from({length:cnt},(_,k)=>`<i class="${k<cur||lesson.finished?'on':k===cur?'now':''}"></i>`).join('');
   const where=kind==='test'?'Входной тест · задание':kind==='review'?'Повторение · задача':`Урок ${lesson.i+1} · шаг`;
   $('goal-step').textContent=lesson.finished?(kind==='lesson'?`Урок ${lesson.i+1} пройден`:'Готово'):`${where} ${Math.min(cur+1,cnt)} из ${cnt}`;
-  $('goal-text').textContent=lesson.finished?'Готово!':guided?(expected?expected.goal:x.text):x.text;
+  $('goal-text').textContent=lesson.finished?'Готово!':lesson.pending?'Сейчас будет новая задача…':guided?(expected?expected.goal:x.text):x.text;
   let tip='';
   if(!fb.text&&x){
     if(guided&&expected)tip=TIP[expected.type]||'';
@@ -259,13 +269,13 @@ function renderLessonPanel(){
     if(why)f.textContent='';
     ch.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>handleChoice(+b.dataset.k));
   }else{ch.hidden=true;ch.innerHTML='';}
-  const busy=!lesson.finished;
+  const busy=!lesson.finished&&!lesson.pending;
   const watching=x&&x.type==='demo';
   $('btn-hint').hidden=!busy||kind==='test'||!x||x.type==='choice'||watching;
   $('btn-undo').hidden=!busy||!x||x.type==='choice'||watching;
   // on a question the buttons row keeps its place but is not shown
   $('goal-actions').classList.toggle('idle',!!(busy&&x&&x.type==='choice'));
-  $('btn-demo').hidden=!(x&&x.type==='demo');
+  $('btn-demo').hidden=!(busy&&x&&x.type==='demo');
   $('btn-skip').hidden=!(busy&&kind==='test');
   $('btn-step').hidden=kind==='test';
   $('btn-next').hidden=!(lesson.finished&&kind==='lesson');
@@ -284,6 +294,9 @@ function rot(p){
   return [x1,cp*p[1]-sp*z1,sp*p[1]+cp*z1];
 }
 const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+let COL=null;
+const colors=()=>COL||(COL={ink:css('--ink'),hidden:css('--hidden'),given:css('--given'),built:css('--built'),line:css('--line'),section:css('--section'),sfill:css('--section-fill'),hint:css('--hint'),paper:css('--paper'),muted:css('--muted'),accent:css('--accent'),grid:css('--grid')});
+const themeChanged=()=>{COL=null;draw();};
 function drawLabel(text,x,y,color,bg){
   const m=text.match(/^([^\d′]+)(\d*)(′*)$/)||[0,text,'',''];
   const big='italic 600 16px "PT Serif", Georgia, serif',small='italic 600 11px "PT Serif", Georgia, serif';
@@ -315,13 +328,15 @@ function lineRange(l){
   const [a,b]=sphereRange(l,LINE_R);
   return [Math.min(a,0,...ts.map(t=>t-0.3)),Math.max(b,l.kind==='edge'?l.L:b,...ts.map(t=>t+0.3))];
 }
-function draw(){
+let drawQueued=false;
+function draw(){if(drawQueued)return;drawQueued=true;requestAnimationFrame(()=>{drawQueued=false;drawNow();});}
+function drawNow(){
   if(!st)return;
-  const dpr=window.devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;
+  const dpr=Math.min(window.devicePixelRatio||1,2),W=cv.clientWidth,H=cv.clientHeight;
   if(!W||!H)return;
   if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);}
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
-  const C={ink:css('--ink'),hidden:css('--hidden'),given:css('--given'),built:css('--built'),line:css('--line'),section:css('--section'),sfill:css('--section-fill'),hint:css('--hint'),paper:css('--paper'),muted:css('--muted'),accent:css('--accent'),grid:css('--grid')};
+  const C=colors();
   const S=st.solid;
   // Fit depends only on distances from the solid's centre, never on the current rotation,
   // so the drawing does not jump or resize while it is being turned.
@@ -349,7 +364,7 @@ function draw(){
     let moving=false;
     if(Math.abs(fitSc-target)>0.3){fitSc+=(target-fitSc)*0.15;moving=true;}else fitSc=target;
     if(Math.abs(fitCy-cyT)>0.5){fitCy+=(cyT-fitCy)*0.15;moving=true;}else fitCy=cyT;
-    if(moving&&!fitAnim){fitAnim=true;requestAnimationFrame(()=>{fitAnim=false;draw();});}
+    if(moving)draw();
   }
   const sc=fitSc*zoom;
   const c0=rot(S.center),mx=c0[0],my=c0[1],cyS=fitCy;
@@ -442,7 +457,7 @@ function draw(){
     const col=q.kind==='vertex'?C.ink:q.kind==='given'?C.given:C.built;
     drawLabel(q.name,pos.x,pos.y,truthIdx.has(i)?C.section:col,C.paper);
   }
-  if(labMoving&&!labAnim){labAnim=true;requestAnimationFrame(()=>{labAnim=false;draw();});}
+  if(labMoving)draw();
   if(mouse&&(hoverCross||(hover&&hover.t==='l'))){
     let txt;
     if(hoverCross)txt=`${lname(st.lines[hoverCross.pair[0]])} и ${lname(st.lines[hoverCross.pair[1]])} — нажми, чтобы отметить пересечение`;
@@ -491,7 +506,9 @@ cv.addEventListener('pointermove',e=>{
   }
   const h=hitTest(e.offsetX,e.offsetY,false);
   const hc=(!h||h.t==='l')&&e.pointerType==='mouse'?crossingAt(e.offsetX,e.offsetY,11):null;
-  const changed=JSON.stringify(h)!==JSON.stringify(hover)||JSON.stringify(hc)!==JSON.stringify(hoverCross);
+  const same=(a,b)=>a===b||(!!a&&!!b&&a.t===b.t&&a.i===b.i);
+  const sameX=(a,b)=>a===b||(!!a&&!!b&&a.pair[0]===b.pair[0]&&a.pair[1]===b.pair[1]);
+  const changed=!same(h,hover)||!sameX(hc,hoverCross);
   hover=h;hoverCross=hc;cv.classList.toggle('pick',!!(h||hc));
   if(changed||(h&&h.t==='l'))draw();
 });
@@ -590,7 +607,7 @@ function showTour(i){
   $('tour-next').textContent=i===TOUR.length-1?'Начать':'Далее';
   // on the first card the real drawing slowly turns behind it
   cancelAnimationFrame(tourRaf);
-  if(i===0&&!reduceMotion){const spin=()=>{yaw+=0.005;draw();tourRaf=requestAnimationFrame(spin);};tourRaf=requestAnimationFrame(spin);}
+  if(i===0&&!reduceMotion){const spin=()=>{yaw+=0.005;drawNow();tourRaf=requestAnimationFrame(spin);};tourRaf=requestAnimationFrame(spin);}
 }
 function closeTour(){
   cancelAnimationFrame(tourRaf);$('tour').hidden=true;tourStep=-1;store.set('sech-tour-done','1');
@@ -694,8 +711,8 @@ function advanceStep(passed){
   const next=lesson.def.steps[lesson.step];
   // after a finished section, give a moment to look at it before the next task replaces it
   if((next.given||next.gen)&&lesson.secDone){
-    const tok=lesson;renderAll();
-    setTimeout(()=>{if(lesson===tok&&lesson.def.steps[lesson.step]===next){enterStep();renderAll();}},1200);
+    const tok=lesson;lesson.pending=true;renderAll();
+    setTimeout(()=>{if(lesson===tok&&lesson.def.steps[lesson.step]===next){lesson.pending=false;enterStep();renderAll();}},1200);
   }else{enterStep();renderAll();}
 }
 function finishLesson(){
@@ -875,8 +892,8 @@ const ex=$('btn-example');if(ex)ex.onclick=()=>{goPractice();loadPreset('theory'
 
 window.addEventListener('resize',draw);
 new ResizeObserver(draw).observe(cv);
-window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',draw);
-new MutationObserver(draw).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',themeChanged);
+new MutationObserver(themeChanged).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 if(document.fonts)document.fonts.ready.then(draw);
 newTask();
 // first visit: open the course; later visits keep whatever the link says
