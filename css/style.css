@@ -70,8 +70,10 @@ button:focus-visible,select:focus-visible,summary:focus-visible{outline:2px soli
 .goal-main{flex:1 1 260px;display:flex;flex-direction:column;gap:2px}
 .goal-step{margin:0;font-size:12px;font-weight:600;color:var(--muted)}
 .goal-text{margin:0;font-family:var(--f-display);font-weight:500;font-size:17px;line-height:1.3;text-wrap:balance}
-.goal-fb{margin:2px 0 0;font-size:14.5px;line-height:1.4}
-.goal-fb:empty{display:none}
+/* reserved heights: messages of different length must not push the drawing up and down */
+.goal-text{min-height:2.6em}
+.goal-fb{margin:2px 0 0;font-size:14.5px;line-height:1.4;min-height:2.8em}
+@media (max-width:600px){.goal-fb{min-height:4.2em}}
 .goal-fb.ok{color:var(--ok)} .goal-fb.err{color:var(--err)}
 .goal-actions{display:flex;gap:8px;flex-wrap:wrap}
 @media (max-width:600px){

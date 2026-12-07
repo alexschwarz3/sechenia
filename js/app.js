@@ -10,12 +10,13 @@ let mode=store.get('sech-mode','guide');
 let st=null,sel=null,undo=[],stepsDone=0,totalSteps=0,expected=null,hintHL=null,solved=false,revealed=false;
 let yaw=VIEW0.yaw,pitch=VIEW0.pitch,zoom=1,hover=null,mouse=null;
 let screenLines=[],screenPts=[],screenCands=[],cands=[];
+let fitSc=null,fitW=0,fitH=0,fitAnim=false;
 let solvedCount=+store.get('sech-solved','0')||0;
 // ---------- task lifecycle ----------
 function loadTask(given){
   st=newState(SOLIDS[solidKey],given);
   sel=null;undo=[];stepsDone=0;hintHL=null;solved=false;revealed=false;
-  yaw=VIEW0.yaw;pitch=VIEW0.pitch;zoom=1;
+  yaw=VIEW0.yaw;pitch=VIEW0.pitch;zoom=1;fitSc=null;
   setFeedback('',mode==='guide'?'':'Строй сечение сам. Когда найдёшь все вершины, оно закрасится.');
   $('hint').hidden=true;
   recompute();renderAll();
@@ -212,21 +213,21 @@ function draw(){
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
   const C={ink:css('--ink'),hidden:css('--hidden'),given:css('--given'),built:css('--built'),line:css('--line'),section:css('--section'),sfill:css('--section-fill'),hint:css('--hint'),paper:css('--paper'),muted:css('--muted'),accent:css('--accent'),grid:css('--grid')};
   const S=st.solid;
-  const R=st.points.map(q=>rot(q.p));
-  let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;
-  R.forEach(r=>{x0=Math.min(x0,r[0]);x1=Math.max(x1,r[0]);y0=Math.min(y0,r[1]);y1=Math.max(y1,r[1]);});
-  // fit the solid by its bounding sphere (size does not breathe while rotating);
-  // far construction points may shrink it, but not below 65% — zoom out for the rest
-  // the sphere is a loose bound (a cube's outline never spans its full diameter), so 1.75·r instead of 2·r
+  // Fit depends only on distances from the solid's centre, never on the current rotation,
+  // so the drawing does not jump or resize while it is being turned.
+  // 1.75·r: a bounding sphere is loose, a solid's outline never spans its full diameter.
   const narrow=W<600,padX=narrow?14:36,padTop=narrow?18:26,padBot=narrow?18:44;
+  const box=Math.min(W-2*padX,H-padTop-padBot);
   const rad=Math.max(...Object.values(S.V).map(v=>len(sub(v,S.center))));
-  const scSolid=Math.min(W-2*padX,H-padTop-padBot)/(1.75*rad);
-  const scAll=Math.min(scSolid,(W-2*padX)/(x1-x0||1),(H-padTop-padBot)/(y1-y0||1));
-  const sc=Math.max(scAll,scSolid*0.8)*zoom;
-  // when far points don't fit anyway, keep the solid itself centred
-  const SV=Object.values(S.V).map(rot),fitAll=scAll>=scSolid*0.8;
-  const mx=fitAll?(x0+x1)/2:(Math.min(...SV.map(r=>r[0]))+Math.max(...SV.map(r=>r[0])))/2;
-  const my=fitAll?(y0+y1)/2:(Math.min(...SV.map(r=>r[1]))+Math.max(...SV.map(r=>r[1])))/2,cyS=padTop+(H-padTop-padBot)/2;
+  const radAll=Math.max(rad,...st.points.map(q=>len(sub(q.p,S.center))));
+  const scSolid=box/(1.75*rad),scAll=box/(2*radAll);
+  // far construction points may shrink the solid, but not below 80% — zoom out for the rest
+  const target=Math.max(Math.min(scSolid,scAll),scSolid*0.8);
+  if(fitSc===null||fitW!==W||fitH!==H){fitSc=target;fitW=W;fitH=H;}
+  else if(Math.abs(fitSc-target)>0.3){fitSc+=(target-fitSc)*0.25;if(!fitAnim){fitAnim=true;requestAnimationFrame(()=>{fitAnim=false;draw();});}}
+  else fitSc=target;
+  const sc=fitSc*zoom;
+  const c0=rot(S.center),mx=c0[0],my=c0[1],cyS=padTop+(H-padTop-padBot)/2;
   const P=p=>{const r=rot(p);return [W/2+(r[0]-mx)*sc,cyS-(r[1]-my)*sc];};
   const seg=(a,b)=>{ctx.beginPath();ctx.moveTo(...P(a));ctx.lineTo(...P(b));ctx.stroke();};
   const poly=(pts,fill,stroke,lw)=>{ctx.beginPath();pts.forEach((p,i)=>{const q=P(p);i?ctx.lineTo(...q):ctx.moveTo(...q);});ctx.closePath();if(fill){ctx.fillStyle=fill;ctx.fill();}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=lw;ctx.stroke();}};
