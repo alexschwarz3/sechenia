@@ -141,20 +141,18 @@ function renderPanel(){
   $('stepper-wrap').hidden=!guide||solved;
   if(guide&&!solved){
     $('stepper').innerHTML=Array.from({length:totalSteps},(_,k)=>`<i class="${k<stepsDone?'on':k===stepsDone?'now':''}"></i>`).join('');
-    $('step-label').textContent=`Шаг ${Math.min(stepsDone+1,totalSteps)} из ${totalSteps}`;
   }
-  $('instr').hidden=solved;
-  $('instr').textContent=guide?(expected?expected.goal:'Попробуй вспомогательную прямую или посмотри ответ'):'Построй сечение плоскостью KLM';
-  const f=$('fb');f.className='fb'+(fb.kind?' '+fb.kind:'');f.textContent=fb.text;
-  // on phones the panel is below the drawing, so the latest message is repeated on the sheet
-  const t=$('toast');t.className='toast'+(fb.text&&fb.kind?' '+fb.kind:'');
-  t.textContent=fb.text||(solved?'Сечение построено!':guide&&expected?expected.goal:'Нажми две точки, чтобы провести прямую');
+  // the current goal and the answer to the last action sit right above the drawing
+  $('goal-step').textContent=solved?(revealed?'Ответ':'Готово'):guide?`Шаг ${Math.min(stepsDone+1,totalSteps)} из ${totalSteps}`:'Свободный режим';
+  $('goal-text').textContent=solved?(revealed?'Ответ показан':'Сечение построено!')
+    :guide?(expected?expected.goal:'Попробуй вспомогательную прямую или посмотри ответ'):'Построй сечение плоскостью KLM';
+  const f=$('goal-fb');f.className='goal-fb'+(fb.kind?' '+fb.kind:'');f.textContent=fb.text;
+  $('btn-hint').hidden=$('btn-undo').hidden=solved;$('btn-next').hidden=!solved;
   $('done').hidden=!solved;
   if(solved){
     $('done-title').textContent=revealed?'Ответ показан':'Сечение построено!';
     $('done-text').textContent=`${(POLY_NAMES[st.truth.length]||'многоугольник').replace(/^./,c=>c.toUpperCase())} ${sectionName(st)}. Решено задач: ${solvedCount}.`;
   }
-  $('actions').hidden=solved;
   $('log').innerHTML=st.log.map(s=>`<li>${esc(s)}</li>`).join('');
   $('log-wrap').hidden=!st.log.length;
   document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===mode));
@@ -219,12 +217,16 @@ function draw(){
   R.forEach(r=>{x0=Math.min(x0,r[0]);x1=Math.max(x1,r[0]);y0=Math.min(y0,r[1]);y1=Math.max(y1,r[1]);});
   // fit the solid by its bounding sphere (size does not breathe while rotating);
   // far construction points may shrink it, but not below 65% — zoom out for the rest
-  const narrow=W<600,padX=narrow?18:50,padTop=narrow?22:70,padBot=narrow?22:40;
+  // the sphere is a loose bound (a cube's outline never spans its full diameter), so 1.75·r instead of 2·r
+  const narrow=W<600,padX=narrow?14:36,padTop=narrow?18:26,padBot=narrow?18:44;
   const rad=Math.max(...Object.values(S.V).map(v=>len(sub(v,S.center))));
-  const scSolid=Math.min(W-2*padX,H-padTop-padBot)/(2*rad);
+  const scSolid=Math.min(W-2*padX,H-padTop-padBot)/(1.75*rad);
   const scAll=Math.min(scSolid,(W-2*padX)/(x1-x0||1),(H-padTop-padBot)/(y1-y0||1));
-  const sc=Math.max(scAll,scSolid*0.65)*zoom;
-  const mx=(x0+x1)/2,my=(y0+y1)/2,cyS=padTop+(H-padTop-padBot)/2;
+  const sc=Math.max(scAll,scSolid*0.8)*zoom;
+  // when far points don't fit anyway, keep the solid itself centred
+  const SV=Object.values(S.V).map(rot),fitAll=scAll>=scSolid*0.8;
+  const mx=fitAll?(x0+x1)/2:(Math.min(...SV.map(r=>r[0]))+Math.max(...SV.map(r=>r[0])))/2;
+  const my=fitAll?(y0+y1)/2:(Math.min(...SV.map(r=>r[1]))+Math.max(...SV.map(r=>r[1])))/2,cyS=padTop+(H-padTop-padBot)/2;
   const P=p=>{const r=rot(p);return [W/2+(r[0]-mx)*sc,cyS-(r[1]-my)*sc];};
   const seg=(a,b)=>{ctx.beginPath();ctx.moveTo(...P(a));ctx.lineTo(...P(b));ctx.stroke();};
   const poly=(pts,fill,stroke,lw)=>{ctx.beginPath();pts.forEach((p,i)=>{const q=P(p);i?ctx.lineTo(...q):ctx.moveTo(...q);});ctx.closePath();if(fill){ctx.fillStyle=fill;ctx.fill();}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=lw;ctx.stroke();}};

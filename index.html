@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Golos+Text:wght@400;500;600&family=PT+Serif:ital,wght@1,400;1,700&display=swap">
-<link rel="stylesheet" href="css/style.css?v=6">
+<link rel="stylesheet" href="css/style.css?v=7">
 </head>
 <body>
 <header class="top">
@@ -47,7 +47,18 @@
 <main>
 <section id="view-train" class="trainer">
   <div class="sheet">
-    <div class="task-chip" id="givens"></div>
+    <div class="goalbar">
+      <div class="goal-main">
+        <p class="goal-step" id="goal-step"></p>
+        <p class="goal-text" id="goal-text"></p>
+        <p class="goal-fb" id="goal-fb" aria-live="polite"></p>
+      </div>
+      <div class="goal-actions">
+        <button class="btn" id="btn-hint">Подсказка</button>
+        <button class="btn" id="btn-undo" title="Ctrl+Z">Отменить</button>
+        <button class="btn primary" id="btn-next" hidden>Следующая задача</button>
+      </div>
+    </div>
     <canvas id="cv" aria-label="Чертёж многогранника. Нажми две точки, чтобы провести прямую"></canvas>
     <div class="view-ctl">
       <button class="btn" id="btn-zin" aria-label="Приблизить" title="Приблизить (+)">+</button>
@@ -55,28 +66,21 @@
       <button class="btn" id="btn-view" aria-label="Вернуть вид" title="Вернуть вид (0)">⟲</button>
     </div>
     <div class="sheet-foot">Тяни, чтобы вращать · колесо или два пальца — масштаб</div>
-    <div class="toast" id="toast" aria-hidden="true"></div>
   </div>
 
   <aside class="panel">
     <div>
       <p class="eyebrow">Задача</p>
       <p class="solid-title" id="solid-title"></p>
+      <div class="givens" id="givens"></div>
+      <p style="margin:4px 0 0">Построй сечение плоскостью <span class="math">KLM</span>.</p>
     </div>
     <div id="stepper-wrap">
       <div class="stepper" id="stepper"></div>
-      <p class="eyebrow" id="step-label" style="margin-top:6px"></p>
     </div>
-    <h2 class="instr" id="instr"></h2>
-    <div class="fb" id="fb" aria-live="polite"></div>
     <div class="done" id="done" hidden>
       <h2 id="done-title">Сечение построено!</h2>
       <p id="done-text"></p>
-      <button class="btn primary" id="btn-next">Следующая задача</button>
-    </div>
-    <div id="actions" class="row">
-      <button class="btn" id="btn-hint">Подсказка</button>
-      <button class="btn" id="btn-undo" title="Ctrl+Z">Отменить</button>
     </div>
     <div class="hint" id="hint" hidden></div>
     <details class="help" id="help">
@@ -166,7 +170,7 @@
 </section>
 </main>
 
-<script src="js/core.js?v=6"></script>
-<script src="js/app.js?v=6"></script>
+<script src="js/core.js?v=7"></script>
+<script src="js/app.js?v=7"></script>
 </body>
 </html>
