@@ -11,8 +11,6 @@ let st=null,sel=null,undo=[],stepsDone=0,totalSteps=0,expected=null,hintHL=null,
 let yaw=VIEW0.yaw,pitch=VIEW0.pitch,zoom=1,hover=null,mouse=null;
 let screenLines=[],screenPts=[],screenCands=[],cands=[];
 let solvedCount=+store.get('sech-solved','0')||0;
-let invY=store.get('sech-invy','0')==='1';
-
 // ---------- task lifecycle ----------
 function loadTask(given){
   st=newState(SOLIDS[solidKey],given);
@@ -340,7 +338,7 @@ cv.addEventListener('pointermove',e=>{
   if(down){
     const dx=e.offsetX-down.x,dy=e.offsetY-down.y;
     if(Math.hypot(dx,dy)>(down.touch?8:5))down.moved=true;
-    if(down.moved){yaw=down.yaw+dx*0.009;pitch=Math.max(-1.3,Math.min(1.3,down.pitch+(invY?1:-1)*dy*0.009));cv.style.cursor='grabbing';draw();}
+    if(down.moved){yaw=down.yaw+dx*0.009;pitch=Math.max(-1.3,Math.min(1.3,down.pitch-dy*0.009));cv.style.cursor='grabbing';draw();}
     return;
   }
   const h=hitTest(e.offsetX,e.offsetY,false);
@@ -387,10 +385,7 @@ document.addEventListener('click',e=>{if(!menu.hidden&&!menu.contains(e.target)&
 document.querySelectorAll('[data-solid]').forEach(b=>b.onclick=()=>{solidKey=b.dataset.solid;store.set('sech-solid',solidKey);newTask();});
 document.querySelectorAll('[data-level]').forEach(b=>b.onclick=()=>{level=+b.dataset.level;store.set('sech-level',level);newTask();});
 document.querySelectorAll('[data-preset]').forEach(b=>b.onclick=()=>{loadPreset(b.dataset.preset);menu.hidden=true;});
-$('btn-new').onclick=()=>{newTask();menu.hidden=true;};
-const invBtn=$('btn-invy');invBtn.setAttribute('aria-pressed',invY);
-invBtn.onclick=()=>{invY=!invY;store.set('sech-invy',invY?'1':'0');invBtn.setAttribute('aria-pressed',invY);};
-const help=$('help');
+$('btn-new').onclick=()=>{newTask();menu.hidden=true;};const help=$('help');
 if(store.get('sech-help-seen','')!=='1')help.open=true;
 help.addEventListener('toggle',()=>{if(!help.open)store.set('sech-help-seen','1');});
 document.addEventListener('keydown',e=>{
