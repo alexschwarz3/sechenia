@@ -218,8 +218,13 @@ function draw(){
   const R=st.points.map(q=>rot(q.p));
   let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;
   R.forEach(r=>{x0=Math.min(x0,r[0]);x1=Math.max(x1,r[0]);y0=Math.min(y0,r[1]);y1=Math.max(y1,r[1]);});
-  const padX=50,padTop=70,padBot=40,base=Math.min((W-2*padX)/3.6,(H-padTop-padBot)/3.6);
-  const sc=Math.min(base,(W-2*padX)/(x1-x0||1),(H-padTop-padBot)/(y1-y0||1))*zoom;
+  // fit the solid by its bounding sphere (size does not breathe while rotating);
+  // far construction points may shrink it, but not below 65% — zoom out for the rest
+  const narrow=W<600,padX=narrow?18:50,padTop=narrow?22:70,padBot=narrow?22:40;
+  const rad=Math.max(...Object.values(S.V).map(v=>len(sub(v,S.center))));
+  const scSolid=Math.min(W-2*padX,H-padTop-padBot)/(2*rad);
+  const scAll=Math.min(scSolid,(W-2*padX)/(x1-x0||1),(H-padTop-padBot)/(y1-y0||1));
+  const sc=Math.max(scAll,scSolid*0.65)*zoom;
   const mx=(x0+x1)/2,my=(y0+y1)/2,cyS=padTop+(H-padTop-padBot)/2;
   const P=p=>{const r=rot(p);return [W/2+(r[0]-mx)*sc,cyS-(r[1]-my)*sc];};
   const seg=(a,b)=>{ctx.beginPath();ctx.moveTo(...P(a));ctx.lineTo(...P(b));ctx.stroke();};
@@ -334,7 +339,7 @@ cv.addEventListener('pointermove',e=>{
   if(down){
     const dx=e.offsetX-down.x,dy=e.offsetY-down.y;
     if(Math.hypot(dx,dy)>(down.touch?8:5))down.moved=true;
-    if(down.moved){yaw=down.yaw+dx*0.009;pitch=Math.max(-1.3,Math.min(1.3,down.pitch+dy*0.009));cv.style.cursor='grabbing';draw();}
+    if(down.moved){yaw=down.yaw+dx*0.009;pitch=Math.max(-1.3,Math.min(1.3,down.pitch-dy*0.009));cv.style.cursor='grabbing';draw();}
     return;
   }
   const h=hitTest(e.offsetX,e.offsetY,false);
@@ -351,6 +356,9 @@ cv.addEventListener('pointerup',e=>{
 cv.addEventListener('pointercancel',e=>{ptrs.delete(e.pointerId);down=null;if(ptrs.size<2)pinch=null;});
 cv.addEventListener('pointerleave',()=>{mouse=null;if(hover){hover=null;draw();}});
 cv.addEventListener('wheel',e=>{e.preventDefault();setZoom(zoom*Math.exp(-e.deltaY*0.0015));},{passive:false});
+// some phone browsers still scroll the page under a canvas with touch-action:none, so block it explicitly
+// (only on the canvas itself, so the zoom buttons on top of it still get taps)
+['touchstart','touchmove'].forEach(t=>cv.addEventListener(t,e=>{if(e.cancelable)e.preventDefault();},{passive:false}));
 
 // ---------- controls ----------
 $('btn-zin').onclick=()=>setZoom(zoom*1.25);
