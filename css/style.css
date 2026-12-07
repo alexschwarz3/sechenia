@@ -70,16 +70,17 @@ button:focus-visible,select:focus-visible,summary:focus-visible{outline:2px soli
 #cv{display:block;width:100%;touch-action:none;cursor:grab}
 #cv.pick{cursor:pointer}
 /* current goal + answer to the last action, always visible above the drawing */
-.goalbar{display:flex;gap:10px 14px;align-items:center;flex-wrap:wrap;padding:12px 14px;background:var(--panel);border-bottom:1px solid var(--border)}
-.goal-main{flex:1 1 260px;display:flex;flex-direction:column;gap:2px}
+/* constant height: messages of any length never resize the drawing below */
+.goalbar{flex:none;display:flex;gap:10px 14px;align-items:flex-start;flex-wrap:nowrap;height:128px;padding:12px 14px;background:var(--panel);border-bottom:1px solid var(--border)}
+.goal-main{flex:1 1 auto;display:flex;flex-direction:column;gap:2px;height:100%;overflow-y:auto;overscroll-behavior:contain;padding-right:4px}
 .goal-step{margin:0;font-size:12px;font-weight:600;color:var(--muted)}
 .goal-text{margin:0;font-family:var(--f-display);font-weight:500;font-size:17px;line-height:1.3;text-wrap:balance}
 /* reserved heights: messages of different length must not push the drawing up and down */
-.goal-text{min-height:2.6em}
-.goal-fb{margin:2px 0 0;font-size:14.5px;line-height:1.4;min-height:2.8em}
+.goal-fb{margin:2px 0 0;font-size:14.5px;line-height:1.4}
 .goal-fb.ok{color:var(--ok)} .goal-fb.err{color:var(--err)}
 .goal-fb.hint{border-left:3px solid var(--hint);padding-left:9px}
-.goal-actions{display:flex;gap:8px;flex-wrap:wrap}
+.goal-actions{flex:none;display:flex;gap:8px;flex-wrap:nowrap}
+.goal-actions.idle{visibility:hidden}
 .linkbtn{border:0;background:none;color:var(--accent);font-size:12px;font-weight:600;padding:0 0 0 10px;cursor:pointer;min-height:24px}
 @media (min-width:861px){.linkbtn{display:none}}
 .cond{display:flex;flex-wrap:wrap;gap:2px 14px;font-family:var(--f-math);font-style:italic;font-size:15px;margin:2px 0 4px}
@@ -88,12 +89,13 @@ button:focus-visible,select:focus-visible,summary:focus-visible{outline:2px soli
 .more-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:15;background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:6px;display:flex;flex-direction:column;min-width:220px;box-shadow:0 10px 28px rgba(10,20,40,.18)}
 .more-menu .btn{justify-content:flex-start;min-height:44px;font-size:14.5px;color:var(--ink)}
 @media (max-width:600px){
-  .goalbar{padding:10px 12px}
+  .goalbar{flex-direction:column;height:auto;padding:10px 12px;gap:8px}
+  .goal-main{height:112px;width:100%;flex:none}
   .goal-text{font-size:15.5px}
   .goal-actions{width:100%}
   .goal-actions>.btn,.more-wrap{flex:1}
   .more-wrap .btn{width:100%}
-  .goal-actions .btn{min-height:44px}
+  .goal-actions .btn{min-height:42px;padding:8px 6px}
 }
 /* phone held sideways: drawing on the left at full height, panel on the right */
 @media (orientation:landscape) and (max-height:520px){
@@ -101,9 +103,9 @@ button:focus-visible,select:focus-visible,summary:focus-visible{outline:2px soli
   .top{padding-block:6px}
   .sheet{height:calc(100vh - 70px);min-height:0}
   .sheet-foot{display:none}
-  .goalbar{padding:6px 10px;gap:6px}
-  .goal-text{font-size:14px;min-height:0}
-  .goal-fb{min-height:0;font-size:13px}
+  .goalbar{height:84px;padding:6px 10px;gap:6px}
+  .goal-text{font-size:14px}
+  .goal-fb{font-size:13px}
   .goal-actions .btn{min-height:36px;padding:6px 10px}
   .linkbtn{display:none}
   .panel{max-height:calc(100vh - 70px)}
@@ -226,11 +228,12 @@ details.help ul{margin:8px 0 0;padding-left:18px;display:flex;flex-direction:col
 .lcard .tour-text p:last-child{margin:0}
 
 /* answer options in questions */
-.choice-list{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
-.choice-btn{border:1.5px solid var(--border);background:var(--panel);color:var(--ink);border-radius:10px;padding:9px 14px;font-size:15px;cursor:pointer;min-height:44px;text-align:left}
+/* answer options sit on top of the drawing's lower part, so the layout never changes */
+.choice-list{position:absolute;left:12px;right:12px;bottom:12px;z-index:12;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:8px;padding:10px;background:color-mix(in srgb,var(--panel) 94%,transparent);border:1px solid var(--border);border-radius:14px;box-shadow:0 10px 28px rgba(10,20,40,.18)}
+.choice-btn{border:1.5px solid var(--border);background:var(--panel);color:var(--ink);border-radius:10px;padding:10px 14px;font-size:15px;cursor:pointer;min-height:46px;text-align:left;line-height:1.3}
 .choice-btn:hover{border-color:var(--accent)}
 .choice-btn:disabled{opacity:.45;cursor:default;text-decoration:line-through}
-@media (max-width:600px){.choice-btn{flex:1 1 100%}}
+@media (max-width:600px){.choice-list{left:8px;right:8px;bottom:8px;padding:8px;gap:6px}.choice-btn{min-height:42px;padding:9px 12px;font-size:14.5px}}
 /* levels on the course map */
 .level{display:flex;flex-direction:column;gap:8px}
 .level-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
@@ -241,3 +244,4 @@ details.help ul{margin:8px 0 0;padding-left:18px;display:flex;flex-direction:col
 .review-box{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:var(--panel);border:1px solid var(--hint);border-radius:14px;padding:14px 16px}
 .review-box p{margin:0;flex:1 1 240px}
 .review-ico{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--hint);color:var(--accent-ink);font-weight:700;flex:none}
+.choice-why{grid-column:1/-1;margin:0 2px 2px;color:var(--err);font-size:14px;line-height:1.35}

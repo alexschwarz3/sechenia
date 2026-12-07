@@ -10,7 +10,7 @@ let mode=store.get('sech-mode','guide');
 let st=null,sel=null,undo=[],stepsDone=0,totalSteps=0,expected=null,hintHL=null,solved=false,revealed=false;
 let yaw=VIEW0.yaw,pitch=VIEW0.pitch,zoom=1,hover=null,mouse=null;
 let screenLines=[],screenPts=[],hoverCross=null;
-let fitSc=null,fitW=0,fitH=0,fitAnim=false;
+let fitSc=null,fitCy=0,fitW=0,fitH=0,fitAnim=false;
 let solvedCount=+store.get('sech-solved','0')||0;
 let lesson=null; // {i, def, step, finished, placement?, review?, results?, secDone, tried}
 let stepHelp=false; // the student used a hint or "do it for me" on the current step
@@ -192,7 +192,7 @@ function polyTitle(){
 function renderPanel(){
   if(lesson)return renderLessonPanel();
   $('task-plane').hidden=false;$('btn-cond').hidden=false;
-  $('goal-choices').hidden=true;$('btn-demo').hidden=$('btn-skip').hidden=true;$('btn-step').hidden=false;
+  $('goal-choices').hidden=true;$('btn-demo').hidden=$('btn-skip').hidden=true;$('btn-step').hidden=false;$('goal-actions').classList.remove('idle');
   $('eyebrow-task').textContent='Задача';$('btn-next').textContent='Следующая задача';
   $('solid-title').textContent=(presetTitle?presetTitle+' · ':'')+fmt(SOLID_DEFS[solidKey].title);
   $('givens').innerHTML=st.given.map(g=>`<span class="math"><b>${g.name}</b> ${esc(ratioText(g))}</span>`).join('');
@@ -231,7 +231,7 @@ function renderLessonPanel(){
   $('solid-title').textContent=kind==='lesson'?`Урок ${lesson.i+1}. ${d.title}`:d.title;
   $('givens').innerHTML=hideG?'':st.given.map(g=>`<span class="math"><b>${g.name}</b> ${esc(ratioText(g))}</span>`).join('');
   $('task-plane').hidden=hideG;
-  $('cond').innerHTML=$('givens').innerHTML;$('btn-cond').hidden=hideG;
+  $('cond').innerHTML=$('givens').innerHTML;$('btn-cond').hidden=hideG||(x&&x.type==='choice');
   $('stepper-wrap').hidden=false;
   // a guided "build the section" step counts the solver's steps, everything else counts the lesson's own
   const guided=x&&x.type==='solve'&&!x.free;
@@ -243,6 +243,7 @@ function renderLessonPanel(){
   let tip='';
   if(!fb.text&&x){
     if(guided&&expected)tip=TIP[expected.type]||'';
+    else if(x.type==='choice')tip='Выбери ответ на панели внизу.';
     else if(x.type==='demo')tip='Нажимай «Показать шаг» и читай, почему так.';
     else if(x.type==='solve'&&kind==='test')tip='Строй сам. Не получается — нажми «Не знаю».';
     else if(x.type==='solve'&&x.free)tip='Целей шагов нет. Подсказка есть, но тогда задача засчитается как решённая с помощью.';
@@ -252,12 +253,17 @@ function renderLessonPanel(){
   const ch=$('goal-choices');
   if(x&&x.type==='choice'){
     ch.hidden=false;
-    ch.innerHTML=x.options.map((o,k)=>`<button class="choice-btn" data-k="${k}"${(lesson.tried||[]).includes(k)?' disabled':''}>${esc(o.t)}</button>`).join('');
+    const why=fb.kind==='err'?`<p class="choice-why">${esc(fb.text)}</p>`:'';
+    ch.innerHTML=why+x.options.map((o,k)=>`<button class="choice-btn" data-k="${k}"${(lesson.tried||[]).includes(k)?' disabled':''}>${esc(o.t)}</button>`).join('');
+    if(why)f.textContent='';
     ch.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>handleChoice(+b.dataset.k));
   }else{ch.hidden=true;ch.innerHTML='';}
   const busy=!lesson.finished;
-  $('btn-hint').hidden=!busy||kind==='test'||!x||x.type==='choice';
-  $('btn-undo').hidden=!busy||!x||x.type==='choice';
+  const watching=x&&x.type==='demo';
+  $('btn-hint').hidden=!busy||kind==='test'||!x||x.type==='choice'||watching;
+  $('btn-undo').hidden=!busy||!x||x.type==='choice'||watching;
+  // on a question the buttons row keeps its place but is not shown
+  $('goal-actions').classList.toggle('idle',!!(busy&&x&&x.type==='choice'));
   $('btn-demo').hidden=!(x&&x.type==='demo');
   $('btn-skip').hidden=!(busy&&kind==='test');
   $('btn-step').hidden=kind==='test';
@@ -310,7 +316,9 @@ function draw(){
   // Fit depends only on distances from the solid's centre, never on the current rotation,
   // so the drawing does not jump or resize while it is being turned.
   // 1.75·r: a bounding sphere is loose, a solid's outline never spans its full diameter.
-  const narrow=W<600,padX=narrow?14:36,padTop=narrow?18:26,padBot=narrow?18:44;
+  // the answer panel of a question covers the bottom of the sheet: keep the figure above it
+  const chp=$('goal-choices'),chH=chp.hidden?0:chp.offsetHeight+16;
+  const narrow=W<600,padX=narrow?14:36,padTop=narrow?18:26,padBot=Math.max(narrow?18:44,chH);
   const box=Math.min(W-2*padX,H-padTop-padBot);
   const rad=Math.max(...Object.values(S.V).map(v=>len(sub(v,S.center))));
   const radAll=Math.max(rad,...st.points.map(q=>len(sub(q.p,S.center))));
@@ -318,11 +326,17 @@ function draw(){
   // far construction points may shrink the solid, but not below 80% — zoom out for the rest
   // in lessons every construction point must stay visible, so the solid may shrink further
   const target=Math.max(Math.min(scSolid,scAll),scSolid*(lesson?0.5:0.8));
-  if(fitSc===null||fitW!==W||fitH!==H){fitSc=target;fitW=W;fitH=H;}
-  else if(Math.abs(fitSc-target)>0.3){fitSc+=(target-fitSc)*0.25;if(!fitAnim){fitAnim=true;requestAnimationFrame(()=>{fitAnim=false;draw();});}}
-  else fitSc=target;
+  // scale and vertical centre glide to their targets instead of jumping
+  const cyT=padTop+(H-padTop-padBot)/2;
+  if(fitSc===null||fitW!==W||fitH!==H){fitSc=target;fitCy=cyT;fitW=W;fitH=H;}
+  else{
+    let moving=false;
+    if(Math.abs(fitSc-target)>0.3){fitSc+=(target-fitSc)*0.15;moving=true;}else fitSc=target;
+    if(Math.abs(fitCy-cyT)>0.5){fitCy+=(cyT-fitCy)*0.15;moving=true;}else fitCy=cyT;
+    if(moving&&!fitAnim){fitAnim=true;requestAnimationFrame(()=>{fitAnim=false;draw();});}
+  }
   const sc=fitSc*zoom;
-  const c0=rot(S.center),mx=c0[0],my=c0[1],cyS=padTop+(H-padTop-padBot)/2;
+  const c0=rot(S.center),mx=c0[0],my=c0[1],cyS=fitCy;
   const P=p=>{const r=rot(p);return [W/2+(r[0]-mx)*sc,cyS-(r[1]-my)*sc];};
   const seg=(a,b)=>{ctx.beginPath();ctx.moveTo(...P(a));ctx.lineTo(...P(b));ctx.stroke();};
   const poly=(pts,fill,stroke,lw)=>{ctx.beginPath();pts.forEach((p,i)=>{const q=P(p);i?ctx.lineTo(...q):ctx.moveTo(...q);});ctx.closePath();if(fill){ctx.fillStyle=fill;ctx.fill();}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=lw;ctx.stroke();}};

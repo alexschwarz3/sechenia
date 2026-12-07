@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Golos+Text:wght@400;500;600&family=PT+Serif:ital,wght@1,400;1,700&display=swap">
-<link rel="stylesheet" href="css/style.css?v=15">
+<link rel="stylesheet" href="css/style.css?v=17">
 </head>
 <body>
 <header class="top">
@@ -74,9 +74,8 @@
         <div class="cond" id="cond" hidden></div>
         <p class="goal-text" id="goal-text"></p>
         <p class="goal-fb" id="goal-fb" aria-live="polite"></p>
-        <div class="choice-list" id="goal-choices" hidden></div>
       </div>
-      <div class="goal-actions">
+      <div class="goal-actions" id="goal-actions">
         <button class="btn" id="btn-hint">Подсказка</button>
         <button class="btn" id="btn-undo" title="Ctrl+Z">Отменить</button>
         <button class="btn primary" id="btn-demo" hidden>Показать шаг ▸</button>
@@ -93,6 +92,7 @@
         </div>
       </div>
     </div>
+    <div class="choice-list" id="goal-choices" hidden></div>
     <canvas id="cv" aria-label="Чертёж многогранника. Нажми две точки, чтобы провести прямую"></canvas>
     <div class="view-ctl">
       <button class="btn" id="btn-zin" aria-label="Приблизить" title="Приблизить (+)">+</button>
@@ -218,8 +218,8 @@
 </section>
 </main>
 
-<script src="js/lessons.js?v=15"></script>
-<script src="js/core.js?v=15"></script>
-<script src="js/app.js?v=15"></script>
+<script src="js/lessons.js?v=17"></script>
+<script src="js/core.js?v=17"></script>
+<script src="js/app.js?v=17"></script>
 </body>
 </html>
