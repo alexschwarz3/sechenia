@@ -9,7 +9,7 @@ let solidKey=store.get('sech-solid','cube'),level=+store.get('sech-level','1'),p
 let mode=store.get('sech-mode','guide');
 let st=null,sel=null,undo=[],stepsDone=0,totalSteps=0,expected=null,hintHL=null,solved=false,revealed=false;
 let yaw=VIEW0.yaw,pitch=VIEW0.pitch,zoom=1,hover=null,mouse=null;
-let screenLines=[],screenPts=[],screenCands=[],cands=[];
+let screenLines=[],screenPts=[],hoverCross=null;
 let fitSc=null,fitW=0,fitH=0,fitAnim=false;
 let solvedCount=+store.get('sech-solved','0')||0;
 // ---------- task lifecycle ----------
@@ -48,6 +48,7 @@ function targetMet(a){
   if(a.type==='line')return findLine(st,P[a.args[0]].p,P[a.args[1]].p)>=0;
   if(a.type==='par'){const p=P[a.args[0]].p;return findLine(st,p,add(p,L[a.args[1]].d))>=0;}
   if(a.type==='cross'){const r=lineInter(L[a.args[0]],L[a.args[1]]);return r.type==='point'&&findPoint(st,r.p)>=0;}
+  if(a.type==='ext')return st.ext.includes(L[a.args[0]].edge);
   return false;
 }
 function build(fn,byMe){
@@ -60,6 +61,7 @@ function build(fn,byMe){
   if(byMe){stepsDone++;setFeedback('ok','Сделано за тебя. '+res.msg);}
   else if(targetMet(before)){stepsDone++;setFeedback('ok','Верно! '+res.msg);}
   else if(useful){stepsDone++;setFeedback('ok','Так тоже можно. '+res.msg);}
+  else if(st.ext.length>snap.ext.length)setFeedback(mode==='guide'?'warn':'',res.msg+(mode==='guide'?' Но сейчас это ребро не помогает. Продлевать стоит ребро, которое лежит в одной плоскости с уже построенной прямой сечения.':''));
   else setFeedback('warn',res.msg+' Но к сечению это не приближает: построение не лежит в его плоскости.');
   recompute();
   if(solved)setFeedback('ok',`Готово! Сечение — ${POLY_NAMES[st.truth.length]||'многоугольник'} ${sectionName(st)}.`);
@@ -92,27 +94,42 @@ function doUndo(){
 }
 
 // ---------- taps ----------
-function crossingAt(x,y){
+// where two drawn lines cross on the screen (whether or not they meet in space)
+function crossingAt(x,y,radius){
+  let best=null,bd=radius;
   for(let a=0;a<screenLines.length;a++)for(let b=a+1;b<screenLines.length;b++){
     const p=screenLines[a],q=screenLines[b];
     const r=[p.b[0]-p.a[0],p.b[1]-p.a[1]],u=[q.b[0]-q.a[0],q.b[1]-q.a[1]],den=r[0]*u[1]-r[1]*u[0];
     if(Math.abs(den)<1e-9)continue;
     const w=[q.a[0]-p.a[0],q.a[1]-p.a[1]],t=(w[0]*u[1]-w[1]*u[0])/den,v=(w[0]*r[1]-w[1]*r[0])/den;
     if(t<0||t>1||v<0||v>1)continue;
-    if(Math.hypot(p.a[0]+r[0]*t-x,p.a[1]+r[1]*t-y)<10)return [p.i,q.i];
+    const cx=p.a[0]+r[0]*t,cy=p.a[1]+r[1]*t,d=Math.hypot(cx-x,cy-y);
+    // crossings that sit on an existing point are just that point
+    if(d<bd&&!screenPts.some(s=>Math.hypot(s.x-cx,s.y-cy)<6)){bd=d;best={pair:[p.i,q.i],x:cx,y:cy};}
   }
-  return null;
+  return best;
 }
-function skewMessage(x,y){
-  const pr=crossingAt(x,y);if(!pr)return false;
-  const r=lineInter(st.lines[pr[0]],st.lines[pr[1]]);
-  if(r.type!=='skew')return false;
-  setFeedback('err',`${lname(st.lines[pr[0]])} и ${lname(st.lines[pr[1]])} здесь только кажутся пересекающимися. В пространстве они скрещиваются: лежат в разных плоскостях, точки пересечения нет.`);
-  renderAll();return true;
+function tapCrossing(cr){
+  const [i,j]=cr.pair,r=lineInter(st.lines[i],st.lines[j]);
+  const nm=`${lname(st.lines[i])} и ${lname(st.lines[j])}`;
+  if(r.type==='skew'){setFeedback('err',`${nm} здесь только кажутся пересекающимися. В пространстве они скрещиваются: лежат в разных плоскостях, точки пересечения нет. Пересекаются только прямые одной плоскости.`);return renderAll();}
+  sel=null;build(()=>addCross(st,i,j));
 }
-function onTap(hit,x,y){
-  if(!hit){if(!skewMessage(x,y)){sel=null;renderAll();}return;}
-  if(hit.t==='c'){const c=cands[hit.k];sel=null;build(()=>addCross(st,c.a,c.b));return;}
+function toggleExt(li){
+  const l=st.lines[li],k=st.ext.indexOf(l.edge);
+  if(k<0)return build(()=>extendEdge(st,li));
+  // taking an extension away is allowed only while nothing is built on it
+  const tsOut=st.points.some(q=>{if(!onLine(l,q.p))return false;const t=dot(sub(q.p,l.p),l.d);return t<-EPS||t>l.L+EPS;});
+  if(tsOut){setFeedback('','На продолжении этого ребра уже есть точка, поэтому оно остаётся.');return renderAll();}
+  const snap=snapshot();st.ext.splice(k,1);undo.push(snap);
+  setFeedback('',`Продолжение ребра ${lname(l)} убрано.`);recompute();renderAll();
+}
+function onTap(hit,x,y,touch){
+  if(!hit||hit.t==='l'){
+    const cr=crossingAt(x,y,touch?18:11);
+    if(cr)return tapCrossing(cr);
+  }
+  if(!hit){sel=null;renderAll();return;}
   if(hit.t==='p'){
     if(!sel){sel=hit;setFeedback('',`Выбрана точка ${fmt(st.points[hit.i].name)}. Нажми вторую точку, чтобы провести прямую, или прямую, чтобы провести через ${fmt(st.points[hit.i].name)} параллельную.`);return renderAll();}
     const a=sel.i;sel=null;
@@ -121,9 +138,9 @@ function onTap(hit,x,y){
   }
   if(hit.t==='l'){
     if(sel){const a=sel.i;sel=null;return tryPar(a,hit.i);}
-    if(skewMessage(x,y))return;
     const l=st.lines[hit.i];
-    setFeedback('',`${l.kind==='edge'?'Ребро':'Прямая'} ${lname(l)}. Где оно пересекается с прямой из той же грани, появится кружок. Чтобы провести параллельную, сначала нажми точку.`);
+    if(l.kind==='edge')return toggleExt(hit.i);
+    setFeedback('',`Прямая ${lname(l)}. Чтобы отметить её пересечение с ребром или другой прямой, нажми точно туда, где они пересекаются. Если ребро кончается раньше, сначала продли его: нажми на ребро.`);
     renderAll();
   }
 }
@@ -184,26 +201,13 @@ function drawLabel(text,x,y,color,bg){
 function sphereRange(l,R){const b=dot(l.p,l.d),c=dot(l.p,l.p)-R*R,D=b*b-c;if(D<=0)return[0,0];const q=Math.sqrt(D);return[-b-q,-b+q];}
 function lineRange(l){
   const ts=st.points.filter(q=>onLine(l,q.p)).map(q=>dot(sub(q.p,l.p),l.d));
-  if(l.kind==='edge'){
+  // an edge is a segment until the student extends it by tapping
+  if(l.kind==='edge'&&!st.ext.includes(l.edge)){
     const a=Math.min(0,...ts),b=Math.max(l.L,...ts);
     return [a<-EPS?a-0.25:0,b>l.L+EPS?b+0.25:l.L];
   }
   const [a,b]=sphereRange(l,LINE_R);
-  return [Math.min(a,...ts.map(t=>t-0.3)),Math.max(b,...ts.map(t=>t+0.3))];
-}
-// an edge is treated as extended automatically when it meets a constructed line
-function findCands(ranges){
-  const out=[];
-  const rng=(i,j)=>st.lines[i].kind==='edge'&&st.lines[j].kind!=='edge'?sphereRange(st.lines[i],LINE_R):ranges[i];
-  for(let i=0;i<st.lines.length;i++)for(let j=i+1;j<st.lines.length;j++){
-    const li=st.lines[i],lj=st.lines[j],r=lineInter(li,lj);
-    if(r.type!=='point')continue;
-    const ti=dot(sub(r.p,li.p),li.d),tj=dot(sub(r.p,lj.p),lj.d),ri=rng(i,j),rj=rng(j,i);
-    if(ti<ri[0]-EPS||ti>ri[1]+EPS||tj<rj[0]-EPS||tj>rj[1]+EPS)continue;
-    if(findPoint(st,r.p)>=0||out.some(c=>len(sub(c.p,r.p))<1e-5))continue;
-    out.push({a:i,b:j,p:r.p});
-  }
-  return out;
+  return [Math.min(a,0,...ts.map(t=>t-0.3)),Math.max(b,l.kind==='edge'?l.L:b,...ts.map(t=>t+0.3))];
 }
 function draw(){
   if(!st)return;
@@ -250,7 +254,7 @@ function draw(){
     const a=add(l.p,mul(l.d,tmin)),b=add(l.p,mul(l.d,tmax));
     if(l.kind==='edge'){
       const A=l.p,B=add(l.p,mul(l.d,l.L));
-      ctx.setLineDash([4,4]);ctx.strokeStyle=emph||C.hidden;ctx.lineWidth=1.2+wide;
+      ctx.setLineDash([6,4]);ctx.strokeStyle=emph||C.muted;ctx.lineWidth=1.5+wide;
       if(tmin<-EPS)seg(a,A);
       if(tmax>l.L+EPS)seg(B,b);
       ctx.setLineDash(edgeVis[l.edge]?[]:[6,5]);
@@ -269,18 +273,8 @@ function draw(){
     ctx.strokeStyle=C.section;ctx.lineWidth=3.2;
     for(let k=0;k<n;k++){const a=ti[k],b=ti[(k+1)%n];if(a>=0&&b>=0&&findLine(st,st.points[a].p,st.points[b].p)>=0)seg(st.points[a].p,st.points[b].p);}
   }
-  // intersections: dashed edge extension leading to each circle
-  cands=findCands(ranges);screenCands=[];
-  ctx.setLineDash([3,4]);ctx.strokeStyle=C.hidden;ctx.lineWidth=1.1;
-  cands.forEach(c=>{for(const k of [c.a,c.b]){const l=st.lines[k];if(l.kind!=='edge')continue;const t=dot(sub(c.p,l.p),l.d);
-    if(t<-EPS)seg(l.p,add(l.p,mul(l.d,t-0.2)));else if(t>l.L+EPS)seg(add(l.p,mul(l.d,l.L)),add(l.p,mul(l.d,t+0.2)));}});
-  ctx.setLineDash([]);
-  cands.forEach((c,k)=>{
-    const q=P(c.p);screenCands.push({k,x:q[0],y:q[1]});
-    const hov=hover&&hover.t==='c'&&hover.k===k;
-    ctx.beginPath();ctx.arc(q[0],q[1],hov?8:6,0,Math.PI*2);
-    ctx.fillStyle=C.paper;ctx.fill();ctx.strokeStyle=hov?C.accent:C.muted;ctx.lineWidth=hov?2.4:1.7;ctx.stroke();
-  });
+  // a neutral ring under the mouse at any visual crossing, real or not: the student decides
+  if(hoverCross){ctx.beginPath();ctx.arc(hoverCross.x,hoverCross.y,8,0,Math.PI*2);ctx.strokeStyle=C.accent;ctx.lineWidth=2;ctx.stroke();}
   const cen=P(S.center);
   screenPts=[];
   const truthIdx=new Set((solved||revealed)?st.truth.map(t=>findPoint(st,t)).filter(i=>i>=0):[]);
@@ -298,9 +292,11 @@ function draw(){
     const col=q.kind==='vertex'?C.ink:q.kind==='given'?C.given:C.built;
     drawLabel(q.name,s[0]+dx*16,s[1]+dy*16,truthIdx.has(i)?C.section:col,C.paper);
   });
-  if(hover&&mouse&&hover.t!=='p'){
-    const txt=hover.t==='l'?(st.lines[hover.i].kind==='edge'?'ребро ':'прямая ')+lname(st.lines[hover.i])+(sel?' — проведём параллельную':'')
-      :`${lname(st.lines[cands[hover.k].a])} ∩ ${lname(st.lines[cands[hover.k].b])} — нажми, чтобы поставить точку`;
+  if(mouse&&(hoverCross||(hover&&hover.t==='l'))){
+    let txt;
+    if(hoverCross)txt=`${lname(st.lines[hoverCross.pair[0]])} и ${lname(st.lines[hoverCross.pair[1]])} — нажми, чтобы отметить пересечение`;
+    else{const l=st.lines[hover.i];txt=sel?`${l.kind==='edge'?'ребро':'прямая'} ${lname(l)} — проведём параллельную`
+      :l.kind==='edge'?`ребро ${lname(l)} — нажми, чтобы ${st.ext.includes(l.edge)?'убрать продолжение':'продлить'}`:`прямая ${lname(l)}`;}
     ctx.font='500 13px "Golos Text", system-ui, sans-serif';
     const w=ctx.measureText(txt).width;
     let x=mouse.x+14,y=mouse.y-14;if(x+w+12>W)x=W-w-12;if(y<20)y=mouse.y+28;
@@ -311,10 +307,8 @@ function draw(){
 }
 function hitTest(x,y,touch){
   let best=null,bd=Infinity;
-  const rp=touch?20:12,rc=touch?18:12,rl=touch?13:7;
+  const rp=touch?20:12,rl=touch?13:7;
   for(const p of screenPts){const d=Math.hypot(p.x-x,p.y-y);if(d<rp&&d<bd){bd=d;best={t:'p',i:p.i};}}
-  if(best)return best;
-  for(const c of screenCands){const d=Math.hypot(c.x-x,c.y-y);if(d<rc&&d<bd){bd=d;best={t:'c',k:c.k};}}
   if(best)return best;
   for(const s of screenLines){
     const [ax,ay]=s.a,[bx,by]=s.b,vx=bx-ax,vy=by-ay,L2=vx*vx+vy*vy||1;
@@ -345,18 +339,20 @@ cv.addEventListener('pointermove',e=>{
     return;
   }
   const h=hitTest(e.offsetX,e.offsetY,false);
-  if(JSON.stringify(h)!==JSON.stringify(hover)){hover=h;cv.classList.toggle('pick',!!h);draw();}
-  else if(h&&h.t!=='p')draw();
+  const hc=(!h||h.t==='l')&&e.pointerType==='mouse'?crossingAt(e.offsetX,e.offsetY,11):null;
+  const changed=JSON.stringify(h)!==JSON.stringify(hover)||JSON.stringify(hc)!==JSON.stringify(hoverCross);
+  hover=h;hoverCross=hc;cv.classList.toggle('pick',!!(h||hc));
+  if(changed||(h&&h.t==='l'))draw();
 });
 cv.addEventListener('pointerup',e=>{
   ptrs.delete(e.pointerId);
   if(pinch){if(ptrs.size<2)pinch=null;down=null;return;}
   if(!down)return;cv.style.cursor='';
-  if(!down.moved)onTap(hitTest(e.offsetX,e.offsetY,down.touch),e.offsetX,e.offsetY);
+  if(!down.moved)onTap(hitTest(e.offsetX,e.offsetY,down.touch),e.offsetX,e.offsetY,down.touch);
   down=null;
 });
 cv.addEventListener('pointercancel',e=>{ptrs.delete(e.pointerId);down=null;if(ptrs.size<2)pinch=null;});
-cv.addEventListener('pointerleave',()=>{mouse=null;if(hover){hover=null;draw();}});
+cv.addEventListener('pointerleave',()=>{mouse=null;if(hover||hoverCross){hover=null;hoverCross=null;draw();}});
 cv.addEventListener('wheel',e=>{e.preventDefault();setZoom(zoom*Math.exp(-e.deltaY*0.0015));},{passive:false});
 // some phone browsers still scroll the page under a canvas with touch-action:none, so block it explicitly
 // (only on the canvas itself, so the zoom buttons on top of it still get taps)
