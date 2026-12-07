@@ -288,8 +288,6 @@ function edgeGiven(solid,a,b,t,name){
   return {edge:i,t:E[i].a===a?t:[t[1]-t[0],t[1]],name,from:a,to:b,r:t};
 }
 const PRESETS={
-  demo6:{solid:'cube',title:'Контрольная, 10 класс, задание 6',
-    given:()=>[edgeGiven(SOLIDS.cube,'A1','D1',[1,4],'K'),edgeGiven(SOLIDS.cube,'D1','C1',[2,3],'L'),edgeGiven(SOLIDS.cube,'B','C',[1,4],'M')]},
   theory:{solid:'cube',title:'Пример из теории',
     given:()=>[edgeGiven(SOLIDS.cube,'A','A1',[2,3],'K'),edgeGiven(SOLIDS.cube,'B','B1',[1,4],'L'),edgeGiven(SOLIDS.cube,'C','D',[1,2],'M')]}
 };
