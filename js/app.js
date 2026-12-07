@@ -170,7 +170,10 @@ function renderPanel(){
   $('cond').innerHTML=$('givens').innerHTML;
   $('goal-text').textContent=solved?(revealed?'Ответ показан':'Сечение построено!')
     :guide?(expected?expected.goal:'Попробуй вспомогательную прямую или посмотри ответ'):'Построй сечение плоскостью KLM';
-  const f=$('goal-fb');f.className='goal-fb'+(fb.kind?' '+fb.kind:'');f.textContent=fb.text;
+  // with nothing to report, the space says how to do the current step
+  const TIP={line:'Нажми одну точку, потом другую.',cross:'Нажми туда, где линии пересекаются.',ext:'Нажми на нужное ребро.',par:'Нажми точку, потом прямую, которой новая будет параллельна.'};
+  const tip=!fb.text&&!solved&&guide&&expected&&TIP[expected.type];
+  const f=$('goal-fb');f.className='goal-fb'+(tip?' tip':fb.kind?' '+fb.kind:'');f.textContent=tip||fb.text;
   $('btn-hint').hidden=$('btn-undo').hidden=solved;$('btn-next').hidden=!solved;
   $('done').hidden=!solved;
   if(solved){
@@ -410,9 +413,48 @@ document.addEventListener('click',e=>{if(!menu.hidden&&!menu.contains(e.target)&
 document.querySelectorAll('[data-solid]').forEach(b=>b.onclick=()=>{solidKey=b.dataset.solid;store.set('sech-solid',solidKey);newTask();menu.hidden=true;});
 document.querySelectorAll('[data-level]').forEach(b=>b.onclick=()=>{level=+b.dataset.level;store.set('sech-level',level);newTask();menu.hidden=true;});
 document.querySelectorAll('[data-preset]').forEach(b=>b.onclick=()=>{loadPreset(b.dataset.preset);menu.hidden=true;});
-$('btn-new').onclick=()=>{newTask();menu.hidden=true;};const help=$('help');
-if(store.get('sech-help-seen','')!=='1')help.open=true;
-help.addEventListener('toggle',()=>{if(!help.open)store.set('sech-help-seen','1');});
+$('btn-new').onclick=()=>{newTask();menu.hidden=true;};
+
+// ---------- onboarding cards (shown on the first visit, reopened by «Как управлять») ----------
+const SVGL=(x,y,t,c)=>`<text x="${x}" y="${y}" font-family="PT Serif, Georgia, serif" font-style="italic" font-weight="700" font-size="16" fill="${c||'var(--ink)'}">${t}</text>`;
+const TOUR=[
+  {title:'Крути фигуру',text:'Проведи пальцем или мышью по чертежу, и фигура повернётся. Масштаб: два пальца, колесо мыши или кнопки «+» и «−».',
+   svg:`<svg viewBox="0 0 240 150"><g class="t-cube" fill="none" stroke="var(--ink)" stroke-width="2"><path d="M85 55h60v60H85z"/><path d="M85 55l20-16h60l-20 16M145 55l20-16v60l-20 16"/></g><g class="t-hand"><circle cx="120" cy="134" r="8" fill="var(--accent)" opacity=".9"/><path d="M100 134h-12M140 134h12" stroke="var(--accent)" stroke-width="2" stroke-linecap="round"/></g></svg>`},
+  {title:'Две точки — прямая',text:'Нажми на одну точку, потом на другую: через них пройдёт прямая. Соединять стоит только точки одной грани. А если нажать точку, а потом прямую, получится параллельная.',
+   svg:`<svg viewBox="0 0 240 150"><path class="t-draw" d="M60 105L180 45" stroke="var(--line)" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="60" cy="105" r="6" fill="var(--given)"/><circle cx="180" cy="45" r="6" fill="var(--given)"/><circle class="t-tap" cx="60" cy="105" r="12" fill="none" stroke="var(--accent)" stroke-width="2.5"/><circle class="t-tap d2" cx="180" cy="45" r="12" fill="none" stroke="var(--accent)" stroke-width="2.5"/>${SVGL(40,125,'K','var(--given)')}${SVGL(190,40,'L','var(--given)')}</svg>`},
+  {title:'Нажми на ребро — оно продлится',text:'Так строят следы: продолжение ребра выходит за фигуру пунктиром. Нажмёшь ещё раз, и продолжение уберётся.',
+   svg:`<svg viewBox="0 0 240 150"><path class="t-fade" d="M130 80L215 59" stroke="var(--muted)" stroke-width="2" stroke-dasharray="6 5" fill="none"/><path d="M45 101L130 80" stroke="var(--ink)" stroke-width="2.5"/><circle cx="45" cy="101" r="3.5" fill="var(--ink)"/><circle cx="130" cy="80" r="3.5" fill="var(--ink)"/><circle class="t-tap" cx="88" cy="90" r="12" fill="none" stroke="var(--accent)" stroke-width="2.5"/>${SVGL(28,122,'A')}${SVGL(124,104,'B')}</svg>`},
+  {title:'Пересечение — новая точка',text:'Нажми туда, где две линии пересекаются, и там появится точка. Если линии лежат в разных плоскостях и только кажутся пересекающимися, тренажёр объяснит, почему точки нет.',
+   svg:`<svg viewBox="0 0 240 150"><path d="M40 120L205 27" stroke="var(--line)" stroke-width="2.5" fill="none"/><path d="M70 40L105 59" stroke="var(--ink)" stroke-width="2.5"/><path d="M105 59L200 110" stroke="var(--muted)" stroke-width="2" stroke-dasharray="6 5" fill="none"/><circle class="t-tap" cx="127" cy="71" r="12" fill="none" stroke="var(--accent)" stroke-width="2.5"/><circle class="t-pop" cx="127" cy="71" r="6" fill="var(--built)"/>${SVGL(136,64,'X','var(--built)')}</svg>`},
+  {title:'Шаг за шагом',text:'Над чертежом всегда написано, что сделать сейчас. Застрял — «Подсказка», ошибся — «Отменить». Когда найдёшь все вершины, сечение закрасится.',
+   svg:`<svg viewBox="0 0 240 150" font-family="Golos Text, system-ui, sans-serif"><rect x="20" y="22" width="200" height="106" rx="12" fill="var(--panel)" stroke="var(--border)"/><text x="34" y="44" font-size="10" fill="var(--muted)">Шаг 2 из 6</text><text x="34" y="62" font-size="13" font-weight="600" fill="var(--ink)">Продли ребро из плоскости</text><text x="34" y="78" font-size="13" font-weight="600" fill="var(--ink)">прямой сечения</text><rect x="34" y="94" width="80" height="24" rx="7" fill="none" stroke="var(--hint)" stroke-width="2"/><text x="47" y="110" font-size="11" fill="var(--ink)">Подсказка</text><rect x="122" y="94" width="78" height="24" rx="7" fill="none" stroke="var(--border)"/><text x="137" y="110" font-size="11" fill="var(--ink)">Отменить</text><circle class="t-tap" cx="74" cy="106" r="14" fill="none" stroke="var(--accent)" stroke-width="2.5"/></svg>`}
+];
+let tourStep=-1,tourRaf=0;
+const reduceMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+function showTour(i){
+  tourStep=i;const t=TOUR[i];
+  $('tour').hidden=false;
+  $('tour-pic').innerHTML=t.svg;
+  $('tour-count').textContent=`${i+1} из ${TOUR.length}`;
+  $('tour-title').textContent=t.title;$('tour-text').textContent=t.text;
+  $('tour-dots').innerHTML=TOUR.map((_,k)=>`<i class="${k===i?'on':''}"></i>`).join('');
+  $('tour-next').textContent=i===TOUR.length-1?'Начать':'Далее';
+  // on the first card the real drawing slowly turns behind it
+  cancelAnimationFrame(tourRaf);
+  if(i===0&&!reduceMotion){const spin=()=>{yaw+=0.005;draw();tourRaf=requestAnimationFrame(spin);};tourRaf=requestAnimationFrame(spin);}
+}
+function closeTour(){
+  cancelAnimationFrame(tourRaf);$('tour').hidden=true;tourStep=-1;store.set('sech-tour-done','1');
+  yaw=VIEW0.yaw;pitch=VIEW0.pitch;draw();
+}
+$('tour-next').onclick=()=>tourStep<TOUR.length-1?showTour(tourStep+1):closeTour();
+$('tour-skip').onclick=closeTour;
+$('btn-tour').onclick=()=>{showTour(0);$('tour').closest('.sheet').scrollIntoView({block:'start',behavior:reduceMotion?'auto':'smooth'});};
+document.addEventListener('keydown',e=>{
+  if(tourStep<0)return;
+  if(e.key==='Escape')closeTour();
+  if(e.key==='ArrowRight'||e.key==='Enter'){e.preventDefault();$('tour-next').click();}
+},true);
 document.addEventListener('keydown',e=>{
   if(e.target.closest&&e.target.closest('input,select,textarea'))return;
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();doUndo();return;}
@@ -443,4 +485,5 @@ new MutationObserver(draw).observe(document.documentElement,{attributes:true,att
 if(document.fonts)document.fonts.ready.then(draw);
 route();
 newTask();
+if(store.get('sech-tour-done','')!=='1'&&location.hash!=='#theory')showTour(0);
 }

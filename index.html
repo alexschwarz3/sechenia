@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Golos+Text:wght@400;500;600&family=PT+Serif:ital,wght@1,400;1,700&display=swap">
-<link rel="stylesheet" href="css/style.css?v=10">
+<link rel="stylesheet" href="css/style.css?v=11">
 </head>
 <body>
 <header class="top">
@@ -75,9 +75,26 @@
       <button class="btn" id="btn-view" aria-label="Вернуть вид" title="Вернуть вид (0)">⟲</button>
     </div>
     <div class="sheet-foot">Тяни, чтобы вращать · колесо или два пальца — масштаб</div>
+    <div class="tour" id="tour" hidden role="dialog" aria-modal="true" aria-labelledby="tour-title">
+      <div class="tour-card">
+        <div class="tour-pic" id="tour-pic" aria-hidden="true"></div>
+        <p class="tour-count" id="tour-count"></p>
+        <h2 class="tour-title" id="tour-title"></h2>
+        <p class="tour-text" id="tour-text"></p>
+        <div class="tour-nav">
+          <button class="btn ghost" id="tour-skip">Пропустить</button>
+          <div class="tour-dots" id="tour-dots"></div>
+          <button class="btn primary" id="tour-next">Далее</button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <aside class="panel">
+    <button class="help-btn" id="btn-tour">
+      <span class="help-ico" aria-hidden="true">?</span>
+      <span><b>Как управлять</b><br><small>Короткая инструкция: 5 карточек, меньше минуты</small></span>
+    </button>
     <div>
       <p class="eyebrow">Задача</p>
       <p class="solid-title" id="solid-title"></p>
@@ -91,16 +108,6 @@
       <h2 id="done-title">Сечение построено!</h2>
       <p id="done-text"></p>
     </div>
-    <details class="help" id="help">
-      <summary>Как управлять</summary>
-      <ul>
-        <li>Нажми две точки — через них пройдёт прямая.</li>
-        <li>Нажми на ребро — оно продлится пунктиром. Нажми ещё раз — продолжение уберётся.</li>
-        <li>Нажми туда, где две линии пересекаются, — поставишь точку. Если линии только кажутся пересекающимися, тренажёр объяснит почему.</li>
-        <li>Нажми точку, а потом прямую — через точку пройдёт параллельная.</li>
-        <li>Когда найдены все вершины, сечение закрасится само.</li>
-      </ul>
-    </details>
     <div id="log-wrap" hidden>
       <p class="eyebrow" style="margin-bottom:4px">Ход построения</p>
       <ol class="log" id="log"></ol>
@@ -174,7 +181,7 @@
 </section>
 </main>
 
-<script src="js/core.js?v=10"></script>
-<script src="js/app.js?v=10"></script>
+<script src="js/core.js?v=11"></script>
+<script src="js/app.js?v=11"></script>
 </body>
 </html>
