@@ -203,7 +203,7 @@ function polyTitle(){
 function renderPanel(){
   if(lesson)return renderLessonPanel();
   $('task-plane').hidden=false;$('btn-cond').hidden=false;
-  $('goal-choices').hidden=true;$('btn-demo').hidden=$('btn-skip').hidden=true;$('btn-step').hidden=false;$('goal-actions').classList.remove('idle');
+  $('goal-choices').hidden=true;$('btn-demo').hidden=$('btn-skip').hidden=$('btn-continue').hidden=true;$('btn-step').hidden=false;$('goal-actions').classList.remove('idle');renderSlide(null);
   $('eyebrow-task').textContent='Задача';$('btn-next').textContent='Следующая задача';
   $('solid-title').textContent=(presetTitle?presetTitle+' · ':'')+fmt(SOLID_DEFS[solidKey].title);
   $('givens').innerHTML=st.given.map(g=>`<span class="math"><b>${g.name}</b> ${esc(ratioText(g))}</span>`).join('');
@@ -250,16 +250,20 @@ function renderLessonPanel(){
   $('stepper').innerHTML=Array.from({length:cnt},(_,k)=>`<i class="${k<cur||lesson.finished?'on':k===cur?'now':''}"></i>`).join('');
   const where=kind==='test'?'Входной тест · задание':kind==='review'?'Повторение · задача':`Урок ${lesson.i+1} · шаг`;
   $('goal-step').textContent=lesson.finished?(kind==='lesson'?`Урок ${lesson.i+1} пройден`:'Готово'):`${where} ${Math.min(cur+1,cnt)} из ${cnt}`;
-  $('goal-text').textContent=lesson.finished?'Готово!':lesson.pending?'Сейчас будет новая задача…':guided?(expected?expected.goal:x.text):x.text;
+  $('goal-text').textContent=lesson.finished?'Готово!':lesson.pending?'Сейчас будет новая задача…':x&&x.type==='theory'?x.title:guided?(expected?expected.goal:x.text):x.text;
   let tip='';
   if(!fb.text&&x){
     if(guided&&expected)tip=TIP[expected.type]||'';
     else if(x.type==='choice')tip='Выбери ответ на панели внизу.';
+    else if(x.type==='theory')tip='Прочитай слайд и нажми «Дальше».';
     else if(x.type==='demo')tip='Нажимай «Показать шаг» и читай, почему так.';
     else if(x.type==='solve'&&kind==='test')tip='Строй сам. Не получается — нажми «Не знаю».';
     else if(x.type==='solve'&&x.free)tip='Целей шагов нет. Подсказка есть, но тогда задача засчитается как решённая с помощью.';
   }
   const f=$('goal-fb');f.className='goal-fb'+(tip?' tip':fb.kind?' '+fb.kind:'');f.textContent=tip||fb.text;
+  // a "look" step explains what is highlighted on the drawing
+  if(x&&x.type==='look'&&fb.kind!=='err'&&!lesson.pending){f.className='goal-fb look';f.textContent=x.body||'';}
+  renderSlide(x&&x.type==='theory'&&!lesson.pending?x:null);
   // answer options for questions
   const ch=$('goal-choices');
   if(x&&x.type==='choice'){
@@ -271,8 +275,10 @@ function renderLessonPanel(){
   }else{ch.hidden=true;ch.innerHTML='';}
   const busy=!lesson.finished&&!lesson.pending;
   const watching=x&&x.type==='demo';
-  $('btn-hint').hidden=!busy||kind==='test'||!x||x.type==='choice'||watching;
-  $('btn-undo').hidden=!busy||!x||x.type==='choice'||watching;
+  const reading=x&&(x.type==='theory'||x.type==='look');
+  $('btn-hint').hidden=!busy||kind==='test'||!x||x.type==='choice'||watching||reading;
+  $('btn-undo').hidden=!busy||!x||x.type==='choice'||watching||reading;
+  $('btn-continue').hidden=!(busy&&reading);
   // on a question the buttons row keeps its place but is not shown
   $('goal-actions').classList.toggle('idle',!!(busy&&x&&x.type==='choice'));
   $('btn-demo').hidden=!(busy&&x&&x.type==='demo');
@@ -548,6 +554,7 @@ $('btn-step').onclick=()=>{
   closeMore();stepHelp=true;
   const s=curStep();
   if(s&&s.type==='choice'){setFeedback('hint','Здесь нужно выбрать ответ. Подумай над вопросом ещё раз.');return renderAll();}
+  if(s&&(s.type==='theory'||s.type==='look'))return lessonCheck('continue');
   if(s&&s.type!=='solve'&&s.type!=='demo'){
     const f=lessonDoStep(s);
     if(!f){$('btn-hint').click();return;}
@@ -570,6 +577,21 @@ $('btn-demo').onclick=()=>{
   const a=expected;
   if(build(()=>runAction(st,a),true)&&curStep()===x){setFeedback('hint',a.why);renderAll();}
 };
+// theory slide: covers the drawing below the goal bar
+function renderSlide(x){
+  const el=$('slide');
+  if(!x){el.hidden=true;return;}
+  el.hidden=false;
+  el.style.top=$('goal-actions').closest('.goalbar').offsetHeight+'px';
+  $('slide-kicker').textContent=x.kicker||'Теория';
+  $('slide-title').textContent=x.title;
+  $('slide-pic').innerHTML=x.pic&&PICS[x.pic]?PICS[x.pic]:'';
+  $('slide-pic').hidden=!(x.pic&&PICS[x.pic]);
+  $('slide-text').innerHTML=x.text.map(t=>t.startsWith('• ')?`<p class="slide-li">${esc(t.slice(2))}</p>`:t.startsWith('! ')?`<p class="slide-rule">${esc(t.slice(2))}</p>`:`<p>${esc(t)}</p>`).join('');
+  el.scrollTop=0;
+}
+$('slide-next').onclick=()=>lessonCheck('continue');
+$('btn-continue').onclick=()=>lessonCheck('continue');
 $('btn-skip').onclick=()=>{if(lesson&&lesson.placement&&!lesson.finished)advanceStep(false);};
 $('btn-cond').onclick=()=>{const c=$('cond');c.hidden=!c.hidden;$('btn-cond').setAttribute('aria-expanded',!c.hidden);$('btn-cond').textContent=c.hidden?'Условие ▾':'Условие ▴';};
 document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{mode=b.dataset.mode;store.set('sech-mode',mode);setFeedback('',mode==='guide'?'Режим по шагам: на каждом шаге — одна подсказка-цель.':'Свободный режим: строй как хочешь, проверка автоматическая.');renderAll();});
@@ -636,7 +658,7 @@ const SECTION_STEPS=['solve','sides','demo'];
 const curStep=()=>lesson&&!lesson.finished?lesson.def.steps[lesson.step]:null;
 const isSectionLesson=()=>!lesson||lesson.def.steps.some(x=>SECTION_STEPS.includes(x.type));
 // given points are hidden while a step is about the figure itself
-const givensHidden=()=>{const x=curStep();return !!(lesson&&lesson.def.hideGivens&&(!x||['rotate','vertex','edge','choice','skew'].includes(x.type)));};
+const givensHidden=()=>{const x=curStep();return !!(lesson&&lesson.def.hideGivens&&(!x||['rotate','vertex','edge','choice','skew','theory','look'].includes(x.type)));};
 const ptIdx=n=>st.points.findIndex(q=>q.name===n);
 const edgeIdx=n=>st.lines.findIndex(l=>l.kind==='edge'&&(()=>{const e=st.solid.edges[l.edge];return e.a+e.b===n||e.b+e.a===n;})());
 const edgeName=li=>{const e=st.solid.edges[st.lines[li].edge];return [e.a+e.b,e.b+e.a];};
@@ -661,6 +683,8 @@ function stepDone(x,ev,data){
     case 'vertex':return ev==='vertex'&&data===x.name;
     case 'edge':return ev==='edge'&&data.includes(x.name);
     case 'choice':return ev==='choice'&&data===x.correct;
+    case 'theory':case 'look':return ev==='continue';
+    case 'par':{const P=st.points[ptIdx(x.through)].p;return findLine(st,P,add(P,lineOf(x.to).d))>=0;}
     case 'reject':return ev==='reject';
     case 'skew':return ev==='skew';
     case 'line':return findLine(st,st.points[ptIdx(x.pts[0])].p,st.points[ptIdx(x.pts[1])].p)>=0;
@@ -675,6 +699,7 @@ function stepDone(x,ev,data){
 function lessonDoStep(x){
   if(x.type==='line')return ()=>addLine(st,ptIdx(x.pts[0]),ptIdx(x.pts[1]));
   if(x.type==='ext')return ()=>extendEdge(st,edgeIdx(x.edge));
+  if(x.type==='par'){const j=lineIdxOf(x.to);return j<0?null:()=>addPar(st,ptIdx(x.through),j);}
   if(x.type==='cross'){const i=lineIdxOf(x.a),j=lineIdxOf(x.b);return i<0||j<0?null:()=>addCross(st,i,j);}
   if(x.type==='sides'){const m=sideMissing();return m&&m[0]>=0&&m[1]>=0?()=>addLine(st,m[0],m[1]):null;}
   return null;
@@ -690,7 +715,7 @@ function enterStep(){
     if(!given)given=(x.given||lesson.def.given).map(([a,b,t,n])=>edgeGiven(SOLIDS[solid],a,b,t,n));
     solidKey=solid;loadTask(given);lesson.secDone=false;
   }
-  hintHL=x.type==='choice'?resolveHL(x.hl):null;
+  hintHL=(x.type==='choice'||x.type==='look')?resolveHL(x.hl):null;
   recompute();
 }
 function lessonCheck(ev,data){
@@ -815,15 +840,22 @@ function showCard(o){
   $('lcard').closest('.sheet').scrollIntoView({block:'start'});
 }
 $('lcard-go').onclick=()=>{$('lcard').hidden=true;if(cardGo)cardGo();};
+// rough lesson length: reading steps ~1 min, building ~2, a whole section ~3
+const lessonMinutes=l=>Math.max(3,Math.round(l.steps.reduce((m,x)=>m+(['theory','look','choice','vertex','edge','rotate','skew','reject'].includes(x.type)?0.8:['solve','demo'].includes(x.type)?3:1.5),0)));
 function renderLearn(){
   const done=lessonsDone(),next=LESSONS.findIndex((_,i)=>!done.includes(i)),testDone=store.get('sech-test-done','')==='1';
-  $('learn-progress').textContent=`Пройдено ${done.length} из ${LESSONS.length}`;
-  $('learn-bar').style.width=Math.round(100*done.length/LESSONS.length)+'%';
+  const total=LESSONS.length,pct=Math.round(100*done.length/total),mins=LESSONS.reduce((m,l)=>m+lessonMinutes(l),0);
+  $('hero-pic').innerHTML=PICS.section;
+  $('hero-facts').innerHTML=[`${LEVELS.length} тем`,`${total} уроков`,`≈ ${Math.round(mins/60*2)/2} ч`,'бесплатно'].map(t=>`<span>${t}</span>`).join('');
+  $('learn-progress').textContent=`${pct}% курса · ${done.length} из ${total}`;
+  $('learn-next').textContent=next<0?'Курс пройден — переходи к практике':`Дальше: урок ${next+1}. ${LESSONS[next].title}`;
+  const c=2*Math.PI*34;$('ring-fg').style.strokeDasharray=`${c*pct/100} ${c}`;
   const fresh=!done.length;
-  $('learn-cta').textContent=fresh?'Начать с нуля':next<0?'Курс пройден — к практике':`Продолжить: урок ${next+1}`;
+  $('learn-cta').textContent=fresh?'Начать с нуля':next<0?'К практике':`Продолжить: урок ${next+1}`;
   $('learn-cta').onclick=()=>fresh?startLesson(0):next<0?goPractice():startLesson(next);
-  $('learn-test').textContent=testDone?'Определить уровень заново':'Уже знаешь основы? Пройди входной тест';
+  $('learn-test').textContent=testDone?'Пройти входной тест заново':'Уже знаешь основы? Пройди входной тест';
   $('learn-test').onclick=startPlacement;
+  $('learn-practice').onclick=goPractice;
   // spaced review
   const due=dueReviews(),planned=LESSONS.map((l,i)=>prog[i]&&prog[i].due).filter(Boolean);
   const box=$('learn-review');
@@ -834,20 +866,31 @@ function renderLearn(){
   }else if(planned.length){
     box.hidden=false;$('review-go').hidden=true;
     const days=Math.max(1,Math.ceil((Math.min(...planned)-Date.now())/DAY));
-    $('review-text').textContent=`Следующее повторение через ${days} ${days===1?'день':days<5?'дня':'дней'}. Повторение с перерывами помогает не забывать.`;
+    $('review-text').textContent=`Следующее повторение через ${days} ${days===1?'день':days<5?'дня':'дней'}.`;
   }else box.hidden=true;
+  // topics as a path: illustration, what you will learn, progress, lessons
+  const openTopic=next<0?-1:LESSONS[next].level;
   let html='';
   LEVELS.forEach((lv,k)=>{
     const ids=LESSONS.map((l,i)=>i).filter(i=>LESSONS[i].level===k);
-    const doneN=ids.filter(i=>done.includes(i)).length;
-    html+=`<section class="level"><div class="level-head"><h2 class="learn-mod">Уровень ${k} · ${esc(lv.title)}</h2><span class="level-count">${doneN} из ${ids.length}</span></div><p class="level-sub">${esc(lv.sub)}</p><div class="learn-grid">`;
+    const doneN=ids.filter(i=>done.includes(i)).length,state=doneN===ids.length?'is-done':k===openTopic?'is-current':'';
+    html+=`<details class="topic ${state}"${k===openTopic?' open':''}><summary class="topic-head">
+      <span class="topic-num">${doneN===ids.length?'✓':k+1}</span>
+      <span class="topic-pic">${PICS[lv.pic]||''}</span>
+      <span class="topic-main"><span class="topic-kicker">Тема ${k+1} · ${ids.length} ${ids.length<5?'урока':'уроков'} · ≈ ${ids.reduce((m,i)=>m+lessonMinutes(LESSONS[i]),0)} мин</span>
+        <span class="topic-title">${esc(lv.title)}</span><span class="topic-sub">${esc(lv.sub)}</span>
+        <span class="topic-bar"><i style="width:${Math.round(100*doneN/ids.length)}%"></i></span></span>
+      <span class="topic-chev" aria-hidden="true">▾</span></summary>
+      <div class="topic-body"><div class="topic-learn"><p class="eyebrow">Чему научишься</p><ul>${lv.learn.map(t=>`<li>${esc(t)}</li>`).join('')}</ul></div>
+      <ol class="lesson-list">`;
     for(const i of ids){
-      const l=LESSONS[i],q=prog[i]||{};
-      const cls=q.done?'is-done':q.tested?'is-tested':i===next?'is-next':'';
-      const badge=i===next?'<span class="lesson-badge">Дальше</span>':q.tested&&!q.done?'<span class="lesson-badge muted">Зачтено по тесту</span>':'';
-      html+=`<button class="lesson-card ${cls}" data-lesson="${i}"><span class="lesson-num">${q.done||q.tested?'✓':i+1}</span><span class="lesson-body"><b>${esc(l.title)}</b><small>${esc(l.sub)}</small></span>${badge}</button>`;
+      const l=LESSONS[i],q=prog[i]||{},isNext=i===next;
+      const status=q.done?'<span class="chip-s ok">пройден</span>':q.tested?'<span class="chip-s">зачтён по тесту</span>':isNext?'<span class="chip-s next">дальше</span>':'';
+      html+=`<li><button class="lesson-row${q.done||q.tested?' is-done':''}${isNext?' is-next':''}" data-lesson="${i}">
+        <span class="lr-num">${q.done||q.tested?'✓':i+1}</span>
+        <span class="lr-main"><b>${esc(l.title)}</b><small>${esc(l.sub)} · ${l.steps.length} шагов · ≈ ${lessonMinutes(l)} мин</small></span>${status}</button></li>`;
     }
-    html+='</div></section>';
+    html+='</ol></div></details>';
   });
   $('learn-list').innerHTML=html;
   $('learn-list').querySelectorAll('[data-lesson]').forEach(b=>b.onclick=()=>startLesson(+b.dataset.lesson));

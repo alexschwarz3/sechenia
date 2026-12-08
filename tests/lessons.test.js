@@ -1,0 +1,52 @@
+// Прогон курса без браузера: каждый сценарный шаг выполним, каждое построение решается.
+// Запуск: node tests/lessons.test.js
+const C=require('../js/core.js');
+const {LESSONS,LEVELS,PLACEMENT,PICS}=require('../js/lessons.js');
+let fails=0;
+const fail=(l,msg)=>{fails++;console.log('  ✗',l,msg);};
+const edgeOk=(S,n)=>S.edges.some(e=>e.a+e.b===n||e.b+e.a===n);
+function load(solidKey,given){const S=C.SOLIDS[solidKey];return C.newState(S,given.map(g=>C.edgeGiven(S,...g)));}
+const ptIdx=(st,n)=>st.points.findIndex(q=>q.name===n);
+const edgeIdx=(st,n)=>st.lines.findIndex(l=>l.kind==='edge'&&(()=>{const e=st.solid.edges[l.edge];return e.a+e.b===n||e.b+e.a===n;})());
+const lineIdx=(st,spec)=>typeof spec==='string'?edgeIdx(st,spec):C.findLine(st,st.points[ptIdx(st,spec[0])].p,st.points[ptIdx(st,spec[1])].p);
+function solveAll(st){for(let n=0;n<40;n++){const a=C.nextAction(st);if(!a)return false;if(a.type==='done')return true;if(!C.runAction(st,a).ok)return false;}return false;}
+function sides(st){
+  const n=st.truth.length;
+  for(let k=0;k<n;k++){const a=C.findPoint(st,st.truth[k]),b=C.findPoint(st,st.truth[(k+1)%n]);
+    if(a<0||b<0)return false;
+    if(C.findLine(st,st.points[a].p,st.points[b].p)<0&&!C.addLine(st,a,b).ok)return false;}
+  return true;
+}
+function run(def,name){
+  let solid=def.solid,st=load(solid,def.given);
+  if(!st)return fail(name,'исходная задача некорректна');
+  def.steps.forEach((x,k)=>{
+    const where=`${name} / шаг ${k+1} (${x.type})`;
+    if(x.gen){const t=C.makeSkillTask(x.gen);if(!t)return fail(where,'генератор не нашёл задачу');solid=t.solid;st=C.newState(C.SOLIDS[solid],t.given);}
+    else if(x.given){solid=x.solid||def.solid;st=load(solid,x.given);if(!st)return fail(where,'задача шага некорректна');}
+    const S=st.solid;
+    for(const e of (x.hl&&x.hl.edges)||[])if(!edgeOk(S,e))fail(where,'нет ребра для подсветки '+e);
+    for(const p of (x.hl&&x.hl.points)||[])if(ptIdx(st,p)<0)fail(where,'нет точки '+p);
+    if(x.pic&&!PICS[x.pic])fail(where,'нет картинки '+x.pic);
+    switch(x.type){
+      case 'vertex':if(!(x.name in S.V))fail(where,'нет вершины '+x.name);break;
+      case 'edge':if(!edgeOk(S,x.name))fail(where,'нет ребра '+x.name);break;
+      case 'choice':if(!(x.correct>=0&&x.correct<x.options.length))fail(where,'неверный индекс ответа');break;
+      case 'line':{const r=C.addLine(st,ptIdx(st,x.pts[0]),ptIdx(st,x.pts[1]));if(!r.ok)fail(where,r.msg);break;}
+      case 'reject':break;
+      case 'ext':{const r=C.extendEdge(st,edgeIdx(st,x.edge));if(!r.ok)fail(where,r.msg);break;}
+      case 'cross':{const i=lineIdx(st,x.a),j=lineIdx(st,x.b);if(i<0||j<0){fail(where,'нет прямой для пересечения');break;}const r=C.addCross(st,i,j);if(!r.ok)fail(where,r.msg);break;}
+      case 'par':{const j=lineIdx(st,x.to);if(j<0){fail(where,'нет прямой '+x.to);break;}const r=C.addPar(st,ptIdx(st,x.through),j);if(!r.ok)fail(where,r.msg);break;}
+      case 'sides':if(!sides(st))fail(where,'стороны сечения не проводятся');break;
+      case 'solve':case 'demo':if(!solveAll(st))fail(where,'решатель не достроил сечение');break;
+    }
+  });
+}
+LESSONS.forEach((l,i)=>{
+  if(!LEVELS[l.level])fail(l.title,'нет темы '+l.level);
+  run(l,`${i+1}. ${l.title}`);
+  console.log(`${i+1}. [тема ${l.level+1}] ${l.title}: ${l.steps.length} шагов`);
+});
+run(PLACEMENT,'Входной тест');
+console.log(fails?`\nОшибок: ${fails}`:`\nВсё в порядке: ${LESSONS.length} уроков, ${LESSONS.reduce((s,l)=>s+l.steps.length,0)} шагов`);
+process.exit(fails?1:0);

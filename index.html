@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Golos+Text:wght@400;500;600&family=PT+Serif:ital,wght@1,400;1,700&display=swap">
-<link rel="stylesheet" href="css/style.css?v=20">
+<link rel="stylesheet" href="css/style.css?v=21">
 </head>
 <body>
 <header class="top">
@@ -46,24 +46,49 @@
 
 <main>
 <section id="view-learn" class="learn" hidden>
-  <div class="learn-head">
-    <div>
-      <h1 class="learn-title">Курс по сечениям</h1>
-      <p class="learn-sub">Пять уровней — от того, как читать чертёж, до комбинированного метода. В каждом уроке: вспоминаешь правило, смотришь разобранный пример, строишь вместе с подсказками, а потом сам. Пройденные темы возвращаются на повторение, чтобы не забывались.</p>
+  <div class="hero">
+    <div class="hero-text">
+      <p class="hero-kicker">Курс по стереометрии</p>
+      <h1 class="hero-title">Сечения многогранников с нуля</h1>
+      <p class="hero-sub">От того, как читать чертёж, до пяти- и шестиугольников. Каждое правило объясняется на картинке и сразу закрепляется на живом чертеже, который ты строишь сам.</p>
+      <div class="hero-facts" id="hero-facts"></div>
+      <div class="hero-actions">
+        <button class="btn primary" id="learn-cta">Начать с нуля</button>
+        <button class="btn" id="learn-test">Уже знаешь основы? Пройди входной тест</button>
+      </div>
     </div>
-    <div class="learn-side">
-      <p class="learn-progress" id="learn-progress"></p>
-      <div class="progress"><i id="learn-bar"></i></div>
-      <button class="btn primary" id="learn-cta">Начать с нуля</button>
-      <button class="btn" id="learn-test">Уже знаешь основы? Пройди входной тест</button>
+    <div class="hero-pic" id="hero-pic" aria-hidden="true"></div>
+  </div>
+
+  <div class="progress-row">
+    <div class="ring-card">
+      <svg class="ring" viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="34" class="ring-bg"/><circle cx="40" cy="40" r="34" class="ring-fg" id="ring-fg"/></svg>
+      <div><p class="ring-num" id="learn-progress"></p><p class="ring-sub" id="learn-next"></p></div>
+    </div>
+    <div class="review-box" id="learn-review" hidden>
+      <span class="review-ico" aria-hidden="true">↻</span>
+      <p id="review-text"></p>
+      <button class="btn primary" id="review-go">Повторить</button>
     </div>
   </div>
-  <div class="review-box" id="learn-review" hidden>
-    <span class="review-ico" aria-hidden="true">↻</span>
-    <p id="review-text"></p>
-    <button class="btn primary" id="review-go">Повторить</button>
+
+  <div class="method">
+    <h2 class="sec-title">Как устроен каждый урок</h2>
+    <ol class="method-steps">
+      <li><b>Теория</b><span>Правило на одном слайде с картинкой</span></li>
+      <li><b>Разбор</b><span>То же правило — на чертеже, с подсветкой</span></li>
+      <li><b>Вместе</b><span>Строишь сам, над чертежом цель каждого шага</span></li>
+      <li><b>Сам</b><span>Без подсказок, задачи каждый раз новые</span></li>
+    </ol>
   </div>
-  <div id="learn-list"></div>
+
+  <h2 class="sec-title">Темы курса</h2>
+  <div class="topics" id="learn-list"></div>
+
+  <div class="after">
+    <div><h2 class="sec-title">После курса</h2><p>Бесконечная практика: генератор задач на кубе, призме, пирамиде и тетраэдре, а пройденные темы возвращаются на повторение через 1, 3, 7, 16 и 35 дней.</p></div>
+    <button class="btn" id="learn-practice">Открыть практику</button>
+  </div>
 </section>
 
 <section id="view-train" class="trainer">
@@ -79,6 +104,7 @@
         <button class="btn" id="btn-hint">Подсказка</button>
         <button class="btn" id="btn-undo" title="Ctrl+Z">Отменить</button>
         <button class="btn primary" id="btn-demo" hidden>Показать шаг ▸</button>
+        <button class="btn primary" id="btn-continue" hidden>Дальше ▸</button>
         <button class="btn" id="btn-skip" hidden>Не знаю</button>
         <button class="btn primary" id="btn-next" hidden>Следующая задача</button>
         <div class="more-wrap">
@@ -93,6 +119,15 @@
       </div>
     </div>
     <div class="choice-list" id="goal-choices" hidden></div>
+    <div class="slide" id="slide" hidden>
+      <div class="slide-inner">
+        <p class="slide-kicker" id="slide-kicker"></p>
+        <h2 class="slide-title" id="slide-title"></h2>
+        <div class="slide-pic" id="slide-pic"></div>
+        <div class="slide-text" id="slide-text"></div>
+        <button class="btn primary" id="slide-next">Дальше ▸</button>
+      </div>
+    </div>
     <canvas id="cv" aria-label="Чертёж многогранника. Нажми две точки, чтобы провести прямую"></canvas>
     <div class="view-ctl">
       <button class="btn" id="btn-zin" aria-label="Приблизить" title="Приблизить (+)">+</button>
@@ -218,8 +253,8 @@
 </section>
 </main>
 
-<script src="js/lessons.js?v=20"></script>
-<script src="js/core.js?v=20"></script>
-<script src="js/app.js?v=20"></script>
+<script src="js/lessons.js?v=21"></script>
+<script src="js/core.js?v=21"></script>
+<script src="js/app.js?v=21"></script>
 </body>
 </html>
