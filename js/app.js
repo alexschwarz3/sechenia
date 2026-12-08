@@ -130,7 +130,7 @@ const BADGES=[
   {id:'trace',title:'Метод следов',sub:'Пройди тему 5',ic:'trace',got:()=>topicDone(4)},
   {id:'t50',title:'50 задач',sub:'Реши 50 задач',ic:'cube',n:50,got:()=>solvedCount>=50},
   {id:'s30',title:'Месяц подряд',sub:'Серия 30 дней',ic:'flame',n:30,got:()=>streakNow()>=30},
-  {id:'course',title:'Курс пройден',sub:'Все 8 тем',ic:'cup',got:()=>lessonsDone().length===LESSONS.length},
+  {id:'course',title:'Курс пройден',sub:`Все ${LEVELS.length} тем`,ic:'cup',got:()=>lessonsDone().length===LESSONS.length},
 ];
 function checkBadges(){
   const fresh=[];
