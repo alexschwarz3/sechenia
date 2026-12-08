@@ -1,6 +1,6 @@
 // Интерфейс тренажёра. Геометрия и решатель — в core.js.
 {
-const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+const cv=document.getElementById('cv'),ctx0=cv.getContext('2d');let ctx=ctx0;
 const $=id=>document.getElementById(id);
 const store={get(k,d){try{const v=localStorage.getItem(k);return v===null?d:v;}catch(e){return d;}},set(k,v){try{localStorage.setItem(k,v);}catch(e){}}};
 
@@ -19,7 +19,7 @@ const YO=-0.5,PO=0.36;
 function setView0(){yaw=tYaw=VIEW0.yaw;pitch=tPitch=VIEW0.pitch;vYaw=vPitch=0;morph=morphT=0;lift=liftT=1;}
 function stepMotion(){
   if(!down||!down.moved){if(Math.abs(vYaw)+Math.abs(vPitch)>1e-4){tYaw+=vYaw;tPitch=Math.max(-1.3,Math.min(1.3,tPitch+vPitch));vYaw*=0.92;vPitch*=0.92;}else vYaw=vPitch=0;}
-  const k=MOTION?0.28:1;let moving=false;
+  const tc=performance.now()-cutStart,k=MOTION?(tc>=0&&tc<CUT_END+800?0.05:0.28):1;let moving=false;
   const go=(v,t,e)=>{const d=t-v;if(Math.abs(d)>e){moving=true;return v+d*k;}return t;};
   yaw=go(yaw,tYaw,1e-4);pitch=go(pitch,tPitch,1e-4);morph=go(morph,morphT,2e-3);lift=go(lift,liftT,1e-3);
   return moving||Math.abs(vYaw)+Math.abs(vPitch)>1e-4;
@@ -30,9 +30,22 @@ let fitSc=null,fitCy=0,fitW=0,fitH=0,fitAnim=false;
 const MOTION=!window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const DUR_LINE=420,DUR_PT=320,DUR_SEC=650;
 let extBorn={},secShown=false,secBorn=0,cutStart=-1e9,cutView=null;
-// the cut: halves move apart, hold, come back (ms)
-const CUT_OUT=750,CUT_HOLD=1900,CUT_IN=700;
-const cutAmount=now=>{const t=now-cutStart;if(t<0||t>CUT_OUT+CUT_HOLD+CUT_IN)return 0;return t<CUT_OUT?ease(t/CUT_OUT):t<CUT_OUT+CUT_HOLD?1:1-ease((t-CUT_OUT-CUT_HOLD)/CUT_IN);};
+// the cut, in calm steps (ms): the section glows, the construction lines fade, the upper piece
+// lifts off along the plane and shows the cut face, floats, settles back, the lines return
+const CUT_GLOW=650,CUT_FADE=450,CUT_OUT=1300,CUT_HOLD=1600,CUT_IN=1100;
+const CUT_END=CUT_GLOW+CUT_FADE+CUT_OUT+CUT_HOLD+CUT_IN+CUT_FADE;
+const easeIO=t=>{t=Math.min(1,Math.max(0,t));return t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;};
+// how far the piece is lifted, 0..1
+const cutAmount=now=>{let t=now-cutStart-CUT_GLOW-CUT_FADE;if(t<0||t>CUT_OUT+CUT_HOLD+CUT_IN)return 0;
+  return t<CUT_OUT?easeIO(t/CUT_OUT):t<CUT_OUT+CUT_HOLD?1:1-easeIO((t-CUT_OUT-CUT_HOLD)/CUT_IN);};
+// 0 = the usual drawing, 1 = the solid alone (no construction lines); in between both are blended
+const cutMix=now=>{const t=now-cutStart;if(t<CUT_GLOW||t>CUT_END)return 0;
+  if(t<CUT_GLOW+CUT_FADE)return easeIO((t-CUT_GLOW)/CUT_FADE);
+  if(t>CUT_END-CUT_FADE)return easeIO((CUT_END-t)/CUT_FADE);return 1;};
+// the section «breathes» once before the cut
+const cutGlow=now=>{const t=now-cutStart;return t>=0&&t<CUT_GLOW+CUT_FADE?Math.sin(Math.PI*Math.min(1,t/(CUT_GLOW+CUT_FADE*0.5))):0;};
+let layerA=null,layerB=null,scenePass=0;
+const layer=c=>{c=c||document.createElement('canvas');if(c.width!==cv.width||c.height!==cv.height){c.width=cv.width;c.height=cv.height;}return c;};
 let hatchCache={};
 function hatch(color){
   if(hatchCache[color])return hatchCache[color];
@@ -512,6 +525,20 @@ let drawQueued=false;
 function draw(){if(drawQueued)return;drawQueued=true;requestAnimationFrame(()=>{drawQueued=false;drawNow();});}
 function drawNow(){
   if(!st)return;
+  const now0=performance.now(),mix=MOTION&&st.plane&&st.truth&&st.truth.length>=3?cutMix(now0):0;
+  if(mix<=0||mix>=1){scenePass=mix>=1?2:0;drawScene();return;}
+  // blend: the usual drawing fades out while the bare solid fades in (or back)
+  if(!cv.width)drawScene();
+  layerA=layer(layerA);layerB=layer(layerB);
+  try{
+    ctx=layerA.getContext('2d');scenePass=0;drawScene();
+    ctx=layerB.getContext('2d');scenePass=3;drawScene();
+  }finally{ctx=ctx0;scenePass=0;}
+  ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,cv.width,cv.height);
+  ctx.globalAlpha=1-mix;ctx.drawImage(layerA,0,0);ctx.globalAlpha=mix;ctx.drawImage(layerB,0,0);ctx.globalAlpha=1;
+  draw();
+}
+function drawScene(){
   const dpr=Math.min(window.devicePixelRatio||1,2),W=cv.clientWidth,H=cv.clientHeight;
   if(!W||!H)return;
   if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);}
@@ -552,7 +579,7 @@ function drawNow(){
     if(Math.abs(fitCy-cyT)>0.5){fitCy+=(cyT-fitCy)*0.15;moving=true;}else fitCy=cyT;
     if(moving)draw();
   }
-  const motionOn=stepMotion();
+  const motionOn=scenePass===3?false:stepMotion();
   const sc=fitSc*zoom*lift;
   // the textbook projection (фронтальная диметрия): the front face is drawn true, depth goes up and
   // to the right at 45° and is halved. It is parallel, so parallel edges stay parallel.
@@ -573,38 +600,50 @@ function drawNow(){
   // ---- the cut: the solid falls apart along the section, the cut face shows ----
   // the camera turns halfway towards the cut face for the time of the cut, then comes back
   {const t=performance.now()-cutStart;
-   if(t>=0&&t<CUT_OUT+CUT_HOLD&&!cutView&&st.plane){
+   if(t>=CUT_GLOW&&t<CUT_GLOW+CUT_FADE+CUT_OUT+CUT_HOLD&&!cutView&&st.plane&&MOTION){
      cutView={y:tYaw,p:tPitch,m:morphT};
      let n=st.plane.n;const r=rot(n);if(r[0]*OB+r[1]*OB+r[2]<0)n=mul(n,-1);
      const yf=Math.atan2(-n[0],n[2]),z1=-Math.sin(yf)*n[0]+Math.cos(yf)*n[2],pf=Math.atan2(n[1],z1);
      const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)),cy0=tYaw+YO,cp0=tPitch+PO;
-     tYaw=cy0+0.5*wrap(yf-cy0)-YO;tPitch=Math.max(-1.3,Math.min(1.3,cp0+0.5*(pf-cp0)-PO));morphT=1;vYaw=vPitch=0;
-   }else if(cutView&&(t<0||t>=CUT_OUT+CUT_HOLD)){tYaw=cutView.y;tPitch=cutView.p;morphT=cutView.m;cutView=null;}}
-  {const ca=cutAmount(performance.now());
-   if(ca>0.002&&st.truth&&st.truth.length>=3){
-    const {n,d}=st.plane,delta=0.5*rad*ca,EPSc=1e-7;
+     tYaw=cy0+0.3*wrap(yf-cy0)-YO;tPitch=Math.max(-1.3,Math.min(1.3,cp0+0.3*(pf-cp0)-PO));morphT=1;vYaw=vPitch=0;
+   }else if(cutView&&(t<0||t>=CUT_GLOW+CUT_FADE+CUT_OUT+CUT_HOLD)){tYaw=cutView.y;tPitch=cutView.p;morphT=cutView.m;cutView=null;}}
+  {const nowc=performance.now(),ca=cutAmount(nowc);
+   if(scenePass>=2&&st.truth&&st.truth.length>=3){
+    const {n,d}=st.plane,EPSc=1e-7;
+    // a slow float while it hangs in the air
+    const tH=nowc-cutStart-CUT_GLOW-CUT_FADE-CUT_OUT,bob=tH>0&&tH<CUT_HOLD?0.04*Math.sin(Math.PI*tH/CUT_HOLD):0;
+    const delta=rad*(0.75*ca+bob);
+    // the piece that goes: the one above the plane (towards the screen's top), as a lid comes off
+    const nr=rot(n),up=-(nr[1]-OB*nr[2])>=0?1:-1;
     // the camera steps back while the halves part, so both stay on screen
-    const cen0=P(S.center),ext0=Math.max(...Object.values(S.V).map(v=>{const q=P(v);return Math.max(Math.abs(q[0]-cen0[0]),Math.abs(q[1]-cen0[1]));})),kz=1+(Math.min(W,H)*0.27/ext0-1)*ca,P2=p=>{const q=P(p);return [cen0[0]+(q[0]-cen0[0])*kz,cen0[1]+(q[1]-cen0[1])*kz];};
+    const cen0=P(S.center),ext0=Math.max(...Object.values(S.V).map(v=>{const q=P(v);return Math.max(Math.abs(q[0]-cen0[0]),Math.abs(q[1]-cen0[1]));})),kz=1-0.24*ca,P2=p=>{const q=P(p);return [cen0[0]+(q[0]-cen0[0])*kz,cen0[1]+(q[1]-cen0[1])*kz];};
     const poly=(pts,fill,stroke,lw)=>{ctx.beginPath();pts.forEach((p,i)=>{const q=P2(p);i?ctx.lineTo(...q):ctx.moveTo(...q);});ctx.closePath();if(fill){ctx.fillStyle=fill;ctx.fill();}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=lw;ctx.stroke();}};
     const clip=(pts,sg)=>{const out=[];for(let k=0;k<pts.length;k++){const a=pts[k],b=pts[(k+1)%pts.length],sa=sg*(dot(n,a)-d),sb=sg*(dot(n,b)-d);
       if(sa>=-EPSc)out.push(a);if((sa>EPSc&&sb<-EPSc)||(sa<-EPSc&&sb>EPSc))out.push(add(a,mul(sub(b,a),sa/(sa-sb))));}return out;};
     const Lt=[-0.45,0.62,0.64];
-    const halves=[1,-1].map(sg=>{const off=mul(n,sg*delta),mv=p=>add(p,off);
+    const halves=[1,-1].map(sg=>{const off=mul(n,sg===up?sg*delta:0),mv=p=>add(p,off);
       const parts=S.faces.map(f=>({n:f.n,pts:clip(f.pts,sg).map(mv)})).filter(q=>q.pts.length>=3);
       parts.push({n:mul(n,-sg),pts:st.truth.map(mv),cap:true});
       const c=mv(S.center);return {parts,z:rot(c)[2]};}).sort((a,b)=>a.z-b.z);
     const vis=nn=>{const r=rot(nn);return r[0]*OB+r[1]*OB+r[2]>0;};
     for(const h of halves){
       const order=h.parts.map(q=>({q,z:q.pts.reduce((a,p)=>a+rot(p)[2],0)/q.pts.length})).sort((a,b)=>a.z-b.z).map(o=>o.q);
-      for(const q of order)if(!vis(q.n)){ctx.globalAlpha=q.cap?0.25:0.05;poly(q.pts,q.cap?C.section:C.face);ctx.globalAlpha=1;ctx.setLineDash([5,5]);poly(q.pts,null,C.hidden,1.1);ctx.setLineDash([]);}
+      // while lifted the pieces are solid: matte paper, shaded by the light, the cut face opaque red
+      const solidK=Math.min(1,ca*1.6);
+      for(const q of order)if(!vis(q.n)&&solidK<1){ctx.globalAlpha=(q.cap?0.25:0.05)*(1-solidK);poly(q.pts,q.cap?C.section:C.face);ctx.globalAlpha=1-solidK;ctx.setLineDash([5,5]);poly(q.pts,null,C.hidden,1.1);ctx.setLineDash([]);ctx.globalAlpha=1;}
       for(const q of order)if(vis(q.n)){
         const r=rot(q.n),sh=Math.max(0,r[0]*Lt[0]+r[1]*Lt[1]+r[2]*Lt[2]);
-        if(q.cap){ctx.globalAlpha=0.55;poly(q.pts,C.section);ctx.globalAlpha=1;poly(q.pts,null,C.section,2.6);}
-        else{ctx.globalAlpha=0.1+0.25*(1-sh);poly(q.pts,C.face);ctx.globalAlpha=1;poly(q.pts,null,C.ink,1.6);}
+        ctx.globalAlpha=solidK;poly(q.pts,C.paper);
+        if(q.cap){ctx.globalAlpha=0.55+0.3*solidK;poly(q.pts,C.section);ctx.globalAlpha=1;poly(q.pts,null,C.section,2.6);}
+        else{ctx.globalAlpha=0.1+0.25*(1-sh)+0.12*solidK;poly(q.pts,C.face);ctx.globalAlpha=1;poly(q.pts,null,C.ink,1.6);}
+        ctx.globalAlpha=1;
       }
     }
+    // the cut face shines a little at its highest
+    if(ca>0.05){const top=halves.flatMap(h=>h.parts.filter(q=>q.cap&&vis(q.n)));
+      for(const q of top){ctx.globalAlpha=0.18*ca;poly(q.pts,'#fff');ctx.globalAlpha=1;}}
     screenLines=[];screenPts=[];screenCands=[];cands=[];
-    draw();return;
+    if(scenePass===2)draw();return;
    }}
   // glass faces: every face lit by its own angle to the light, far faces first. The back ones show
   // through faintly, the front ones lie over the hidden edges like tinted glass.
@@ -629,6 +668,10 @@ function drawNow(){
     const e=MOTION?ease((now-secBorn)/DUR_SEC):1;if(e<1)animating=true;
     // a section is hatched at 45°, as on a technical drawing
     ctx.globalAlpha=e;poly(st.truth,C.sfill,null,0);ctx.globalAlpha=1;
+    const gl=MOTION?cutGlow(now):0;
+    if(gl>0){animating=true;ctx.globalAlpha=0.35*gl;poly(st.truth,C.section,null,0);ctx.globalAlpha=1;
+      ctx.save();ctx.shadowColor=C.section;ctx.shadowBlur=18*gl;ctx.strokeStyle=C.section;ctx.lineWidth=2.6+2*gl;
+      ctx.beginPath();st.truth.forEach((p,i)=>{const q=P(p);i?ctx.lineTo(...q):ctx.moveTo(...q);});ctx.closePath();ctx.stroke();ctx.restore();}
     // the outline is traced around the polygon
     const T=st.truth,n=T.length,lens=T.map((p,k)=>len(sub(T[(k+1)%n],p))),tot=lens.reduce((a,b)=>a+b,0);
     let left=tot*e;ctx.strokeStyle=C.section;ctx.lineWidth=2.6;ctx.beginPath();ctx.moveTo(...P(T[0]));
