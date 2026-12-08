@@ -1504,7 +1504,9 @@ function photoPartRaw(img,c0){
 // without ctx the part's own plain reading is used. null when Paddle could not load.
 async function paddlePart(c0,ctx,phase){
   try{
-    await paddleReady(setSolveStatus);
+    // slow internet: after 25 s of waiting Tesseract reads this photo, the download goes on for the next one
+    const late=new Promise((_,rej)=>setTimeout(()=>rej(new Error('slow')),25000));
+    await Promise.race([paddleReady(setSolveStatus),late]);
     let lines=await paddleRead(photoPartRaw($('solve-img'),c0),c0,ctx,setSolveStatus,phase);
     if(!ctx)lines=paddleRedo({text:joinLines(lines)});
     return lines;

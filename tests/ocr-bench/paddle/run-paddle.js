@@ -21,6 +21,11 @@ const REC=opt('--rec')||'eslav',DET1=+(opt('--det1')||1600),DET2=+(opt('--det2')
 const PREP=opt('--prep')||'raw',DECODE=opt('--decode')||'plain',THREADS=+(opt('--threads')||0),PASS2=opt('--pass2')||'both';
 const RECDIR=opt('--recdir'),DETDIR=opt('--detdir');   // other model folders (e.g. int8 copies)
 const CTX=opt('--ctx')||'first';
+// --pad 0.6: the frame read by Paddle is grown by that many of its own heights' worth of a line (see js/ocr-paddle.js)
+const PAD=+(opt('--pad')||0);
+// --tta "0,1;0.05,1;-0.05,1": each line read shifted/scaled, probabilities averaged (js/ocr-paddle.js)
+const TTA=opt('--tta'),TTAV=TTA?TTA.split(';').map(v=>v.split(',').map(Number)):null;
+const padCrop=(c,k)=>{const {paddlePad}=require('../../../js/ocr-paddle.js');return paddlePad(c,k);};
 const NW=+(opt('--par')||3),SQ1=+(opt('--sq1')||1),SQ2=+(opt('--sq2')||1);
 
 let enginePromise=null;
@@ -68,13 +73,13 @@ function unpack(items){
 async function readPart(file,c0,detSide,ctx,squeeze=1){
   const E=await engine();
   const r4=x=>Math.round(x*1e4)/1e4;
-  const key=crypto.createHash('md5').update([crypto.createHash('md5').update(fs.readFileSync(file)).digest('hex'),r4(c0.x),r4(c0.y),r4(c0.w),r4(c0.h),detSide,REC+(RECDIR?'/'+RECDIR:''),(DETDIR||''),PREP,'v1'+(squeeze!==1?'sq'+squeeze:'')].join('|')).digest('hex');
+  const key=crypto.createHash('md5').update([crypto.createHash('md5').update(fs.readFileSync(file)).digest('hex'),r4(c0.x),r4(c0.y),r4(c0.w),r4(c0.h),detSide,REC+(RECDIR?'/'+RECDIR:''),(DETDIR||''),PREP,'v1'+(squeeze!==1?'sq'+squeeze:'')+(TTA&&c0.w*c0.h<1?'tta'+TTA:'')].join('|')).digest('hex');
   const cf=path.join(CACHE,key+'.json');
   let items,size;
   if(fs.existsSync(cf)&&!B.args.includes('--no-cache')){const c=JSON.parse(fs.readFileSync(cf,'utf8'));items=unpack(c.items);size=c.size;}
   else{
     const img=await photoPart(file,c0),t0=Date.now();
-    const raw=await E.recognize(img,await E.detect(img,{detSide}),{squeeze});
+    const raw=await E.recognize(img,await E.detect(img,{detSide}),{squeeze,...(TTAV&&c0.w*c0.h<1?{tta:TTAV}:{})});
     timing.rec+=Date.now()-t0;timing.n++;
     size=[img.width,img.height];
     const packed=pack(E,raw);
@@ -108,7 +113,9 @@ async function pipeline(file){
     }
   }
   if(!t)return {none:true,lines};
-  const crop=t.box;let text=t.text,second=null;
+  // --jit 0.003: the frame a little tighter (top and bottom), as the browser's Tesseract may give it
+  const JIT=+(opt('--jit')||0);
+  const crop=JIT?{x:t.box.x+JIT,y:t.box.y+JIT,w:t.box.w-2*JIT,h:t.box.h-2*JIT}:t.box;let text=t.text,second=null;
   if(PASS2==='reuse'){
     // no second detection: the first reading's boxes inside the frame, recognised again at full width
     const R=await readPart(file,CROP_ALL,DET1,null,1);
@@ -116,7 +123,8 @@ async function pipeline(file){
     const s=B.OCR.secondReading(t,R.linesOf({text:t.text},inside).lines,'both');
     text=s.text;second=s.text;
   }else if(PASS1==='tess'||PASS1==='tess+'){
-    const l2=(await readPart(file,crop,DET2,{text:t.text})).lines;
+    let l2=(await readPart(file,PAD?padCrop(crop,PAD):crop,DET2,{text:t.text})).lines;
+    if(PAD&&!B.args.includes('--keep-all'))l2=require('../../../js/ocr-paddle.js').paddleInside(l2,crop);
     const s=B.OCR.secondReading(t,l2,crop.w*crop.h<.6?PASS2:'repick');
     text=s.text;second=s.text;
   }else if(PASS2!=='none'&&crop.w*crop.h<.6){

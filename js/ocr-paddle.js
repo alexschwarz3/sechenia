@@ -108,17 +108,26 @@ function paddleEngine(ort,M){
       return {q,bw,bh,w:Math.max(8,Math.min(o.maxRecW||3200,Math.round(RH*bw/Math.max(1,bh)*(o.squeeze||1))))};
     }).filter(it=>it.bh>4&&it.bw>it.bh*.6);
     items.sort((a,b)=>a.w-b.w);                       // batches of similar width
-    const B=o.batch||8;
+    // o.tta: [[dy, s], …] each line is also read shifted by dy and scaled by s of its height; the
+    // probabilities are averaged (one reading changes with a pixel of the frame, the mean much less)
+    const V=o.tta||[[0,1]],B=Math.max(1,Math.floor((o.batch||8)/V.length));
+    const vq=(q,[dy,s])=>{const c=[(q[0][0]+q[3][0])/2,(q[0][1]+q[3][1])/2],d=[(q[1][0]+q[2][0])/2,(q[1][1]+q[2][1])/2];
+      return q.map((p,k)=>{const m=k<2?c:d,mm=k===0||k===3?c:d,o2=[p[0]-mm[0],p[1]-mm[1]],h=[q[3][0]-q[0][0],q[3][1]-q[0][1]];
+        return [mm[0]+o2[0]*s+h[0]*dy,mm[1]+o2[1]*s+h[1]*dy];});};
     for(let i=0;i<items.length;i+=B){
-      const bt=items.slice(i,i+B),Wb=Math.max(...bt.map(it=>it.w)),HW=RH*Wb;
-      const t=new Float32Array(bt.length*3*HW);
-      bt.forEach((it,n)=>{
-        const rgb=warp(img,it.q,it.w,RH,Math.max(1,Math.min(4,Math.round(it.bh/RH+.3)))),base=n*3*HW;
+      const bt=items.slice(i,i+B),Wb=Math.max(...bt.map(it=>it.w)),HW=RH*Wb,n0=bt.length*V.length;
+      const t=new Float32Array(n0*3*HW);
+      bt.forEach((it,n)=>V.forEach((v,j)=>{
+        const rgb=warp(img,vq(it.q,v),it.w,RH,Math.max(1,Math.min(4,Math.round(it.bh/RH+.3)))),base=(n*V.length+j)*3*HW;
         for(let y=0;y<RH;y++)for(let x=0;x<it.w;x++){const p=(y*it.w+x)*3;for(let c=0;c<3;c++)t[base+c*HW+y*Wb+x]=(rgb[p+2-c]/255-.5)/.5;}
-      });
-      const res=await M.rec.run({[M.rec.inputNames[0]]:new ort.Tensor('float32',t,[bt.length,3,RH,Wb])});
+      }));
+      const res=await M.rec.run({[M.rec.inputNames[0]]:new ort.Tensor('float32',t,[n0,3,RH,Wb])});
       const out=res[M.rec.outputNames[0]],[,T,C]=out.dims;
-      bt.forEach((it,n)=>{it.probs=out.data.slice(n*T*C,(n+1)*T*C);it.T=T;it.C=C;it.stepPx=Wb/T;});
+      bt.forEach((it,n)=>{
+        const pr=new Float32Array(T*C);
+        for(let j=0;j<V.length;j++){const o0=(n*V.length+j)*T*C;for(let k=0;k<T*C;k++)pr[k]+=out.data[o0+k]/V.length;}
+        it.probs=pr;it.T=T;it.C=C;it.stepPx=Wb/T;
+      });
       if(progress)progress(Math.min(1,(i+B)/items.length));
     }
     return items;
@@ -245,6 +254,14 @@ const PADDLE_URLS={
   rec:'https://huggingface.co/PaddlePaddle/eslav_PP-OCRv5_mobile_rec_onnx/resolve/9a32171fc5718746875e1a261818884517975013/inference.onnx',
 };
 const PADDLE_OPT={detSide:1600};
+// the frame Tesseract found hugs its lines; on a curled page their ends stick out: read a little more around
+// it (k = margin in parts of a usual line height, 0.016 of the photo), the task is picked from the lines again
+function paddlePad(c,k){
+  const m=.016*k,x0=Math.max(0,c.x-m),y0=Math.max(0,c.y-m),x1=Math.min(1,c.x+c.w+m),y1=Math.min(1,c.y+c.h+m);
+  return {x:x0,y:y0,w:x1-x0,h:y1-y0};
+}
+// of the lines read in a grown frame, those whose middle is in the frame itself (no pieces of the neighbours)
+const paddleInside=(lines,c)=>lines.filter(l=>{const x=(l.x0+l.x1)/2,y=(l.y0+l.y1)/2;return x>=c.x&&x<=c.x+c.w&&y>=c.y&&y<=c.y+c.h;});
 let paddleP=null,paddleLast=null,paddleSay=()=>{};
 // a model file: from the cache if it was loaded before, else downloaded with progress (done, total bytes)
 async function paddleFetch(url,progress){
@@ -271,12 +288,13 @@ function paddleLoad(status){
       await new Promise((res,rej)=>{const s=document.createElement('script');s.src=PADDLE_URLS.ort;s.onload=res;s.onerror=()=>rej(new Error('load'));document.head.appendChild(s);});
     }
     ort.env.wasm.wasmPaths=PADDLE_URLS.wasm;
+    ort.env.logLevel='error';                         // the models carry unused initializers: no warnings
     ort.env.wasm.numThreads=self.crossOriginIsolated?Math.min(4,navigator.hardwareConcurrency||1):1;
     const sizes={det:4.8,rec:7.9},done={det:0,rec:0};
     const show=()=>say(`Загружаю распознавание текста — только в первый раз: ${Math.round((done.det+done.rec)/(sizes.det+sizes.rec)*100)}%`);
     const [d,r]=await Promise.all(['det','rec'].map(k=>paddleFetch(PADDLE_URLS[k],(g,t)=>{done[k]=sizes[k]*(t?g/t:Math.min(.99,g/(sizes[k]*1e6)));show();})));
     say('Готовлюсь читать…');
-    const so={executionProviders:['wasm'],graphOptimizationLevel:'all'};
+    const so={executionProviders:['wasm'],graphOptimizationLevel:'all',logSeverityLevel:3};
     const det=await ort.InferenceSession.create(d,so),rec=await ort.InferenceSession.create(r,so);
     return paddleEngine(ort,{det,rec});
   })().catch(e=>{paddleP=null;throw e;});
@@ -301,4 +319,4 @@ async function paddleRead(canvas,c0,ctx,status,phase){
 }
 function paddleRedo(ctx){return paddleLast?paddleLinesOf(paddleLast,ctx):[];}
 
-if(typeof module!=='undefined')module.exports={PADDLE_DICT,paddleEngine,paddleConstrained,paddleRead,paddleRedo,PADDLE_URLS};
+if(typeof module!=='undefined')module.exports={paddlePad,paddleInside,PADDLE_DICT,paddleEngine,paddleConstrained,paddleRead,paddleRedo,PADDLE_URLS};
