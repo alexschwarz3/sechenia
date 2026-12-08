@@ -769,3 +769,75 @@ html{touch-action:manipulation}
   body.in-train:not(.focus) #btn-home{display:none}
 }
 @media (max-width:760px){body.in-train:not(.focus) .top .logo{display:flex!important}}
+/* ---------- главная: продолжить, цель дня, серия, достижения ---------- */
+.textbtn{border:0;background:none;color:var(--section);font:inherit;font-size:14px;font-weight:600;padding:6px 0;cursor:pointer}
+.home-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:4px 0 14px}
+.home-hi{margin:0;font-size:24px;font-weight:700;line-height:1.2}
+.home-sub{margin:2px 0 0;color:var(--muted);font-size:14px}
+.streak-pill{display:flex;align-items:center;gap:6px;border:1px solid var(--border);background:var(--panel);border-radius:999px;padding:7px 13px 7px 10px;font-size:16px;cursor:pointer;color:var(--muted);flex:none}
+.streak-pill svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round}
+.streak-pill.on{color:var(--section);border-color:color-mix(in srgb,var(--section) 40%,var(--border))}
+.streak-pill.on svg{fill:color-mix(in srgb,var(--section) 22%,transparent)}
+.cont-card{background:var(--panel);border:1px solid var(--border);border-radius:18px;overflow:hidden}
+.cont-pic{background-color:var(--paper);background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:16px 16px;padding:10px 0 0;border-bottom:1px solid var(--border)}
+.cont-pic svg{display:block;width:100%;max-width:420px;height:170px;margin:0 auto}
+.cont-body{padding:12px 16px 14px;display:flex;flex-direction:column}
+.cont-kicker{margin:0;font-size:13px;color:var(--muted)}
+.cont-title{margin:4px 0 8px;font-size:22px;line-height:1.2;font-weight:700}
+.cont-bar{height:6px;border-radius:6px;background:var(--rule);overflow:hidden;margin-bottom:12px}
+.cont-bar i{display:block;height:100%;background:var(--given);border-radius:6px;transition:width .6s}
+.cont-go{min-height:50px;font-size:16px;justify-content:center}
+.cont-test{align-self:center;margin-top:6px}
+.learn .review-box{margin-top:12px}
+.home-tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.home-tile{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:2px;background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:12px 14px;cursor:pointer;color:var(--muted);font-size:13px}
+.home-tile .ic{width:26px;height:26px;stroke:var(--section);margin-bottom:6px}
+.home-tile b{color:var(--ink);font-size:15px}
+.home-tile.is-done .ic{stroke:var(--given)}
+.goal-card{margin-top:12px;background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:14px 16px}
+.goal-row{display:flex;align-items:center;gap:12px}
+.goal-ring{width:48px;height:48px;flex:none;transform:rotate(-90deg)}
+.goal-ring circle{fill:none;stroke:var(--rule);stroke-width:5}
+.goal-ring #goal-arc{stroke:var(--section);stroke-linecap:round;transition:stroke-dasharray .8s}
+.goal-card.met #goal-arc{stroke:var(--given)}
+.goal-txt{flex:1;display:flex;flex-direction:column}
+.goal-txt b{font-size:16px}.goal-txt span{font-size:13px;color:var(--muted)}
+.goal-pick p{margin:12px 0 8px;font-size:13px;color:var(--muted)}
+.goal-opts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.goal-opt{display:flex;flex-direction:column;align-items:center;border:1px solid var(--border);background:var(--paper);border-radius:12px;padding:8px 4px;cursor:pointer;font-size:12.5px;color:var(--muted)}
+.goal-opt b{font-size:20px;color:var(--ink)}
+.goal-opt[aria-pressed="true"]{border-color:var(--section);box-shadow:inset 0 0 0 1px var(--section)}
+.week{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:14px}
+.wd{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11.5px;color:var(--muted)}
+.wd i{width:30px;height:30px;border-radius:50%;border:2px solid var(--rule);display:flex;align-items:center;justify-content:center}
+.wd i svg{width:16px;height:16px;fill:none;stroke:#fff;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.wd.met i{background:var(--section);border-color:var(--section)}
+.wd.today{color:var(--ink);font-weight:700}.wd.today:not(.met) i{border-color:var(--section);border-style:dashed}
+.wd.future i{opacity:.5}
+.sec-title small{font-size:14px;color:var(--muted);font-weight:500;margin-left:6px}
+.learn>.sec-title{margin-top:22px}
+.badges{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px}
+.badge{display:flex;flex-direction:column;align-items:center;text-align:center;gap:2px;padding:10px 6px;background:var(--panel);border:1px solid var(--border);border-radius:14px}
+.badge-ic{position:relative;width:48px;height:48px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--chip);margin-bottom:4px}
+.badge-ic svg{width:24px;height:24px;fill:none;stroke:var(--hidden);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.badge-ic em{position:absolute;right:-4px;bottom:-2px;font-style:normal;font-size:11px;font-weight:700;background:var(--panel);border:1px solid var(--border);border-radius:9px;padding:0 5px;color:var(--muted)}
+.badge b{font-size:12.5px;line-height:1.2;color:var(--muted)}.badge small{font-size:11px;color:var(--hidden);line-height:1.2}
+.badge.got .badge-ic{background:color-mix(in srgb,var(--section) 14%,transparent)}
+.badge.got .badge-ic svg{stroke:var(--section)}
+.badge.got .badge-ic em{color:var(--section)}
+.badge.got b{color:var(--ink)}.badge.got small{color:var(--given)}
+/* всплывашка: цель дня, достижение */
+.toast{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top,0px));z-index:200;display:flex;align-items:center;gap:12px;background:var(--ink);color:var(--paper);border-radius:16px;padding:12px 18px 12px 12px;box-shadow:0 12px 30px rgba(0,0,0,.25);transform:translate(-50%,-140%);transition:transform .35s cubic-bezier(.2,1.4,.4,1);max-width:calc(100vw - 24px)}
+.toast.show{transform:translate(-50%,0)}
+.toast-ic{width:40px;height:40px;border-radius:50%;background:var(--section);display:flex;align-items:center;justify-content:center;flex:none}
+.toast-ic svg{width:22px;height:22px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.toast b{display:block;font-size:15px}.toast small{font-size:13px;opacity:.8}
+@media (min-width:761px){.learn .home-top,.learn .cont-card,.learn .home-tiles,.learn .goal-card,.learn>.review-box{max-width:640px}}
+.learn .home-tiles,.learn .goal-card,.learn>.review-box,.learn>.sec-title{margin-top:0}
+.learn .home-top{margin:0}
+@media (max-width:760px){.learn{gap:14px}}
+/* достижения — лентой, листаются пальцем */
+.badges{display:flex;overflow-x:auto;scroll-snap-type:x proximity;gap:10px;margin:0 -16px;padding:2px 16px 6px;scrollbar-width:none}
+.badges::-webkit-scrollbar{display:none}
+.badge{flex:0 0 104px;scroll-snap-align:start}
+.toast{width:max-content}

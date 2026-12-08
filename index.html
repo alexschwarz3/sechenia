@@ -9,14 +9,14 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600&family=PT+Serif:ital,wght@1,400;1,700&display=swap">
-<link rel="stylesheet" href="css/style.css?v=76">
+<link rel="stylesheet" href="css/style.css?v=78">
 </head>
 <body>
 <header class="top">
   <button class="btn icon-btn" id="btn-home" aria-label="К урокам"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
   <p class="logo"><svg class="logo-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8l8-4 8 4v8l-8 4-8-4z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M4 12.5l8 3 8-5.5" fill="none" stroke="var(--section)" stroke-width="2.2" stroke-linejoin="round"/></svg>Сечения</p>
   <div class="seg" id="nav-seg" role="group" aria-label="Раздел">
-    <button id="tab-learn" aria-pressed="false"><svg class="nav-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9l9-5 9 5-9 5z"/><path d="M7 11.5v4.5c3 2 7 2 10 0v-4.5"/></svg><span>Обучение</span></button>
+    <button id="tab-learn" aria-pressed="false"><svg class="nav-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 10.5L12 4l8.5 6.5V20h-17z"/><path d="M9.5 20v-5.5h5V20"/></svg><span>Главная</span></button>
     <button id="tab-train" aria-pressed="true"><svg class="nav-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8l7-4 7 4v8l-7 4-7-4z"/><path d="M5 8l7 4 7-4M12 12v8"/></svg><span>Практика</span></button>
     <button id="tab-solve" aria-pressed="false"><svg class="nav-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="3"/><circle cx="12" cy="12.5" r="3.5"/><path d="M9 6l1.5-2h3L15 6"/></svg><span>Разбор</span></button>
     <button id="tab-theory" aria-pressed="false"><svg class="nav-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h10l4 4v12H5z"/><path d="M15 4v4h4M8 12h8M8 16h6"/></svg><span>Теория</span></button>
@@ -70,42 +70,50 @@
 
 <main>
 <section id="view-learn" class="learn" hidden>
-  <div class="hero">
-    <div class="hero-text">
-      <h1 class="hero-title">Сечения многогранников с нуля</h1>
-      <p class="hero-sub">От того, как читать чертёж, до внутреннего проектирования и задания 14 ЕГЭ. Каждое правило объясняется на картинке и сразу закрепляется на живом чертеже, который ты строишь сам.</p>
-      <div class="hero-facts" id="hero-facts"></div>
-      <div class="hero-actions">
-        <button class="btn primary" id="learn-cta">Начать с нуля</button>
-        <button class="btn" id="learn-test">Уже знаешь основы? Пройди входной тест</button>
-      </div>
-    </div>
-    <div class="hero-pic" id="hero-pic" aria-hidden="true"></div>
+  <div class="home-top">
+    <div><p class="home-hi" id="home-hi">Привет!</p><p class="home-sub" id="home-sub"></p></div>
+    <button class="streak-pill" id="streak-pill" aria-label="Серия дней"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21c-4 0-6.5-2.6-6.5-6 0-3.6 3-5.5 3.5-9 2 1.3 3 3 3 4.8 1-.6 1.6-1.6 1.8-2.8 2 1.6 4.7 4 4.7 7 0 3.4-2.5 6-6.5 6z"/></svg><b id="streak-n">0</b></button>
   </div>
 
-  <div class="progress-row">
-    <div class="ring-card">
-      <div class="ring-text"><p class="ring-num" id="learn-progress"></p><p class="ring-sub" id="learn-next"></p></div>
-      <div class="ruler" id="ruler" aria-hidden="true"></div>
-    </div>
-    <div class="review-box" id="learn-review" hidden>
-      <span class="review-ico" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 8a7.5 7.5 0 0 0-13.4 1M5 16a7.5 7.5 0 0 0 13.4-1"/><path d="M19 3.5V8h-4.5M5 20.5V16h4.5"/></svg></span>
-      <p id="review-text"></p>
-      <button class="btn primary" id="review-go">Повторить</button>
+  <div class="cont-card">
+    <div class="cont-pic" id="hero-pic" aria-hidden="true"></div>
+    <div class="cont-body">
+      <p class="cont-kicker" id="cont-kicker"></p>
+      <h1 class="cont-title" id="cont-title"></h1>
+      <div class="cont-bar" aria-hidden="true"><i id="cont-bar"></i></div>
+      <button class="btn primary cont-go" id="learn-cta">Начать с нуля</button>
+      <button class="textbtn cont-test" id="learn-test">Уже знаешь основы? Пройди входной тест</button>
     </div>
   </div>
 
-  <div class="method">
-    <h2 class="sec-title">Как устроен урок</h2>
-    <ol class="method-steps">
-      <li><b>Теория</b><span>Правило на одном слайде с картинкой</span></li>
-      <li><b>Разбор</b><span>То же правило — на чертеже, с подсветкой</span></li>
-      <li><b>Вместе</b><span>Строишь сам, над чертежом цель каждого шага</span></li>
-      <li><b>Сам</b><span>Без подсказок, задачи каждый раз новые</span></li>
-    </ol>
+  <div class="review-box" id="learn-review" hidden>
+    <span class="review-ico" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 8a7.5 7.5 0 0 0-13.4 1M5 16a7.5 7.5 0 0 0 13.4-1"/><path d="M19 3.5V8h-4.5M5 20.5V16h4.5"/></svg></span>
+    <p id="review-text"></p>
+    <button class="btn primary" id="review-go">Повторить</button>
   </div>
 
-  <h2 class="sec-title">Темы курса</h2>
+  <div class="home-tiles">
+    <button class="home-tile" id="tile-photo"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="3"/><circle cx="12" cy="12.5" r="3.5"/><path d="M9 6l1.5-2h3L15 6"/></svg><b>Разбор по фото</b><span>Сфоткай свою задачу</span></button>
+    <button class="home-tile" id="tile-daily"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.8l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></svg><b>Задача дня</b><span id="daily-sub"></span></button>
+  </div>
+
+  <div class="goal-card" id="goal-card">
+    <div class="goal-row">
+      <svg class="goal-ring" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="18"/><circle cx="22" cy="22" r="18" id="goal-arc"/></svg>
+      <div class="goal-txt"><b id="goal-title"></b><span id="goal-note"></span></div>
+      <button class="textbtn" id="goal-edit" aria-expanded="false">Изменить</button>
+    </div>
+    <div class="goal-pick" id="goal-pick" hidden>
+      <p>Сколько заданий в день? Задание — это урок, задача из практики или задача дня.</p>
+      <div class="goal-opts" id="goal-opts"></div>
+    </div>
+    <div class="week" id="week"></div>
+  </div>
+
+  <h2 class="sec-title">Достижения <small id="badges-count"></small></h2>
+  <div class="badges" id="badges"></div>
+
+  <h2 class="sec-title">Твой путь</h2>
   <div class="topics" id="learn-list"></div>
 
   <div class="after">
@@ -328,10 +336,11 @@
 </section>
 </main>
 
-<script src="js/lessons.js?v=76"></script>
-<script src="js/core.js?v=76"></script>
-<script src="js/parse.js?v=76"></script>
-<script src="js/ocr.js?v=76"></script>
-<script src="js/app.js?v=76"></script>
+<script src="js/lessons.js?v=78"></script>
+<script src="js/core.js?v=78"></script>
+<script src="js/parse.js?v=78"></script>
+<script src="js/ocr.js?v=78"></script>
+<script src="js/app.js?v=78"></script>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 </body>
 </html>

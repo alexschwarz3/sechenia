@@ -62,6 +62,78 @@ const DAY=864e5;
 let prog=(()=>{try{return JSON.parse(store.get('sech-progress','{}'))||{};}catch(e){return {};}})();
 const saveProg=()=>store.set('sech-progress',JSON.stringify(prog));
 const lessonsDone=()=>Object.keys(prog).filter(i=>prog[i].done||prog[i].tested).map(Number);
+// ---------- goals: a daily goal (lessons + tasks), a streak of days with the goal met, achievements ----------
+const dayKey=(d=new Date())=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const jget=(k,d)=>{try{return JSON.parse(store.get(k,''))||d;}catch(e){return d;}};
+let days=jget('sech-days',{});            // {'2026-12-08': {n: done today, met: 1 when the goal was reached}}
+let goal=+store.get('sech-goal','3')||3;
+let badges=jget('sech-badges',{});        // {id: date earned}
+const today=()=>days[dayKey()]||{n:0};
+function streakNow(){
+  // today counts once its goal is met; an unfinished today does not break the streak yet
+  let n=0;const d=new Date();if(!today().met)d.setDate(d.getDate()-1);
+  for(;;){const q=days[dayKey(d)];if(!q||!q.met)break;n++;d.setDate(d.getDate()-1);}
+  return n;
+}
+function addActivity(kind){
+  const k=dayKey(),q=days[k]||(days[k]={n:0});q.n++;
+  const justMet=!q.met&&q.n>=goal;if(justMet)q.met=1;
+  store.set('sech-days',JSON.stringify(days));
+  if(kind==='daily')store.set('sech-daily-done',k);
+  if(kind==='own')store.set('sech-own-done','1');
+  const fresh=checkBadges();
+  // the goal first, then each new achievement, one after another
+  const msgs=[];
+  if(justMet){const s=streakNow();msgs.push({ic:'flame',t:'Цель дня выполнена!',s:s>1?`Серия: ${s} ${daysWord(s)} подряд`:'Серия началась — заходи завтра'});}
+  for(const b of fresh)msgs.push({ic:'medal',t:'Новое достижение',s:b.title});
+  msgs.forEach((m,i)=>setTimeout(()=>showToast(m),1300+i*2600));
+}
+const daysWord=n=>n%10===1&&n%100!==11?'день':n%10>=2&&n%10<=4&&(n%100<10||n%100>=20)?'дня':'дней';
+const topicDone=k=>{const ids=LESSONS.map((l,i)=>i).filter(i=>LESSONS[i].level===k),d=lessonsDone();return ids.length&&ids.every(i=>d.includes(i));};
+const BADGES=[
+  {id:'first',title:'Первое сечение',sub:'Реши первую задачу',ic:'cube',got:()=>solvedCount>=1||lessonsDone().length>=1},
+  {id:'goal',title:'Цель дня',sub:'Выполни цель дня',ic:'target',got:()=>Object.values(days).some(q=>q.met)},
+  {id:'s3',title:'3 дня подряд',sub:'Серия 3 дня',ic:'flame',n:3,got:()=>streakNow()>=3},
+  {id:'s7',title:'Неделя подряд',sub:'Серия 7 дней',ic:'flame',n:7,got:()=>streakNow()>=7},
+  {id:'t10',title:'10 задач',sub:'Реши 10 задач',ic:'cube',n:10,got:()=>solvedCount>=10},
+  {id:'daily',title:'Задача дня',sub:'Реши задачу дня',ic:'star',got:()=>!!store.get('sech-daily-done','')},
+  {id:'topic',title:'Первая тема',sub:'Пройди целую тему',ic:'check',got:()=>LEVELS.some((_,k)=>topicDone(k))},
+  {id:'photo',title:'Своя задача',sub:'Реши задачу с фото',ic:'cam',got:()=>store.get('sech-own-done','')==='1'},
+  {id:'trace',title:'Метод следов',sub:'Пройди тему 5',ic:'trace',got:()=>topicDone(4)},
+  {id:'t50',title:'50 задач',sub:'Реши 50 задач',ic:'cube',n:50,got:()=>solvedCount>=50},
+  {id:'s30',title:'Месяц подряд',sub:'Серия 30 дней',ic:'flame',n:30,got:()=>streakNow()>=30},
+  {id:'course',title:'Курс пройден',sub:'Все 8 тем',ic:'cup',got:()=>lessonsDone().length===LESSONS.length},
+];
+function checkBadges(){
+  const fresh=[];
+  for(const b of BADGES)if(!badges[b.id]&&b.got()){badges[b.id]=dayKey();fresh.push(b);}
+  if(fresh.length)store.set('sech-badges',JSON.stringify(badges));
+  return fresh;
+}
+const BADGE_IC={
+  cube:'<path d="M5 8l7-4 7 4v8l-7 4-7-4z"/><path d="M5 8l7 4 7-4M12 12v8"/>',
+  flame:'<path d="M12 21c-4 0-6.5-2.6-6.5-6 0-3.6 3-5.5 3.5-9 2 1.3 3 3 3 4.8 1-.6 1.6-1.6 1.8-2.8 2 1.6 4.7 4 4.7 7 0 3.4-2.5 6-6.5 6z"/>',
+  target:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".8"/>',
+  star:'<path d="M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.8l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/>',
+  check:'<path d="M5 12.5l4.2 4.2L19 7"/>',
+  cam:'<rect x="3" y="6" width="18" height="13" rx="3"/><circle cx="12" cy="12.5" r="3.5"/><path d="M9 6l1.5-2h3L15 6"/>',
+  trace:'<path d="M4 18h11M15 18l5-1"/><path d="M4 9l16 9" /><circle cx="17.5" cy="17.5" r="1.6"/>',
+  cup:'<path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4.5a2.5 2.5 0 0 0 2.6 3.5M17 6h2.5a2.5 2.5 0 0 1-2.6 3.5M12 14v3M8.5 20h7l-1-3h-5z"/>',
+  medal:'<circle cx="12" cy="14" r="5.5"/><path d="M8.5 9.5L6 3.5h4l2 4 2-4h4l-2.5 6"/>',
+};
+const badgeSvg=(ic,cls='')=>`<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${BADGE_IC[ic]||''}</svg>`;
+let toastT=0;
+function showToast(m){
+  const t=$('toast');t.innerHTML=`<span class="toast-ic">${badgeSvg(m.ic)}</span><span><b>${esc(m.t)}</b><small>${esc(m.s||'')}</small></span>`;
+  t.hidden=false;t.classList.remove('show');void t.offsetWidth;t.classList.add('show');
+  clearTimeout(toastT);toastT=setTimeout(()=>{t.classList.remove('show');setTimeout(()=>t.hidden=true,300);},2400);
+}
+// the task of the day: the same for everyone on that date
+function seeded(str){let h=1779033703^str.length;for(let i=0;i<str.length;i++){h=Math.imul(h^str.charCodeAt(i),3432918353);h=h<<13|h>>>19;}
+  return ()=>{h=Math.imul(h^h>>>16,2246822507);h=Math.imul(h^h>>>13,3266489909);h^=h>>>16;return (h>>>0)/4294967296;};}
+const DAILY_SOLIDS=['cube','prism','pyr4','tetra'];
+function dailyTask(){const r=seeded('sech-'+dayKey()),key=DAILY_SOLIDS[Math.floor(r()*4)],lv=1+Math.floor(r()*2);return {key,lv,given:makeTask(key,lv,r)};}
+let dailyOn=null;
 // ---------- task lifecycle ----------
 function loadTask(given){
   st=newState(customSolid||SOLIDS[solidKey],given);
@@ -70,7 +142,7 @@ function loadTask(given){
   setFeedback('',mode==='guide'?'':'Строй сечение сам. Когда найдёшь все вершины, оно закрасится.');
   recompute();renderAll();
 }
-function newTask(){customSolid=null;ownTask=null;presetKey='';presetTitle='';loadTask(makeTask(solidKey,level));}
+function newTask(){dailyOn=null;customSolid=null;ownTask=null;presetKey='';presetTitle='';loadTask(makeTask(solidKey,level));}
 function loadPreset(key){
   const pr=PRESETS[key];if(!pr)return newTask();
   presetKey=key;presetTitle=pr.title;solidKey=pr.solid;customSolid=null;
@@ -104,7 +176,7 @@ function recompute(){
   }
   if(isSolved(st)){
     expected=null;totalSteps=stepsDone;
-    if(!solved){solved=true;if(!revealed){solvedCount++;store.set('sech-solved',solvedCount);}}
+    if(!solved){solved=true;if(!revealed){solvedCount++;store.set('sech-solved',solvedCount);addActivity(dailyOn===dayKey()?'daily':ownTask?'own':'task');}}
   }else{
     expected=nextAction(st);
     autoExtendExpected();
@@ -862,8 +934,8 @@ document.querySelectorAll('[data-theme-opt]').forEach(b=>b.onclick=()=>{cfg.them
 $('set-reset').onclick=()=>{$('set-reset-confirm').hidden=false;};
 $('set-reset-no').onclick=()=>{$('set-reset-confirm').hidden=true;};
 $('set-reset-yes').onclick=()=>{
-  for(const k of ['sech-progress','sech-test-done','sech-solved','sech-tour-done','sech-visited'])try{localStorage.removeItem(k);}catch(e){}
-  prog={};solvedCount=0;setPanel.hidden=true;goLearn();
+  for(const k of ['sech-progress','sech-test-done','sech-solved','sech-tour-done','sech-visited','sech-days','sech-badges','sech-daily-done','sech-own-done'])try{localStorage.removeItem(k);}catch(e){}
+  prog={};solvedCount=0;days={};badges={};setPanel.hidden=true;goLearn();
 };
 
 // ---------- onboarding cards (shown on the first visit, reopened by «Как управлять») ----------
@@ -1025,15 +1097,17 @@ function finishLesson(){
   setTimeout(showLessonEnd,700);
 }
 function markDone(i){
+  const was=prog[i]&&prog[i].done;
   prog[i]=Object.assign(prog[i]||{},{done:1});
   if(LESSONS[i].review&&prog[i].box==null){prog[i].box=0;prog[i].due=Date.now()+REVIEW_DAYS[0]*DAY;}
   saveProg();
+  if(!was)addActivity('lesson');
 }
 // successive relearning: solved alone — longer interval, needed help — back to one day
 function scheduleReview(i,ok){
   const q=prog[i]||(prog[i]={done:1});
   q.box=ok?Math.min((q.box||0)+1,REVIEW_DAYS.length-1):0;
-  q.due=Date.now()+REVIEW_DAYS[q.box]*DAY;saveProg();
+  q.due=Date.now()+REVIEW_DAYS[q.box]*DAY;saveProg();addActivity('review');
 }
 const dueReviews=()=>LESSONS.map((l,i)=>i).filter(i=>LESSONS[i].review&&prog[i]&&prog[i].due!=null&&prog[i].due<=Date.now());
 function beginRun(run,given,hash){
@@ -1147,19 +1221,57 @@ const lessonMinutes=l=>Math.max(3,Math.round(l.steps.reduce((m,x)=>m+(['theory',
 function renderLearn(){
   const done=lessonsDone(),next=LESSONS.findIndex((_,i)=>!done.includes(i)),testDone=store.get('sech-test-done','')==='1';
   const total=LESSONS.length,pct=Math.round(100*done.length/total),mins=LESSONS.reduce((m,l)=>m+lessonMinutes(l),0);
-  $('hero-pic').innerHTML=PICS.section;
-  // course facts as a drawing title block
-  const hrs=String(Math.round(mins/60*2)/2).replace('.',',');
-  $('hero-facts').innerHTML=[`${LEVELS.length} тем`,`${total} уроков`,`около ${hrs} ч`,'бесплатно'].map(t=>`<span>${t}</span>`).join('');
-  $('learn-progress').textContent=`${pct}% курса · ${done.length} из ${total}`;
-  $('learn-next').textContent=next<0?'Курс пройден — переходи к практике':`Дальше: урок ${next+1}. ${LESSONS[next].title}`;
-  // progress as a ruler: one tick per lesson, every fifth one longer
-  $('ruler').innerHTML=`<b style="width:${pct}%"></b>`;
-  const fresh=!done.length;
-  $('learn-cta').textContent=fresh?'Начать с нуля':next<0?'К практике':`Продолжить: урок ${next+1}`;
+  const fresh=!done.length,hrs=String(Math.round(mins/60*2)/2).replace('.',',');
+  // greeting, streak
+  const h=new Date().getHours(),q=today(),left=Math.max(0,goal-q.n),sk=streakNow();
+  $('home-hi').textContent=h<5?'Доброй ночи!':h<12?'Доброе утро!':h<18?'Добрый день!':'Добрый вечер!';
+  $('home-sub').textContent=fresh?'Начнём с первого урока — 5 минут':q.met?'Цель на сегодня выполнена. Так держать!':`До цели дня: ${left} ${left===1?'задание':left<5?'задания':'заданий'}`;
+  $('streak-n').textContent=sk;$('streak-pill').classList.toggle('on',!!q.met);
+  $('streak-pill').title=sk?`Серия: ${sk} ${daysWord(sk)} подряд`:'Выполни цель дня — начнётся серия';
+  $('streak-pill').onclick=()=>$('goal-card').scrollIntoView({behavior:'smooth',block:'center'});
+  // continue: the next lesson with its topic picture
+  const nl=next<0?null:LESSONS[next],lv=nl?LEVELS[nl.level]:null;
+  $('hero-pic').innerHTML=fresh||!lv?PICS.section:(PICS[lv.pic]||PICS.section);
+  if(fresh){
+    $('cont-kicker').textContent=`Курс с нуля · ${LEVELS.length} тем · ${total} уроков · около ${hrs} ч · бесплатно`;
+    $('cont-title').textContent='Сечения многогранников';
+  }else if(nl){
+    const ids=LESSONS.map((l,i)=>i).filter(i=>LESSONS[i].level===nl.level),k=ids.indexOf(next);
+    $('cont-kicker').textContent=`Тема ${nl.level+1} · ${lv.title} · урок ${k+1} из ${ids.length}`;
+    $('cont-title').textContent=nl.title;
+  }else{$('cont-kicker').textContent=`Все ${total} уроков пройдены`;$('cont-title').textContent='Курс пройден!';}
+  $('cont-bar').style.width=pct+'%';
+  $('learn-cta').textContent=fresh?'Начать с нуля':next<0?'К практике':'Продолжить урок';
   $('learn-cta').onclick=()=>fresh?startLesson(0):next<0?goPractice():startLesson(next);
-  $('learn-test').textContent=testDone?'Пройти входной тест заново':'Уже знаешь основы? Пройди входной тест';
+  $('learn-test').hidden=!fresh;
+  $('learn-test').textContent='Уже знаешь основы? Пройди входной тест';
   $('learn-test').onclick=startPlacement;
+  // quick entries
+  $('tile-photo').onclick=()=>{location.hash='solve';};
+  const dd=store.get('sech-daily-done','')===dayKey(),dt=dailyTask();
+  $('daily-sub').textContent=dd?'Решена. Новая — завтра':`${({cube:'Куб',prism:'Призма',pyr4:'Пирамида',tetra:'Тетраэдр'})[dt.key]} · ${dt.lv>1?'посложнее':'средняя'}`;
+  $('tile-daily').classList.toggle('is-done',dd);
+  $('tile-daily').onclick=startDaily;
+  // the goal: ring, text, week
+  const fr=Math.min(1,q.n/goal),C=2*Math.PI*18;
+  $('goal-arc').style.strokeDasharray=`${C*fr} ${C}`;$('goal-arc').style.opacity=fr?1:0;$('goal-card').classList.toggle('met',!!q.met);
+  $('goal-title').textContent=q.met?'Цель дня выполнена':`Цель дня: ${Math.min(q.n,goal)} из ${goal}`;
+  $('goal-note').textContent=sk?`Серия: ${sk} ${daysWord(sk)} подряд`:'Выполни цель — начнётся серия дней';
+  const wk=[],d0=new Date();d0.setDate(d0.getDate()-((d0.getDay()+6)%7));
+  for(let i=0;i<7;i++){const d=new Date(d0);d.setDate(d0.getDate()+i);const k=dayKey(d),x=days[k],isT=k===dayKey();
+    wk.push(`<span class="wd${x&&x.met?' met':''}${isT?' today':''}${d>new Date()?' future':''}"><i>${x&&x.met?badgeSvg('check'):''}</i>${['Пн','Вт','Ср','Чт','Пт','Сб','Вс'][i]}</span>`);}
+  $('week').innerHTML=wk.join('');
+  $('goal-opts').innerHTML=[[1,'Спокойно'],[3,'Обычно'],[5,'Серьёзно']].map(([n,t])=>`<button class="goal-opt" data-goal="${n}" aria-pressed="${n===goal}"><b>${n}</b><span>${t}</span></button>`).join('');
+  $('goal-edit').onclick=()=>{const p=$('goal-pick');p.hidden=!p.hidden;$('goal-edit').setAttribute('aria-expanded',!p.hidden);};
+  $('goal-opts').querySelectorAll('[data-goal]').forEach(b=>b.onclick=()=>{
+    goal=+b.dataset.goal;store.set('sech-goal',goal);
+    const t=today();if(!t.met&&t.n>=goal){days[dayKey()]={...t,met:1};store.set('sech-days',JSON.stringify(days));checkBadges();}
+    renderLearn();$('goal-pick').hidden=false;});
+  // achievements
+  checkBadges();
+  const got=BADGES.filter(b=>badges[b.id]).length;
+  $('badges-count').textContent=`${got} из ${BADGES.length}`;
+  $('badges').innerHTML=BADGES.map(b=>`<div class="badge${badges[b.id]?' got':''}" title="${esc(b.sub)}"><span class="badge-ic">${badgeSvg(b.ic)}${b.n?`<em>${b.n}</em>`:''}</span><b>${esc(b.title)}</b><small>${esc(badges[b.id]?'получено':b.sub)}</small></div>`).join('');
   $('learn-practice').onclick=goPractice;
   // spaced review
   const due=dueReviews(),planned=LESSONS.map((l,i)=>prog[i]&&prog[i].due).filter(Boolean);
@@ -1676,6 +1788,12 @@ function showView(v){
   if(v==='train')requestAnimationFrame(draw);
 }
 function goLearn(){$('lcard').hidden=true;lesson=null;walk=null;ownTask=null;history.replaceState(null,'','#learn');showView('learn');}
+function startDaily(){
+  $('lcard').hidden=true;lesson=null;walk=null;ownTask=null;customSolid=null;presetKey='';
+  history.replaceState(null,'',location.pathname+location.search);
+  const d=dailyTask();solidKey=d.key;loadTask(d.given);dailyOn=dayKey();presetTitle='Задача дня';
+  showView('train');renderAll();
+}
 function goPractice(){
   $('lcard').hidden=true;
   const wasLesson=!!lesson||!!walk||!!ownTask;lesson=null;walk=null;ownTask=null;
