@@ -729,3 +729,10 @@ html{touch-action:manipulation}
   .sheet .choice-list{position:static;order:4;margin:0 8px 8px;left:auto;right:auto;bottom:auto}
   .sheet .choice-list:not([hidden])~.goalbar,.sheet .goalbar:has(~.choice-list:not([hidden])){margin-bottom:6px}
 }
+@media (max-width:760px){
+  /* карточка шага — по размеру текста */
+  .sheet .goal-main{height:auto!important;min-height:78px;max-height:200px}
+  .sheet .goalbar{padding:10px 12px;gap:8px}
+  .sheet .goal-actions .btn{min-height:40px;padding:6px 8px;font-size:14px}
+  .goal-text{font-size:17px;line-height:1.3}
+}

@@ -446,9 +446,10 @@ function drawNow(){
       try{const r=lineInter(lineOf(x.a),lineOf(x.b));if(r.type==='point')st.fitRad=Math.max(st.fitRad,len(sub(r.p,S.center)));}catch(e){}
     }
   }
-  const scSolid=box/(1.75*rad),scAll=box/(2*Math.max(rad,st.fitRad));
+  // in the textbook projection a solid spans much less than its bounding sphere: 1.4·r is enough
+  const scSolid=box/(1.4*rad),scAll=box/(2*Math.max(rad,st.fitRad));
   // a walkthrough may go far out (traces beyond the solid): let it zoom out more so nothing is off-screen
-  const target=Math.max(Math.min(scSolid,scAll),scSolid*(walk?0.38:0.55));
+  const target=Math.max(Math.min(scSolid,scAll),scSolid*(walk?0.45:0.7));
   // scale and vertical centre glide to their targets instead of jumping
   const cyT=padTop+(H-padTop-padBot)/2;
   if(fitSc===null||fitW!==W||fitH!==H){fitSc=target;fitCy=cyT;fitW=W;fitH=H;}
