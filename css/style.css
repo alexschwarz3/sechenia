@@ -736,3 +736,12 @@ html{touch-action:manipulation}
   .sheet .goal-actions .btn{min-height:40px;padding:6px 8px;font-size:14px}
   .goal-text{font-size:17px;line-height:1.3}
 }
+@media (max-width:760px){
+  /* «Ещё» открывается вверх, над карточкой */
+  .sheet .more-menu{top:auto!important;bottom:calc(100% + 8px)!important;right:0;left:auto;z-index:30}
+  .sheet .goalbar{position:relative;z-index:20;overflow:visible}
+  /* условие — в карточке, отдельный блок под чертежом не нужен */
+  .trainer>.panel{display:none!important}
+  /* масштаб — двумя пальцами */
+  #btn-zin,#btn-zout{display:none}
+}

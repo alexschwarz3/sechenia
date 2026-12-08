@@ -446,10 +446,14 @@ function drawNow(){
       try{const r=lineInter(lineOf(x.a),lineOf(x.b));if(r.type==='point')st.fitRad=Math.max(st.fitRad,len(sub(r.p,S.center)));}catch(e){}
     }
   }
-  // in the textbook projection a solid spans much less than its bounding sphere: 1.4·r is enough
-  const scSolid=box/(1.4*rad),scAll=box/(2*Math.max(rad,st.fitRad));
-  // a walkthrough may go far out (traces beyond the solid): let it zoom out more so nothing is off-screen
-  const target=Math.max(Math.min(scSolid,scAll),scSolid*(walk?0.45:0.7));
+  // The solid fills the sheet in its textbook view. Whatever is built outside it (traces) is fitted
+  // as it appears: the view glides out just enough, instead of starting small «in case».
+  // Measured in the resting view, so turning the solid never resizes it.
+  const OB0=0.5*Math.SQRT1_2;
+  let ex=0,ey=0;
+  for(const q of [...Object.values(S.V),...st.points.map(q=>q.p)]){const d=sub(q,S.center);ex=Math.max(ex,Math.abs(d[0]-OB0*d[2]));ey=Math.max(ey,Math.abs(d[1]-OB0*d[2]));}
+  const lab=22; // room for the letters around the outermost points
+  const target=Math.max(4,Math.min((W/2-padX-lab)/ex,((H-padTop-padBot)/2-lab)/ey));
   // scale and vertical centre glide to their targets instead of jumping
   const cyT=padTop+(H-padTop-padBot)/2;
   if(fitSc===null||fitW!==W||fitH!==H){fitSc=target;fitCy=cyT;fitW=W;fitH=H;}
