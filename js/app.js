@@ -1309,7 +1309,8 @@ $('solve-read').onclick=()=>{
   renderSummary();
   const sure=r.solid&&r.points.length===3&&!r.issues.length;
   if(sure){setSolveStatus('');if(tryStart())return;}
-  setSolveStatus(r.solid&&r.points.length===3?'Почти понял — проверь отмеченное ниже и нажми «Разобрать по шагам».':'Не получилось прочитать условие целиком — укажи фигуру и точки ниже.',!(r.solid&&r.points.length===3));
+  if(!r.solid){setSolveStatus('Это не похоже на задачу на сечение: не нашёл куб, призму, пирамиду или тетраэдр. Проверь текст — или введи задачу вручную в «Проверить и поправить».',true);return;}
+  setSolveStatus(r.points.length===3?'Почти понял — проверь отмеченное ниже и нажми «Разобрать по шагам».':'Не нашёл все три точки — укажи их ниже.',r.points.length!==3);
   setFormOpen(true);
   $('sf-toggle').scrollIntoView({behavior:MOTION?'smooth':'auto',block:'start'});
 };
@@ -1371,7 +1372,7 @@ function ocrLines(data,cw,ch,c0){
     const t=(l.text||'').replace(/\s+/g,' ').trim();if(!t)continue;
     const good=[...t].filter(ch=>OCR_OK.test(ch)).length/t.length;
     const all=t.split(' '),words=all.filter(w=>/[А-Яа-яЁё]{3,}|^[A-ZА-Я][A-ZА-Я0-9]{0,8}[.,:]?$|^\d+[:.,)]?$/.test(w)).length;
-    if((l.confidence!=null&&l.confidence<45)||good<.85||words<Math.max(1,all.length*.4))continue;
+    if((l.confidence!=null&&l.confidence<35)||good<.85||words<Math.max(1,all.length*.4))continue;
     const b=l.bbox||{x0:0,y0:0,x1:cw,y1:ch};
     out.push({text:[...t].filter(ch=>OCR_OK.test(ch)).join('').replace(/\s+/g,' ').trim(),
       x0:c0.x+b.x0/cw*c0.w,x1:c0.x+b.x1/cw*c0.w,y0:c0.y+b.y0/ch*c0.h,y1:c0.y+b.y1/ch*c0.h});
@@ -1384,20 +1385,29 @@ function pickTask(lines){
   if(!lines.length)return null;
   lines=[...lines].sort((a,b)=>a.y0-b.y0);
   const hs=lines.map(l=>l.y1-l.y0).sort((a,b)=>a-b),h=hs[hs.length>>1]||.02;
+  // a new block after a gap, at a task number («47», «№ 12») or at a footnote («* Четырёхугольник…»)
   const blocks=[];let cur=null;
   for(const l of lines){
     const startsTask=/^(№\s*)?\d{1,4}[.)]?\s+\S/.test(l.text)&&!/^\d+\s*[:=]/.test(l.text);
-    if(!cur||l.y0-cur.y1>h*1.3||startsTask){cur={lines:[],y1:l.y1};blocks.push(cur);}
+    const note=/^[*•]/.test(l.text);
+    if(!cur||l.y0-cur.y1>h*1.3||startsTask||note){cur={lines:[],y1:l.y1,note};blocks.push(cur);}
     cur.lines.push(l);cur.y1=Math.max(cur.y1,l.y1);
   }
-  const score=b=>{const t=joinLines(b.lines).toLowerCase();
+  const score=b=>{if(b.note)return -1;const t=joinLines(b.lines).toLowerCase();
     return (/куб|призм|пирамид|тетраэдр|параллелепипед/.test(t)?3:0)+(/сечени/.test(t)?3:0)+(/точк|середин/.test(t)?1:0)+(/[a-z]\d?\s*:\s*[a-z]|\d\s*:\s*\d/i.test(t)?1:0);};
-  let best=blocks[0],bs=-1;for(const b of blocks){const s=score(b);if(s>bs){bs=s;best=b;}}
-  if(bs<=0)best={lines};
-  const L=best.lines,pad=.015;
-  const box={x:Math.max(0,Math.min(...L.map(l=>l.x0))-pad),y:Math.max(0,Math.min(...L.map(l=>l.y0))-pad)};
-  box.w=Math.min(1,Math.max(...L.map(l=>l.x1))+pad)-box.x;box.h=Math.min(1,Math.max(...L.map(l=>l.y1))+pad)-box.y;
-  return {box,text:joinLines(L),found:bs>0,many:blocks.filter(b=>score(b)>0).length};
+  let bi=0,bs=-2;blocks.forEach((b,i)=>{const s=score(b);if(s>bs){bs=s;bi=i;}});
+  let L;
+  if(bs>0)L=blocks[bi].lines;
+  else{const own=blocks.filter(b=>!b.note);L=(own.length?own:blocks).flatMap(b=>b.lines);}
+  // the frame: the whole width of the text column, and a line of reserve above —
+  // the first line of a task on a curved page is often read too unsure and dropped
+  const wide=lines.filter(l=>l.x1-l.x0>.4*Math.max(...lines.map(q=>q.x1-q.x0)));
+  const colX0=Math.min(...wide.map(l=>l.x0)),colX1=Math.max(...wide.map(l=>l.x1));
+  const top=Math.min(...L.map(l=>l.y0)),bot=Math.max(...L.map(l=>l.y1));
+  const prev=bs>0&&bi>0?blocks[bi-1].y1:-1,next=bs>0&&bi<blocks.length-1?blocks[bi+1].lines[0].y0:2;
+  const y0=Math.max(0,top-h*1.6,prev+h*.15),y1=Math.min(1,bot+h*.6,next-h*.15);
+  const x0=Math.max(0,Math.min(colX0,...L.map(l=>l.x0))-.01),x1=Math.min(1,Math.max(colX1,...L.map(l=>l.x1))+.01);
+  return {box:{x:x0,y:y0,w:x1-x0,h:Math.max(.02,y1-y0)},text:joinLines(L),found:bs>0,many:blocks.filter(b=>score(b)>0).length};
 }
 let ocrWorker=null,ocrBusy=false;
 async function getWorker(){
@@ -1419,7 +1429,7 @@ async function runOcr(auto){
   if(ocrBusy)return;
   ocrBusy=true;['crop-go','crop-all','solve-photo-btn'].forEach(id=>$(id).disabled=true);
   try{
-    let text;
+    let text,noSection=false;
     if(auto){
       // 1) the whole photo: where is the text, which block is the task
       ocrPhase='Ищу условие на фото…';
@@ -1429,7 +1439,8 @@ async function runOcr(auto){
       crop=t.box;drawCropBox();
       text=t.text;
       // 2) small part of a big photo: read it again enlarged, it is noticeably more accurate
-      if(crop.w*crop.h<.6){ocrPhase='Читаю условие…';const again=joinLines(await readPart(crop,3200));if(again.length>=text.length*.7)text=again;}
+      if(crop.w*crop.h<.6){ocrPhase='Читаю условие…';const again=joinLines((await readPart(crop,3200)).filter(l=>!/^[*•]/.test(l.text)));if(again.length>=text.length*.7)text=again;}
+      if(!t.found)noSection=true;
       if(t.many>1)setSolveStatus('На фото несколько заданий — взял выделенное. Нужно другое? Передвинь рамку и нажми «Распознать выделенное».');
     }else{
       ocrPhase='Читаю выделенное…';
@@ -1438,6 +1449,7 @@ async function runOcr(auto){
     $('crop-go').hidden=false;
     if(text.length<15){setSolveStatus('Не вижу текста условия. Обведи рамкой только текст или сфотографируй ближе.',true);return;}
     $('solve-text').value=text;
+    if(noSection){setSolveStatus('На фото не нашёл задачу на построение сечения: в условии нет куба, призмы, пирамиды или тетраэдра. Если нужное задание на снимке есть — обведи его рамкой и нажми «Распознать выделенное».',true);return;}
     const many=/несколько заданий/.test($('solve-status').textContent);
     if(!many)setSolveStatus('Текст распознан.');
     $('solve-read').click();
