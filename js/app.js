@@ -1324,23 +1324,57 @@ const CROP_ALL={x:0,y:0,w:1,h:1};
 let crop={...CROP_ALL};
 function drawCropBox(){const b=$('crop-box');b.style.left=crop.x*100+'%';b.style.top=crop.y*100+'%';b.style.width=crop.w*100+'%';b.style.height=crop.h*100+'%';}
 {
-  let drag=null;
-  const stage=$('crop-stage');
-  const at=e=>{const r=stage.getBoundingClientRect();return [Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)),Math.min(1,Math.max(0,(e.clientY-r.top)/r.height))];};
+  // one finger: the frame (move, corners, sides; a new frame outside it — or the photo itself when zoomed in);
+  // two fingers: pinch to zoom and move the photo; double tap / wheel: zoom
+  const stage=$('crop-stage'),inner=$('crop-inner');
+  let drag=null,pinch=null,z={s:1,x:0,y:0},lastTap=0;
+  const ptrs=new Map();
+  const applyZoom=()=>{
+    const W=stage.clientWidth,H=stage.clientHeight;
+    z.s=Math.min(6,Math.max(1,z.s));
+    z.x=Math.min(0,Math.max(W-W*z.s,z.x));z.y=Math.min(0,Math.max(H-H*z.s,z.y));
+    inner.style.transform=`translate(${z.x}px,${z.y}px) scale(${z.s})`;
+    inner.style.setProperty('--inv',1/z.s);
+    stage.classList.toggle('zoomed',z.s>1.01);
+  };
+  const zoomAt=(px,py,k)=>{const s0=z.s;z.s=Math.min(6,Math.max(1,z.s*k));const f=z.s/s0;z.x=px-(px-z.x)*f;z.y=py-(py-z.y)*f;applyZoom();};
+  window.resetCropZoom=()=>{z={s:1,x:0,y:0};applyZoom();};
+  const local=e=>{const r=stage.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top];};
+  // a point on the photo as a fraction of it (the transform is taken into account by the rect)
+  const at=e=>{const r=inner.getBoundingClientRect();return [Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)),Math.min(1,Math.max(0,(e.clientY-r.top)/r.height))];};
   stage.addEventListener('pointerdown',e=>{
+    ptrs.set(e.pointerId,local(e));try{stage.setPointerCapture(e.pointerId);}catch(err){}e.preventDefault();
+    if(ptrs.size===2){
+      // the second finger: whatever the first one did is cancelled, now it is a pinch
+      if(drag&&drag.c0)crop=drag.c0;drawCropBox();drag=null;
+      const [a,b]=[...ptrs.values()];pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1])||1,m:[(a[0]+b[0])/2,(a[1]+b[1])/2],z:{...z}};
+      return;
+    }
+    if(ptrs.size>2)return;
+    const now=performance.now(),[lx,ly]=local(e);
+    if(now-lastTap<300){lastTap=0;if(z.s>1.01)window.resetCropZoom();else zoomAt(lx,ly,2.5);drag=null;return;}
+    lastTap=now;
     const [fx,fy]=at(e),h=e.target.dataset&&e.target.dataset.h;
     const inside=fx>crop.x&&fx<crop.x+crop.w&&fy>crop.y&&fy<crop.y+crop.h;
-    // a handle resizes, inside moves; outside a new frame is drawn — but only once the finger really moves
-    drag={h:h||(inside?'move':'new'),fx,fy,c:{...crop},moved:false};
-    stage.setPointerCapture(e.pointerId);stage.classList.add('dragging');e.preventDefault();
+    drag={h:h||(inside?'move':(z.s>1.01?'pan':'new')),fx,fy,lx,ly,c:{...crop},c0:{...crop},zx:z.x,zy:z.y,moved:false};
+    stage.classList.add('dragging');
   });
   stage.addEventListener('pointermove',e=>{
+    if(!ptrs.has(e.pointerId))return;
+    ptrs.set(e.pointerId,local(e));
+    if(pinch&&ptrs.size>=2){
+      const [a,b]=[...ptrs.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1])||1,m=[(a[0]+b[0])/2,(a[1]+b[1])/2];
+      const p=pinch,s=Math.min(6,Math.max(1,p.z.s*d/p.d)),f=s/p.z.s;
+      z.s=s;z.x=m[0]-(p.m[0]-p.z.x)*f;z.y=m[1]-(p.m[1]-p.z.y)*f;applyZoom();return;
+    }
     if(!drag)return;
-    const [fx,fy]=at(e),r=stage.getBoundingClientRect();
-    if(!drag.moved&&Math.hypot((fx-drag.fx)*r.width,(fy-drag.fy)*r.height)<8)return;
-    drag.moved=true;
+    const [lx,ly]=local(e);
+    if(!drag.moved&&Math.hypot(lx-drag.lx,ly-drag.ly)<8)return;
+    drag.moved=true;lastTap=0;
+    if(drag.h==='pan'){z.x=drag.zx+lx-drag.lx;z.y=drag.zy+ly-drag.ly;applyZoom();return;}
+    const [fx,fy]=at(e);
     if(drag.h==='new'){drag.c={x:drag.fx,y:drag.fy,w:0,h:0};drag.h='se';}
-    const c=drag.c,dx=fx-drag.fx,dy=fy-drag.fy,MIN=.04;
+    const c=drag.c,dx=fx-drag.fx,dy=fy-drag.fy,MIN=.02;
     if(drag.h==='move'){crop={...c,x:Math.min(1-c.w,Math.max(0,c.x+dx)),y:Math.min(1-c.h,Math.max(0,c.y+dy))};}
     else{
       let x0=c.x,y0=c.y,x1=c.x+c.w,y1=c.y+c.h;
@@ -1351,8 +1385,13 @@ function drawCropBox(){const b=$('crop-box');b.style.left=crop.x*100+'%';b.style
     }
     drawCropBox();
   });
-  const end=()=>{if(drag&&drag.moved)$('crop-go').hidden=false;drag=null;stage.classList.remove('dragging');};
+  const end=e=>{
+    ptrs.delete(e.pointerId);
+    if(ptrs.size<2)pinch=null;
+    if(ptrs.size===0){if(drag&&drag.moved&&drag.h!=='pan')$('crop-go').hidden=false;drag=null;stage.classList.remove('dragging');}
+  };
   stage.addEventListener('pointerup',end);stage.addEventListener('pointercancel',end);
+  stage.addEventListener('wheel',e=>{e.preventDefault();const [lx,ly]=local(e);zoomAt(lx,ly,e.deltaY<0?1.2:1/1.2);},{passive:false});
 }
 // a part of the photo as a canvas: grey, contrasty, small print enlarged
 function photoPart(img,c0,maxSide){
@@ -1463,7 +1502,7 @@ $('solve-photo').onchange=async e=>{
   const img=$('solve-img');img.src=URL.createObjectURL(file);
   try{await img.decode();}catch(err){setSolveStatus('Не получилось открыть фото.',true);return;}
   crop={...CROP_ALL};drawCropBox();$('crop-go').hidden=true;
-  $('crop-wrap').hidden=false;
+  $('crop-wrap').hidden=false;window.resetCropZoom();
   runOcr(true);
 };
 $('crop-go').onclick=()=>runOcr(false);

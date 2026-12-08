@@ -648,3 +648,17 @@ html{touch-action:manipulation}
 .crop-box b[data-h="n"]{top:-3px}.crop-box b[data-h="s"]{bottom:-3px}
 .crop-box b[data-h="w"],.crop-box b[data-h="e"]{top:50%;height:34px;width:5px;margin-top:-17px;cursor:ew-resize}
 .crop-box b[data-h="w"]{left:-3px}.crop-box b[data-h="e"]{right:-3px}
+/* zooming the photo: the inner layer is scaled, the frame keeps its thickness */
+.crop-inner{position:relative;transform-origin:0 0;--inv:1}
+.crop-stage.zoomed{cursor:grab}
+.crop-box{border-width:calc(2px*var(--inv));box-shadow:0 0 0 9999px rgba(0,0,0,.45)}
+.crop-box i{width:calc(22px*var(--inv));height:calc(22px*var(--inv));border-width:calc(3px*var(--inv))}
+.crop-box i[data-h="nw"],.crop-box i[data-h="sw"]{left:calc(-4px*var(--inv))}
+.crop-box i[data-h="ne"],.crop-box i[data-h="se"]{right:calc(-4px*var(--inv))}
+.crop-box i[data-h="nw"],.crop-box i[data-h="ne"]{top:calc(-4px*var(--inv))}
+.crop-box i[data-h="sw"],.crop-box i[data-h="se"]{bottom:calc(-4px*var(--inv))}
+.crop-box i::before,.crop-box b::before{inset:calc(-14px*var(--inv))}
+.crop-box b[data-h="n"],.crop-box b[data-h="s"]{width:calc(34px*var(--inv));height:calc(5px*var(--inv));margin-left:calc(-17px*var(--inv))}
+.crop-box b[data-h="w"],.crop-box b[data-h="e"]{height:calc(34px*var(--inv));width:calc(5px*var(--inv));margin-top:calc(-17px*var(--inv))}
+.crop-box b[data-h="n"]{top:calc(-3px*var(--inv))}.crop-box b[data-h="s"]{bottom:calc(-3px*var(--inv))}
+.crop-box b[data-h="w"]{left:calc(-3px*var(--inv))}.crop-box b[data-h="e"]{right:calc(-3px*var(--inv))}
