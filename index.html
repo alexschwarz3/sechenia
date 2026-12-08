@@ -9,9 +9,19 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600&family=PT+Serif:ital,wght@1,400;1,700&display=swap">
-<link rel="stylesheet" href="css/style.css?v=80">
+<link rel="stylesheet" href="css/style.css?v=81">
 </head>
 <body>
+<div class="onb" id="onb" hidden role="dialog" aria-modal="true" aria-labelledby="onb-title">
+  <div class="onb-in">
+    <div class="onb-top"><button class="btn icon-btn ghost" id="onb-back" aria-label="Назад"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="onb-bar"><i id="onb-fill"></i></div><button class="btn ghost" id="onb-skip">Пропустить</button></div>
+    <p class="onb-count" id="onb-count"></p>
+    <h2 class="onb-title" id="onb-title"></h2>
+    <p class="onb-sub" id="onb-sub"></p>
+    <div class="onb-opts" id="onb-opts"></div>
+    <button class="btn primary onb-go" id="onb-go" disabled>Дальше</button>
+  </div>
+</div>
 <header class="top">
   <button class="btn icon-btn" id="btn-home" aria-label="К урокам"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
   <p class="logo"><svg class="logo-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8l8-4 8 4v8l-8 4-8-4z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M4 12.5l8 3 8-5.5" fill="none" stroke="var(--section)" stroke-width="2.2" stroke-linejoin="round"/></svg>Сечения</p>
@@ -164,6 +174,7 @@
         <button class="btn primary" id="slide-next" data-arrow>Дальше</button>
       </div>
     </div>
+    <div class="flash" id="flash" aria-hidden="true"></div>
     <canvas id="cv" aria-label="Чертёж многогранника. Нажми две точки, чтобы провести прямую"></canvas>
     <div class="view-ctl">
       <button class="btn" id="btn-zin" aria-label="Приблизить" title="Приблизить (+)">+</button>
@@ -336,11 +347,11 @@
 </section>
 </main>
 
-<script src="js/lessons.js?v=80"></script>
-<script src="js/core.js?v=80"></script>
-<script src="js/parse.js?v=80"></script>
-<script src="js/ocr.js?v=80"></script>
-<script src="js/app.js?v=80"></script>
+<script src="js/lessons.js?v=81"></script>
+<script src="js/core.js?v=81"></script>
+<script src="js/parse.js?v=81"></script>
+<script src="js/ocr.js?v=81"></script>
+<script src="js/app.js?v=81"></script>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 </body>
 </html>

@@ -841,3 +841,40 @@ html{touch-action:manipulation}
 .badges::-webkit-scrollbar{display:none}
 .badge{flex:0 0 104px;scroll-snap-align:start}
 .toast{width:max-content}
+
+/* ---- «ведём за руку»: вспышка верно/ошибка, зелёная «Продолжить», вопросы при первом входе ---- */
+.sheet{position:relative}
+.flash{position:absolute;inset:0;z-index:5;pointer-events:none;opacity:0;border-radius:inherit}
+.flash.ok{box-shadow:inset 0 0 0 3px var(--ok),inset 0 0 60px color-mix(in srgb,var(--ok) 30%,transparent);animation:flash .7s ease-out}
+.flash.err{box-shadow:inset 0 0 0 3px var(--err),inset 0 0 60px color-mix(in srgb,var(--err) 30%,transparent);animation:flash .7s ease-out,shake .3s}
+@keyframes flash{0%{opacity:0}15%{opacity:1}100%{opacity:0}}
+@keyframes shake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+.goal-fb.ok,.goal-fb.err{animation:fb-in .25s ease-out}
+@keyframes fb-in{from{opacity:0;transform:translateY(4px)}}
+.btn.go{background:var(--ok);border-color:var(--ok);color:#fff;font-weight:600;font-size:17px;min-height:52px;flex:1 1 100%;order:-1;box-shadow:0 4px 0 color-mix(in srgb,var(--ok) 60%,#000);animation:go-in .45s cubic-bezier(.2,1.5,.4,1)}
+.btn.go:active{transform:translateY(3px);box-shadow:0 1px 0 color-mix(in srgb,var(--ok) 60%,#000)}
+@keyframes go-in{from{transform:scale(.85);opacity:0}}
+.onb{position:fixed;inset:0;z-index:150;background:var(--bg);background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:22px 22px;overflow:auto;padding:calc(10px + env(safe-area-inset-top,0px)) 16px calc(16px + env(safe-area-inset-bottom,0px))}
+.onb-in{max-width:460px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;gap:10px}
+.onb-in.in>:not(.onb-top){animation:onb-in .35s ease-out both}
+@keyframes onb-in{from{opacity:0;transform:translateX(18px)}}
+.onb-top{display:flex;align-items:center;gap:8px;margin-bottom:18px}
+.onb-bar{flex:1;height:10px;border-radius:6px;background:var(--chip);overflow:hidden}
+.onb-bar i{display:block;height:100%;background:var(--section);border-radius:6px;transition:width .4s ease}
+.onb-count{margin:0;font-size:13px;font-weight:600;color:var(--section)}
+.onb-title{margin:0;font-size:26px;line-height:1.15;font-weight:700;letter-spacing:-.01em}
+.onb-sub{margin:0 0 8px;color:var(--muted);font-size:15px}
+.onb-opts{display:flex;flex-direction:column;gap:10px}
+.onb-opt{display:flex;align-items:center;gap:14px;text-align:left;padding:14px;border:1.5px solid var(--border);border-bottom-width:4px;border-radius:14px;background:var(--panel);color:var(--ink);font:inherit;cursor:pointer;transition:border-color .15s,background .15s,transform .1s}
+.onb-opt:active{transform:translateY(2px)}
+.onb-opt b{display:block;font-size:17px}.onb-opt small{display:block;font-size:13.5px;color:var(--muted);margin-top:2px}
+.onb-ic{flex:none;width:44px;height:44px;border-radius:12px;background:var(--chip);display:grid;place-items:center}
+.onb-ic svg{width:24px;height:24px;fill:none;stroke:var(--ink);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.onb-ic b{font-size:20px}
+.onb-opt[aria-pressed="true"]{border-color:var(--section);background:color-mix(in srgb,var(--section) 7%,var(--panel))}
+.onb-opt[aria-pressed="true"] .onb-ic{background:var(--section)}
+.onb-opt[aria-pressed="true"] .onb-ic svg{stroke:#fff}.onb-opt[aria-pressed="true"] .onb-ic b{color:#fff}
+.onb-go{margin-top:auto;min-height:54px;font-size:17px;font-weight:600;border-bottom-width:4px}
+.onb-go:disabled{background:var(--chip);border-color:var(--chip);color:var(--hidden);cursor:default}
+.goal-actions:has(.btn.go:not([hidden])){flex-wrap:wrap}
+.sheet .goal-actions .btn.go{min-height:52px;font-size:17px;flex:1 1 100%}
