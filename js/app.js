@@ -1295,6 +1295,7 @@ $('lcard-go').onclick=()=>{$('lcard').hidden=true;if(cardGo)cardGo();};
 const lessonMinutes=l=>Math.max(3,Math.round(l.steps.reduce((m,x)=>m+(['theory','look','choice','vertex','edge','rotate','skew','reject'].includes(x.type)?0.8:['solve','demo'].includes(x.type)?3:1.5),0)));
 // the profile exam is in early June: the countdown is to June 1, said as «около»
 function examDays(){const n=new Date();let y=n.getFullYear();if(n>new Date(y,5,20))y++;return Math.ceil((new Date(y,5,1)-n)/DAY);}
+let goalOwnOpen=false;
 function renderLearn(){
   {const ex=store.get('sech-aim','')==='exam',c=$('exam-card');c.hidden=!ex;
    if(ex){const d=examDays();$('exam-days').textContent=d>0?`До ЕГЭ около ${d} ${daysWord(d)}`:'ЕГЭ уже идёт — удачи!';
@@ -1333,7 +1334,7 @@ function renderLearn(){
   $('tile-daily').classList.toggle('is-done',dd);
   $('tile-daily').onclick=startDaily;
   // the goal: ring, text, week
-  const fr=Math.min(1,q.n/goal),C=2*Math.PI*18;
+  const fr=q.met?1:Math.min(1,q.n/goal),C=2*Math.PI*18;
   $('goal-arc').style.strokeDasharray=`${C*fr} ${C}`;$('goal-arc').style.opacity=fr?1:0;$('goal-card').classList.toggle('met',!!q.met);
   $('goal-title').textContent=q.met?'Цель дня выполнена':`Цель дня: ${Math.min(q.n,goal)} из ${goal}`;
   $('goal-note').textContent=sk?`Серия: ${sk} ${daysWord(sk)} подряд`:'Выполни цель — начнётся серия дней';
@@ -1341,12 +1342,18 @@ function renderLearn(){
   for(let i=0;i<7;i++){const d=new Date(d0);d.setDate(d0.getDate()+i);const k=dayKey(d),x=days[k],isT=k===dayKey();
     wk.push(`<span class="wd${x&&x.met?' met':''}${isT?' today':''}${d>new Date()?' future':''}"><i>${x&&x.met?badgeSvg('check'):''}</i>${['Пн','Вт','Ср','Чт','Пт','Сб','Вс'][i]}</span>`);}
   $('week').innerHTML=wk.join('');
-  $('goal-opts').innerHTML=[[1,'Спокойно'],[3,'Обычно'],[5,'Серьёзно']].map(([n,t])=>`<button class="goal-opt" data-goal="${n}" aria-pressed="${n===goal}"><b>${n}</b><span>${t}</span></button>`).join('');
+  // three ready goals and «своя»: any number from 1 to 20 with − and +
+  const own=![1,3,5].includes(goal)||goalOwnOpen;
+  $('goal-opts').innerHTML=[[1,'Спокойно'],[3,'Обычно'],[5,'Серьёзно']].map(([n,t])=>`<button class="goal-opt" data-goal="${n}" aria-pressed="${n===goal&&!own}"><b>${n}</b><span>${t}</span></button>`).join('')
+    +`<button class="goal-opt" id="goal-own" aria-pressed="${own}"><b>${own?goal:'?'}</b><span>Своя</span></button>`
+    +(own?`<div class="goal-step"><button class="btn" id="goal-minus" aria-label="Меньше"${goal<=1?' disabled':''}>−</button><span><b>${goal}</b> ${goal%10===1&&goal%100!==11?'задание':goal%10>=2&&goal%10<=4&&(goal%100<10||goal%100>=20)?'задания':'заданий'} в день</span><button class="btn" id="goal-plus" aria-label="Больше"${goal>=20?' disabled':''}>+</button></div>`:'');
   $('goal-edit').onclick=()=>{const p=$('goal-pick');p.hidden=!p.hidden;$('goal-edit').setAttribute('aria-expanded',!p.hidden);};
-  $('goal-opts').querySelectorAll('[data-goal]').forEach(b=>b.onclick=()=>{
-    goal=+b.dataset.goal;store.set('sech-goal',goal);
+  const setGoal=n=>{goal=Math.max(1,Math.min(20,n));store.set('sech-goal',goal);
     const t=today();if(!t.met&&t.n>=goal){days[dayKey()]={...t,met:1};store.set('sech-days',JSON.stringify(days));checkBadges();}
-    renderLearn();$('goal-pick').hidden=false;});
+    renderLearn();$('goal-pick').hidden=false;};
+  $('goal-opts').querySelectorAll('[data-goal]').forEach(b=>b.onclick=()=>{goalOwnOpen=false;setGoal(+b.dataset.goal);});
+  $('goal-own').onclick=()=>{goalOwnOpen=true;setGoal(goal);};
+  if(own){$('goal-minus').onclick=()=>setGoal(goal-1);$('goal-plus').onclick=()=>setGoal(goal+1);}
   // achievements
   checkBadges();
   const got=BADGES.filter(b=>badges[b.id]).length;

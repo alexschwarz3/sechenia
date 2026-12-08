@@ -888,3 +888,9 @@ html{touch-action:manipulation}
 /* лента достижений: при прилипании карточка встаёт по отступу страницы, а не к краю экрана */
 .badges{scroll-padding-inline:16px}
 .badge{justify-content:flex-start}
+/* цель дня: четвёртая кнопка «Своя» и счётчик − / + */
+.goal-opts{grid-template-columns:repeat(4,1fr)}
+.goal-step{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:2px;padding:6px;border:1px solid var(--border);border-radius:12px;background:var(--paper)}
+.goal-step .btn{width:44px;min-height:44px;font-size:22px;padding:0}
+.goal-step .btn:disabled{opacity:.35}
+.goal-step span{font-size:15px;color:var(--muted)}.goal-step b{font-size:20px;color:var(--ink)}
