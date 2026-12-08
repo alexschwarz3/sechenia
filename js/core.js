@@ -503,15 +503,25 @@ function cleanSection(st){
 // difficulty: traces weigh most, then parallels, then polygon size.
 // The cuts depend on the solid: a tetrahedron never gets more than a quadrilateral with one trace,
 // so for it «easy» is the parallel, «hard» the trace and «medium» a mix of both.
+// A solid without its own entry is matched by shape: a triangular pyramid is like the tetrahedron,
+// a triangular prism like the prism, everything bigger like the cube.
 const LEVEL_CUTS={cube:[3,5],pyr4:[3,5],prism:[2,4],tetra:[2,2]};
-function levelOf(c,key){const sc=2*c.tr+c.par+(c.n-3),k=LEVEL_CUTS[key]||[3,5];return sc<=k[0]?0:sc<=k[1]?1:2;}
+function levelCuts(key){
+  if(LEVEL_CUTS[key])return LEVEL_CUTS[key];
+  const S=SOLIDS[key];if(!S)return [3,5];
+  const m=S.faces[0].pts.length,pyr=S.def.type?S.def.type==='pyramid':S.faces.length===m+1;
+  return m>3?[3,5]:pyr?[2,2]:[2,4];
+}
+function levelOf(c,key){const sc=2*c.tr+c.par+(c.n-3),k=levelCuts(key);return sc<=k[0]?0:sc<=k[1]?1:2;}
+// a random task never takes more moves than this
+const MAX_TASK_STEPS=24;
 function makeTask(key,level,rnd=Math.random){
   const S=SOLIDS[key]; let best=null;
   for(let tries=0;tries<600;tries++){
     const ids=[];while(ids.length<3){const e=Math.floor(rnd()*S.edges.length);if(!ids.includes(e))ids.push(e);}
     const given=ids.map((e,i)=>({edge:e,t:TS[Math.floor(rnd()*TS.length)],name:'KLM'[i]}));
     const c=solveProfile(S,given);
-    if(!c||c.steps<1||!c.clean) continue;
+    if(!c||c.steps<1||c.steps>MAX_TASK_STEPS||!c.clean) continue;
     const diff=Math.abs(levelOf(c,key)-level);
     if(diff===0) return given;
     if(!best||diff<best.diff) best={given,diff};
