@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600&family=PT+Serif:ital,wght@1,400;1,700&display=swap">
-<link rel="stylesheet" href="css/style.css?v=81">
+<link rel="stylesheet" href="css/style.css?v=82">
 </head>
 <body>
 <div class="onb" id="onb" hidden role="dialog" aria-modal="true" aria-labelledby="onb-title">
@@ -94,6 +94,12 @@
       <button class="btn primary cont-go" id="learn-cta">Начать с нуля</button>
       <button class="textbtn cont-test" id="learn-test">Уже знаешь основы? Пройди входной тест</button>
     </div>
+  </div>
+
+  <div class="exam-card" id="exam-card" hidden>
+    <span class="exam-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></span>
+    <div class="exam-body"><b id="exam-days"></b><small>Профильная математика. Сечения нужны в задаче по стереометрии.</small></div>
+    <button class="btn" id="exam-go">Задача уровня ЕГЭ</button>
   </div>
 
   <div class="review-box" id="learn-review" hidden>
@@ -347,11 +353,11 @@
 </section>
 </main>
 
-<script src="js/lessons.js?v=81"></script>
-<script src="js/core.js?v=81"></script>
-<script src="js/parse.js?v=81"></script>
-<script src="js/ocr.js?v=81"></script>
-<script src="js/app.js?v=81"></script>
+<script src="js/lessons.js?v=82"></script>
+<script src="js/core.js?v=82"></script>
+<script src="js/parse.js?v=82"></script>
+<script src="js/ocr.js?v=82"></script>
+<script src="js/app.js?v=82"></script>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 </body>
 </html>

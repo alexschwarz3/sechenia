@@ -878,3 +878,10 @@ html{touch-action:manipulation}
 .onb-go:disabled{background:var(--chip);border-color:var(--chip);color:var(--hidden);cursor:default}
 .goal-actions:has(.btn.go:not([hidden])){flex-wrap:wrap}
 .sheet .goal-actions .btn.go{min-height:52px;font-size:17px;flex:1 1 100%}
+/* ЕГЭ: сколько дней осталось (только если цель — ЕГЭ) */
+.exam-card{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;align-items:center;background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:14px 16px}
+.exam-ic{width:44px;height:44px;border-radius:12px;background:color-mix(in srgb,var(--section) 12%,transparent);display:grid;place-items:center}
+.exam-ic svg{width:24px;height:24px;fill:none;stroke:var(--section);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.exam-body b{display:block;font-size:17px}.exam-body small{display:block;color:var(--muted);font-size:13px;line-height:1.35;margin-top:2px}
+.exam-card .btn{grid-column:1/-1;min-height:44px}
+@media (min-width:761px){.learn .exam-card{max-width:640px}}

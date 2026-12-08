@@ -145,7 +145,7 @@ function showToast(m){
 function seeded(str){let h=1779033703^str.length;for(let i=0;i<str.length;i++){h=Math.imul(h^str.charCodeAt(i),3432918353);h=h<<13|h>>>19;}
   return ()=>{h=Math.imul(h^h>>>16,2246822507);h=Math.imul(h^h>>>13,3266489909);h^=h>>>16;return (h>>>0)/4294967296;};}
 const DAILY_SOLIDS=['cube','prism','pyr4','tetra'];
-function dailyTask(){const r=seeded('sech-'+dayKey()),key=DAILY_SOLIDS[Math.floor(r()*4)],lv=1+Math.floor(r()*2);return {key,lv,given:makeTask(key,lv,r)};}
+function dailyTask(){const r=seeded('sech-'+dayKey()),key=DAILY_SOLIDS[Math.floor(r()*4)],lv0=1+Math.floor(r()*2),lv=store.get('sech-aim','')==='exam'?2:lv0;return {key,lv,given:makeTask(key,lv,r)};}
 let dailyOn=null;
 // ---------- task lifecycle ----------
 function loadTask(given){
@@ -1293,7 +1293,12 @@ function showCard(o){
 $('lcard-go').onclick=()=>{$('lcard').hidden=true;if(cardGo)cardGo();};
 // rough lesson length: reading steps ~1 min, building ~2, a whole section ~3
 const lessonMinutes=l=>Math.max(3,Math.round(l.steps.reduce((m,x)=>m+(['theory','look','choice','vertex','edge','rotate','skew','reject'].includes(x.type)?0.8:['solve','demo'].includes(x.type)?3:1.5),0)));
+// the profile exam is in early June: the countdown is to June 1, said as «около»
+function examDays(){const n=new Date();let y=n.getFullYear();if(n>new Date(y,5,20))y++;return Math.ceil((new Date(y,5,1)-n)/DAY);}
 function renderLearn(){
+  {const ex=store.get('sech-aim','')==='exam',c=$('exam-card');c.hidden=!ex;
+   if(ex){const d=examDays();$('exam-days').textContent=d>0?`До ЕГЭ около ${d} ${daysWord(d)}`:'ЕГЭ уже идёт — удачи!';
+    $('exam-go').onclick=()=>{level=2;store.set('sech-level',2);solidKey=['cube','prism','pyr4'][Math.floor(Math.random()*3)];goPractice();newTask();renderAll();};}}
   const done=lessonsDone(),next=LESSONS.findIndex((_,i)=>!done.includes(i)),testDone=store.get('sech-test-done','')==='1';
   const total=LESSONS.length,pct=Math.round(100*done.length/total),mins=LESSONS.reduce((m,l)=>m+lessonMinutes(l),0);
   const fresh=!done.length,hrs=String(Math.round(mins/60*2)/2).replace('.',',');
@@ -1880,7 +1885,7 @@ const OI={
 };
 const ONB=[
   {key:'sech-aim',title:'Для чего тебе сечения?',sub:'Подберём задачи под твою цель.',opts:[['exam','exam','Готовлюсь к ЕГЭ','Профиль, задача по стереометрии'],['school','school','Проходим в школе','10–11 класс, контрольные'],['fun','fun','Просто интересно','Разобраться для себя']]},
-  {key:'sech-self',title:'Сечения уже строил?',sub:'От этого зависит, с чего начнём.',opts:[['new','new','Ни разу','Начнём с самого начала'],['some','some','Немного умею','Быстро повторим основы'],['sure','sure','Строю уверенно','Короткий тест — и сразу к своему уровню']]},
+  {key:'sech-self',title:'Сечения уже строил?',sub:'От этого зависит, с чего начнём.',opts:[['new','new','Ни разу','Начнём с самого начала'],['some','some','Немного умею','Короткий тест покажет, что уже умеешь'],['sure','sure','Строю уверенно','Тест — и сразу к своему уровню']]},
   {key:'sech-goal',title:'Сколько задач в день?',sub:'Цель дня можно поменять на главной.',opts:[['1','1','Спокойно','1 задача — 5 минут'],['3','3','Обычно','3 задачи — 15 минут'],['5','5','Серьёзно','5 задач — 25 минут']]}
 ];
 let onbI=0;const onbAns={};
@@ -1895,14 +1900,18 @@ function showOnb(i){
     $('onb-opts').querySelectorAll('[data-v]').forEach(x=>x.setAttribute('aria-pressed',x===b));$('onb-go').disabled=false;});
   $('onb-go').disabled=!onbAns[q.key];
   const last=i===ONB.length-1;
-  $('onb-go').textContent=!last?'Дальше':onbAns['sech-self']==='sure'?'Пройти тест':'Начать первый урок';
+  $('onb-go').textContent=!last?'Дальше':onbAns['sech-self']&&onbAns['sech-self']!=='new'?'Пройти входной тест':'Начать первый урок';
   const c=$('onb').querySelector('.onb-in');c.classList.remove('in');void c.offsetWidth;c.classList.add('in');
 }
 function closeOnb(go){
   $('onb').hidden=true;store.set('sech-onb','1');store.set('sech-tour-done','1');
   for(const k in onbAns)store.set(k,onbAns[k]);
-  if(onbAns['sech-goal']){goal=+onbAns['sech-goal'];renderLearn();}
-  if(go)location.hash=onbAns['sech-self']==='sure'?'test':'lesson-1';
+  if(onbAns['sech-goal'])goal=+onbAns['sech-goal'];
+  // practice starts at the difficulty the student named
+  const lv={new:0,some:1,sure:2}[onbAns['sech-self']];if(lv!=null){level=lv;store.set('sech-level',lv);}
+  renderLearn();
+  // «немного умею» and «уверенно» both take the entrance test: it skips the topics already known
+  if(go)location.hash=onbAns['sech-self']&&onbAns['sech-self']!=='new'?'test':'lesson-1';
 }
 $('onb-go').onclick=()=>onbI<ONB.length-1?showOnb(onbI+1):closeOnb(true);
 $('onb-back').onclick=()=>onbI&&showOnb(onbI-1);
