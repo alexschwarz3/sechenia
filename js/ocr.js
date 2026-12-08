@@ -69,13 +69,25 @@ function ocrLines(data,cw,ch,c0){
     const g=(e+s)/2;if(gut.some(q=>Math.abs(q-g)<RH*2))continue;
     if(near(ends,e)>=need&&near(starts,s)>=need)gut.push(g);
   }
+  // a column whose lines are not justified has no common end, only a common start: many lines begin at s
+  // and almost no word crosses the strip just left of it. A glued line is cut at a gap that ends at s.
+  const gutS=[],ws0=[];
+  for(const {ws,rh} of L)ws.forEach((w,i)=>{if(!i||w.u0-ws[i-1].u1>rh*.25)ws0.push(w.u0);});
+  for(const s of ws0){
+    const n=near(ws0,s);
+    if(gutS.some(q=>Math.abs(q-s)<RH*2)||n<need)continue;
+    const x=s-RH*.5;
+    let over=0,before=0;
+    for(const {ws} of L){if(ws[0].u0<x-RH)before++;if(ws.some(w=>w.u0<x&&w.u1>x))over++;}
+    if(before>=need&&over<=Math.max(2,n*.25))gutS.push(s);
+  }
   const out=[];
   for(const {l,ws,rh} of L){
     // cut at gaps wider than ~3 letters and at gutters
     const segs=[[ws[0]]];
     for(let i=1;i<ws.length;i++){
       const a=ws[i-1].u1,b=ws[i].u0;
-      if(b-a>rh*2.2||(b-a>rh*.25&&gut.some(g=>Math.abs((a+b)/2-g)<rh*1.2)))segs.push([]);
+      if(b-a>rh*2.2||(b-a>rh*.25&&(gut.some(g=>Math.abs((a+b)/2-g)<rh*1.2)||gutS.some(s=>Math.abs(b-s)<rh*.8&&a<s-rh*.4))))segs.push([]);
       segs[segs.length-1].push(ws[i]);
     }
     for(const sg of segs){
@@ -168,13 +180,18 @@ function ocrBlocks(col){
   }
   const cw=Math.max(...col.map(l=>l.u1))-left;
   col.forEach((l,i)=>{
-    const num=/^(№\s*)?\d{1,4}\s*[.)]\s*\S|^(№\s*)?\d{1,4}\s+[А-ЯA-Z]/.test(l.text)&&!/^\d+\s*[:=]/.test(l.text);
+    // (a speck at the page edge may stand before the number: «E 352.», «х 353,»)
+    const num=/^(?:[^\s\d]\s)?(№\s*)?\d{2,4}\s*[.,)]\s*[А-ЯA-Z]|^(№\s*)?\d{1,4}\s*[.)]\s*\S|^(№\s*)?\d{1,4}\s+[А-ЯA-Z]/.test(l.text)&&!/^\d+\s*[:=]/.test(l.text);
     // indented against the line above and the line below
     // (pieces of broken lines are no measure)
     const big=x=>x&&x.u1-x.u0>cw*.4,prev=col[i-1],P=big(prev)?prev:big(col[i-2])?col[i-2]:prev,N=big(col[i+1])?col[i+1]:big(col[i+2])?col[i+2]:col[i+1];
-    const indent=P&&big(l)&&l.u0-P.u0>sp*.6&&(!N||l.u0-N.u0>sp*.6);
+    // (a paragraph does not start with point names before a comma, «:», «=» or a dash:
+    // «BC, BL : LC = 1 : 2» is a line whose «∈» was lost)
+    const indent=P&&big(l)&&l.u0-P.u0>sp*.6&&(!N||l.u0-N.u0>sp*.6)&&!/^[A-Z][A-Z0-9]*\s*[,:=;—–-]/.test(l.text);
     if(cur&&tiny(l)){cur.lines.push(l);return;}
-    if(!cur||l.v-prev.v>sp*1.55||num||l.note||indent){cur={lines:[],note:l.note,num};blocks.push(cur);}
+    // a numbered task goes on to the next number: a wider gap inside it is a line that was not read
+    const gap=cur&&cur.num?sp*2.6:sp*1.55;
+    if(!cur||l.v-prev.v>gap||num||l.note||indent){cur={lines:[],note:l.note,num};blocks.push(cur);}
     cur.lines.push(l);
   });
   return {blocks,sp};

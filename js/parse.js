@@ -21,12 +21,13 @@ const deinter=L=>[...L.filter((x,i)=>i%2===0),...L.filter((x,i)=>i%2===1)];
 // Latin letters inside Russian words (rus+eng reads «на» as «Ha», «ребре» as «pebpe»)
 const LAT2CYR={a:'а',c:'с',e:'е',o:'о',p:'р',x:'х',y:'у',k:'к',u:'и',n:'п',m:'т',r:'г',A:'А',B:'В',C:'С',E:'Е',H:'Н',K:'К',M:'М',O:'О',P:'Р',T:'Т',X:'Х',Y:'У'};
 function ocrFixScript(t){
-  return t.replace(/[A-Za-zА-Яа-яЁё]+/g,(w,off)=>{
+  return t.replace(/[A-Za-zА-Яа-яЁё]+(?:6[A-Za-zА-Яа-яЁё]+)*/g,(w,off)=>{
     // a vertex name has no small letters; a word with one is Russian if all its Latin letters can be Cyrillic
     if(!/[a-zа-яё]/.test(w)||!/[A-Za-z]/.test(w))return w;
-    if(![...w].every(c=>/[А-Яа-яЁё]/.test(c)||LAT2CYR[c]))return w;
-    if(w.length<2)return w;
-    const r=[...w].map(c=>LAT2CYR[c]||c).join('');
+    if(![...w].every(c=>/[А-Яа-яЁё6]/.test(c)||LAT2CYR[c]))return w;
+    if(w.length<2&&!/^[a-z]$/.test(w))return w;                     // a lone small a, c, o, y is Russian too
+    // б read as 6 inside a word: «pe6pa» → ребра; р read as r at the start of «ребр…»: «rебрa»
+    const r=[...w].map(c=>c==='6'?'б':LAT2CYR[c]||c).join('').replace(/^гебр/,'ребр');
     // «лежит Ha ребре»: a capital inside a sentence was a small letter
     return /[A-Z]/.test(w[0])&&!/(^|[.!?]\s*)$/.test(t.slice(Math.max(0,off-3),off))?r.toLowerCase():r;
   });
@@ -282,6 +283,17 @@ function parseTask(raw){
   for(const m of t.matchAll(new RegExp(`[Нн]а\\s+(?:ребрах|сторонах)\\s+${listOf(PAIR,1,2)}[^.;]{0,40}?точк[а-я]*\\s+${listOf(NAME,1,2)}`,'g'))){
     const e=pairs(m[1]),n=names(m[2]);if(n.length===e.length)n.forEach((x,k)=>{const ed=edgeOf(e[k]);if(ed&&!onEdge[x])onEdge[x]=ed;});
   }
+  // ends of a ratio that make no edge: add or drop one index 1 (AM : MA → AM : MA1); the edge named in the
+  // text for this point decides between two edges, otherwise there must be only one
+  const lostIndex=(a,b,known)=>{
+    const vs=[[a,b+'1'],[a+'1',b],[a.replace('1',''),b],[a,b.replace('1','')]].filter(([x,y])=>x!==a||y!==b);
+    const ok=vs.filter(([x,y])=>V.has(x)&&V.has(y)&&edgeOf(x+y));
+    const k=known&&ok.filter(([x,y])=>known.includes(x)&&known.includes(y));
+    if(k&&k.length===1)return k[0];
+    // AM : MA is one edge either way (AA1): the lost index is the last one, which stands alone before «=»
+    const same=ok.length&&ok.every(([x,y])=>[x,y].sort().join()===[ok[0][0],ok[0][1]].sort().join());
+    return same?ok[0]:null;
+  };
   const resolve=X=>{
     if(V.has(X))return {name:X,kind:'vertex'};
     if(enumMid[X])return {name:X,kind:'edge',a:enumMid[X][0],b:enumMid[X][1],p:1,q:1};
@@ -309,7 +321,13 @@ function parseTask(raw){
     if(m){const e=edgeOf(m[1]);if(e){const [a,b]=m[4]===e[1]?[e[1],e[0]]:e;return {name:X,kind:'edge',a,b,p:num(m[2]),q:num(m[3])};}}
     // ratio of the two parts: AK:KA1 = 1:2
     m=t.match(new RegExp(`(${P})${Xr}:${Xr}(${P})\\s*=\\s*${NUM}:${NUM}`));
-    if(m){const e=edgeOf(m[1]+m[2]);if(e)return {name:X,kind:'edge',a:m[1],b:m[2],p:num(m[3]),q:num(m[4])};}
+    if(m){
+      const e=edgeOf(m[1]+m[2]);if(e)return {name:X,kind:'edge',a:m[1],b:m[2],p:num(m[3]),q:num(m[4])};
+      // the small index 1 is often lost on a photo: AM : MA = 1 : 2 is AM : MA1 when only that makes an edge
+      const ends=lostIndex(m[1],m[2],onEdge[X]);
+      if(ends){soft.push(`В отношении ${m[1]}${X} : ${X}${m[2]} не хватало индекса — читаю ${ends[0]}${X} : ${X}${ends[1]}. Проверь.`);
+        return {name:X,kind:'edge',a:ends[0],b:ends[1],p:num(m[3]),q:num(m[4])};}
+    }
     // part to the whole edge: AK:AA1 = 1:3
     m=t.match(new RegExp(`(${P})${Xr}:(${P})(${P})\\s*=\\s*${NUM}:${NUM}`));
     if(m&&m[1]===m[2]){const e=edgeOf(m[2]+m[3]);if(e){const p=num(m[4]),w=num(m[5]);if(w>p)return {name:X,kind:'edge',a:m[2],b:m[3],p,q:w-p};}}
