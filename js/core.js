@@ -24,8 +24,8 @@ const SOLID_DEFS={
     F:[['A','B','C'],['S','A','B'],['S','B','C'],['S','C','A']]}
 };
 
-function buildSolid(key){
-  const def=SOLID_DEFS[key], V=def.V, names=Object.keys(V);
+function buildSolid(key,def=SOLID_DEFS[key],canon){
+  const V=def.V, names=Object.keys(V);
   const center=mul(names.reduce((s,n)=>add(s,V[n]),[0,0,0]),1/names.length);
   const faces=def.F.map(fn=>{
     const pts=fn.map(n=>V[n]);
@@ -43,9 +43,34 @@ function buildSolid(key){
     edges[emap.get(k)].faces.push(fi);
   }));
   const faceEdges=faces.map(f=>edges.map((e,i)=>i).filter(i=>f.names.includes(edges[i].a)&&f.names.includes(edges[i].b)));
-  return {key,def,V,faces,edges,faceEdges,center};
+  return {key,def,V,faces,edges,faceEdges,center,canon:canon||null};
 }
 const SOLIDS={};for(const k in SOLID_DEFS)SOLIDS[k]=buildSolid(k);
+// symmetries of a solid: permutations of its vertices that keep every edge an edge (identity first)
+const SYM={};
+function symmetries(key){
+  if(SYM[key])return SYM[key];
+  const S=SOLIDS[key],keys=Object.keys(S.V),n=keys.length,idx=Object.fromEntries(keys.map((k,i)=>[k,i]));
+  const E=new Set(S.edges.map(e=>[idx[e.a],idx[e.b]].sort((x,y)=>x-y).join(',')));
+  const out=[],perm=[],used=Array(n).fill(false);
+  (function go(i){
+    if(i===n){out.push(perm.slice());return;}
+    for(let v=0;v<n;v++){if(used[v])continue;
+      // every edge between already placed vertices must stay an edge
+      let ok=true;for(let j=0;j<i&&ok;j++)if(E.has([j,i].sort((x,y)=>x-y).join(','))!==E.has([perm[j],v].sort((x,y)=>x-y).join(',')))ok=false;
+      if(!ok)continue;used[v]=true;perm[i]=v;go(i+1);used[v]=false;}
+  })(0);
+  return SYM[key]=out;
+}
+// the same solid with the task's own vertex letters: labels go in the order of SOLID_DEFS[key].V
+function relabeledSolid(key,labels){
+  const def=SOLID_DEFS[key],keys=Object.keys(def.V);
+  if(!labels||labels.length!==keys.length||labels.every((l,i)=>l===keys[i]))return SOLIDS[key];
+  const m={};keys.forEach((k,i)=>m[k]=labels[i]);
+  const V={};keys.forEach(k=>V[m[k]]=def.V[k]);
+  const head=def.title.split(' ').slice(0,-1).join(' ');
+  return buildSolid(key,{title:head+' '+labels.join(''),V,F:def.F.map(f=>f.map(n=>m[n]))},m);
+}
 
 const faceName=f=>fmt(f.names.join(''));
 const inFacePlane=(f,p)=>Math.abs(dot(f.n,p)-f.d)<EPS;
@@ -86,12 +111,17 @@ function newState(solid,given){
   });
   // a given point lies on an edge ({edge, t}) or inside a face ({face, uv}: P = P0 + u·(P1−P0) + v·(Pn−P0))
   const gp=given.map(g=>{
+    if(g.vertex!=null)return solid.V[g.vertex];
     if(g.face!=null){const f=solid.faces[g.face],P0=f.pts[0];
       return add(P0,add(mul(sub(f.pts[1],P0),g.uv[0]),mul(sub(f.pts[f.pts.length-1],P0),g.uv[1])));}
     const e=solid.edges[g.edge],A=solid.V[e.a],B=solid.V[e.b];
     return add(A,mul(sub(B,A),g.t[0]/g.t[1]));
   });
-  given.forEach((g,i)=>st.points.push({name:g.name,p:gp[i],kind:'given'}));
+  // a plane through a vertex: the vertex itself becomes a given point
+  given.forEach((g,i)=>{
+    if(g.vertex!=null){const v=st.points.find(q=>q.kind==='vertex'&&q.name===g.vertex);if(v)v.kind='given';return;}
+    st.points.push({name:g.name,p:gp[i],kind:'given'});
+  });
   // plane
   const c=cross(sub(gp[1],gp[0]),sub(gp[2],gp[0]));
   if(len(c)<1e-4) return null;
@@ -252,17 +282,20 @@ function nextAction(st){
 // points, a parallel or an intersection of two coplanar lines — all available to the student.
 function interLines(p1,d1,p2,d2){const r=lineInter({p:p1,d:norm(d1)},{p:p2,d:norm(d2)});return r.type==='point'?r.p:null;}
 function innerProjection(st){
-  const S=st.solid,V=S.V,base=S.faces[0],pyr='S' in V;
-  const lateral=S.faces.filter((f,fi)=>fi>0&&(pyr||(f.names.some(n=>n.endsWith('1'))&&f.names.some(n=>!n.endsWith('1')))));
-  const latEdge=pyr?-1:st.lines.findIndex(l=>l.kind==='edge'&&len(cross(l.d,norm(sub(V.A1,V.A))))<EPS);
-  const latDir=pyr?null:norm(sub(V.A1,V.A));
+  const S=st.solid,V=S.V,base=S.faces[0],pyr=S.key==='pyr4'||S.key==='tetra';
+  // roles by the original letters, so that a solid with the task's own letters works the same
+  const R=k=>(S.canon&&S.canon[k])||k,AP=V[R('S')];
+  const top=new Set(Object.keys(SOLID_DEFS[S.key].V).filter(k=>k.endsWith('1')).map(R));
+  const lateral=S.faces.filter((f,fi)=>fi>0&&(pyr||(f.names.some(n=>top.has(n))&&f.names.some(n=>!top.has(n)))));
+  const latEdge=pyr?-1:st.lines.findIndex(l=>l.kind==='edge'&&len(cross(l.d,norm(sub(V[R('A1')],V[R('A')]))))<EPS);
+  const latDir=pyr?null:norm(sub(V[R('A1')],V[R('A')]));
   const inBase=p=>inFacePlane(base,p);
   const latFace=p=>lateral.find(f=>inFacePlane(f,p));
-  const projDir=p=>pyr?sub(p,V.S):latDir;
+  const projDir=p=>pyr?sub(p,AP):latDir;
   const baseEdgeOf=f=>{for(let k=0;k<f.names.length;k++){const a=f.names[k],b=f.names[(k+1)%f.names.length];if(inBase(V[a])&&inBase(V[b]))return [a,b];}return null;};
   const proj=p=>{if(inBase(p))return p;const f=latFace(p);if(!f)return null;const be=baseEdgeOf(f);return be?interLines(p,projDir(p),V[be[0]],sub(V[be[1]],V[be[0]])):null;};
   const far=p=>!p||len(p)>9;
-  const alpha=st.points.map((q,i)=>i).filter(i=>{const p=st.points[i].p;return onPlane(st,p)&&(inBase(p)||latFace(p))&&!(pyr&&len(sub(p,V.S))<EPS);}).slice(0,7);
+  const alpha=st.points.map((q,i)=>i).filter(i=>{const p=st.points[i].p;return onPlane(st,p)&&(inBase(p)||latFace(p))&&!(pyr&&len(sub(p,AP))<EPS);}).slice(0,7);
   // lateral edges that should carry a section vertex which is not built yet
   const targets=[];
   S.edges.forEach((e,ei)=>{
@@ -276,7 +309,7 @@ function innerProjection(st){
     const P1=proj(pP),Q1=proj(pQ),R1=proj(pR);
     if(far(P1)||far(Q1)||far(R1)||len(sub(P1,Q1))<1e-4||len(sub(R1,tg.X))<1e-4)continue;
     const O1=interLines(P1,sub(Q1,P1),tg.X,sub(R1,tg.X));if(far(O1))continue;
-    const O=pyr?interLines(V.S,sub(O1,V.S),pP,sub(pQ,pP)):interLines(O1,latDir,pP,sub(pQ,pP));if(far(O)||len(sub(O,pR))<1e-4)continue;
+    const O=pyr?interLines(AP,sub(O1,AP),pP,sub(pQ,pP)):interLines(O1,latDir,pP,sub(pQ,pP));if(far(O)||len(sub(O,pR))<1e-4)continue;
     const T=interLines(pR,sub(O,pR),tg.X,sub(tg.Y,tg.X));if(!T||len(sub(T,tg.t))>1e-5)continue;
     return innerStep(st,{pyr,latDir,latEdge,P,Q,R,P1,Q1,R1,O1,O,tg,baseEdgeOf,latFace,inBase});
   }
@@ -284,7 +317,7 @@ function innerProjection(st){
 }
 // the first construction of the chain that is not on the drawing yet
 function innerStep(st,c){
-  const V=st.solid.V,pt=p=>findPoint(st,p),nm=i=>pname(st,i);
+  const AN=(st.solid.canon&&st.solid.canon.S)||'S',V={...st.solid.V,S:st.solid.V[AN]},pt=p=>findPoint(st,p),nm=i=>pname(st,i);
   const mk=(type,args,goal,why,lines,points)=>({type,inner:true,args,goal,why,hl:{lines:lines||[],points:points||[]}});
   const lineIdx=(p,q)=>findLine(st,p,q);
   // a line that projects point p onto the base: through the apex, or parallel to the lateral edges
@@ -292,7 +325,7 @@ function innerStep(st,c){
   const needProjLine=(i,label)=>{
     const p=st.points[i].p;
     if(projLine(p)>=0)return null;
-    if(c.pyr)return mk('line',[pt(V.S),i],'Спроецируй точку на основание',`Проведи прямую S${nm(i)}. Она лежит в боковой грани вместе с ребром основания и пересечёт его — так получится проекция ${label} на основание.`,[],[pt(V.S),i]);
+    if(c.pyr)return mk('line',[pt(V.S),i],'Спроецируй точку на основание',`Проведи прямую ${fmt(AN)}${nm(i)}. Она лежит в боковой грани вместе с ребром основания и пересечёт его — так получится проекция ${label} на основание.`,[],[pt(V.S),i]);
     return mk('par',[i,c.latEdge],'Спроецируй точку на основание',`Через ${nm(i)} проведи прямую, параллельную боковым рёбрам. Она лежит в боковой грани и пересечёт ребро основания — это проекция ${label} на основание.`,[c.latEdge],[i]);
   };
   // the projection point: crossing of the projecting line with the base edge of the lateral face
@@ -313,7 +346,7 @@ function innerStep(st,c){
   if(pt(c.O1)<0)return mk('cross',[lineIdx(c.P1,c.Q1),lineIdx(c.tg.X,c.R1)],'Найди вспомогательную точку в основании','Обе прямые лежат в плоскости основания — отметь их пересечение.',[lineIdx(c.P1,c.Q1),lineIdx(c.tg.X,c.R1)]);
   const iO1=pt(c.O1);
   if(projLine(c.O1)<0){
-    if(c.pyr)return mk('line',[pt(V.S),iO1],'Подними точку обратно',`Проведи прямую S${nm(iO1)}. Она лежит в одной плоскости с прямой ${nm(c.P)}${nm(c.Q)}.`,[],[pt(V.S),iO1]);
+    if(c.pyr)return mk('line',[pt(V.S),iO1],'Подними точку обратно',`Проведи прямую ${fmt(AN)}${nm(iO1)}. Она лежит в одной плоскости с прямой ${nm(c.P)}${nm(c.Q)}.`,[],[pt(V.S),iO1]);
     return mk('par',[iO1,c.latEdge],'Подними точку обратно',`Через ${nm(iO1)} проведи прямую, параллельную боковым рёбрам. Она лежит в одной плоскости с прямой ${nm(c.P)}${nm(c.Q)}.`,[c.latEdge],[iO1]);
   }
   const pq=st.points[c.P].p,qq=st.points[c.Q].p;
@@ -415,4 +448,4 @@ const isSolved=st=>st.truth.every(t=>findPoint(st,t)>=0);
 const sharedPlanes=(st,P,Q)=>st.solid.faces.filter(f=>inFacePlane(f,P)&&inFacePlane(f,Q));
 const POLY_NAMES=['','','','треугольник','четырёхугольник','пятиугольник','шестиугольник'];
 const sectionName=st=>st.truth.map(t=>{const i=findPoint(st,t);return i>=0?fmt(st.points[i].name):'?';}).join('');
-if(typeof module!=='undefined')module.exports={faceGiven,givenOf,makeSkillTask,edgeGiven,extendEdge,SOLIDS,SOLID_DEFS,PRESETS,newState,nextAction,runAction,makeTask,solveProfile,levelOf,remainingSteps,isSolved,addLine,addCross,addPar,findPoint,findLine,lineInter,sectionName};
+if(typeof module!=='undefined')module.exports={symmetries,relabeledSolid,buildSolid,faceGiven,givenOf,makeSkillTask,edgeGiven,extendEdge,SOLIDS,SOLID_DEFS,PRESETS,newState,nextAction,runAction,makeTask,solveProfile,levelOf,remainingSteps,isSolved,addLine,addCross,addPar,findPoint,findLine,lineInter,sectionName};
