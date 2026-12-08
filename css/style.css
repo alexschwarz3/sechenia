@@ -670,3 +670,6 @@ html{touch-action:manipulation}
 .crop-box.thin b[data-h="n"],.crop-box.thin b[data-h="s"]{display:none}
 /* phone: room for two-three lines of explanation without an inner scrollbar */
 @media (max-width:600px){.goal-main{height:138px}.goalbar.walking .goal-main{height:196px}}
+
+/* клетку на чертеже можно выключить в настройках */
+[data-nogrid] .sheet,[data-nogrid] .slide,[data-nogrid] .sf-preview{background-image:none!important}

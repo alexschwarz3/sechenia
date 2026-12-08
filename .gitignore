@@ -4,3 +4,5 @@ test-photos/
 node_modules/
 tests/ocr-bench/out/
 tests/ocr-bench/*.traineddata*
+tests/ocr-bench/paddle/models/
+design/

@@ -29,11 +29,13 @@ const ease=t=>1-Math.pow(1-Math.min(1,Math.max(0,t)),3);
 let labels={},labAnim=false; // remembered label spots per point
 let solvedCount=+store.get('sech-solved','0')||0;
 // user settings (gear in the header); defaults keep the learning-first behaviour
-const CFG0={autoPts:false,autoExt:false,sens:1,invY:false,theme:'system',bigLabels:false};
+const CFG0={autoPts:false,autoExt:false,sens:1,invY:false,theme:'system',bigLabels:false,grid:true};
 let cfg=(()=>{try{return Object.assign({},CFG0,JSON.parse(store.get('sech-cfg','{}')));}catch(e){return {...CFG0};}})();
 const saveCfg=()=>store.set('sech-cfg',JSON.stringify(cfg));
 function applyTheme(){if(cfg.theme==='system')document.documentElement.removeAttribute('data-theme');else document.documentElement.setAttribute('data-theme',cfg.theme);}
 applyTheme();
+// the squared paper behind the drawing can be switched off
+const applyGrid=()=>document.documentElement.toggleAttribute('data-nogrid',!cfg.grid);applyGrid();
 // helpers are off in the entrance test: it measures what the student can do alone
 const helpersOn=()=>!(lesson&&lesson.placement);
 let lesson=null; // {i, def, step, finished, placement?, review?, results?, secDone, tried}
@@ -755,7 +757,7 @@ $('btn-new').onclick=()=>{newTask();menu.hidden=true;};
 // ---------- settings ----------
 const setPanel=$('settings');
 function renderSettings(){
-  $('set-autopts').checked=cfg.autoPts;$('set-autoext').checked=cfg.autoExt;$('set-invy').checked=cfg.invY;$('set-big').checked=cfg.bigLabels;
+  $('set-autopts').checked=cfg.autoPts;$('set-autoext').checked=cfg.autoExt;$('set-invy').checked=cfg.invY;$('set-big').checked=cfg.bigLabels;$('set-grid').checked=cfg.grid;
   $('set-sens').value=cfg.sens;$('set-sens-val').textContent=cfg.sens<0.8?'медленно':cfg.sens>1.25?'быстро':'обычно';
   document.querySelectorAll('[data-theme-opt]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.themeOpt===cfg.theme));
   $('set-reset-confirm').hidden=true;
@@ -765,6 +767,7 @@ document.addEventListener('click',e=>{if(!setPanel.hidden&&!setPanel.contains(e.
 $('set-close').onclick=()=>{setPanel.hidden=true;};
 const bindCheck=(id,key)=>$(id).onchange=e=>{cfg[key]=e.target.checked;saveCfg();renderAll();};
 bindCheck('set-autopts','autoPts');bindCheck('set-autoext','autoExt');bindCheck('set-invy','invY');bindCheck('set-big','bigLabels');
+$('set-grid').onchange=e=>{cfg.grid=e.target.checked;saveCfg();applyGrid();};
 $('set-sens').oninput=e=>{cfg.sens=+e.target.value;saveCfg();renderSettings();};
 document.querySelectorAll('[data-theme-opt]').forEach(b=>b.onclick=()=>{cfg.theme=b.dataset.themeOpt;saveCfg();applyTheme();renderSettings();});
 $('set-reset').onclick=()=>{$('set-reset-confirm').hidden=false;};
