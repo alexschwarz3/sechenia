@@ -45,6 +45,10 @@ function canonKey(key,S,given){
 }
 function profile(S,given){
   const st=C.newState(S,given);if(!st)return null;
+  // без пограничных случаев: плоскость не задевает вершину (кроме данной), стороны сечения не крошечные
+  const own=new Set(given.filter(g=>g.vertex!=null).map(g=>g.vertex));
+  if(Object.entries(S.V).some(([k,v])=>!own.has(k)&&Math.abs(v[0]*st.plane.n[0]+v[1]*st.plane.n[1]+v[2]*st.plane.n[2]-st.plane.d)<1e-3))return null;
+  if(st.truth.some((p,i)=>{const q=st.truth[(i+1)%st.truth.length];return Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2])<0.15;}))return null;
   const p={steps:0,tr:0,par:0,inner:0,n:st.truth.length,face:given.some(g=>g.face!=null)?1:0};
   for(let k=0;k<70;k++){
     const a=C.nextAction(st);if(!a)return null;

@@ -26,10 +26,10 @@ const SOLID_DEFS={
 // новые фигуры: вершины основания по кругу, грань 0 — нижнее основание (на это опирается внутреннее проектирование)
 const NAMES6=['A','B','C','D','E','F'];
 // правильный n-угольник в плоскости y: ребро AB спереди (z>0), обход против часовой при взгляде сверху
-const ngon=(n,R,y,rot=0)=>Array.from({length:n},(_,k)=>{const t=Math.PI*(2*k-1)/n+rot;return [+(R*Math.sin(t)).toFixed(4),y,+(R*Math.cos(t)).toFixed(4)];});
+const ngon=(n,R,y,rot=0)=>Array.from({length:n},(_,k)=>{const t=Math.PI*(2*k-1)/n+rot;return [R*Math.sin(t),y,R*Math.cos(t)];}); // без округления: иначе плоскость «почти» проходит через вершину
 function prismDef(title,base,h,shift=[0,0]){
   const n=base.length,N=NAMES6.slice(0,n),V={};
-  base.forEach((p,k)=>{V[N[k]]=[p[0],-h/2,p[2]];V[N[k]+'1']=[+(p[0]+shift[0]).toFixed(4),h/2,+(p[2]+shift[1]).toFixed(4)];});
+  base.forEach((p,k)=>{V[N[k]]=[p[0],-h/2,p[2]];V[N[k]+'1']=[p[0]+shift[0],h/2,p[2]+shift[1]];});
   return {type:'prism',title,V,F:[N,N.map(x=>x+'1'),...N.map((x,k)=>[x,N[(k+1)%n],N[(k+1)%n]+'1',x+'1'])]};
 }
 function pyrDef(title,base,apex){
