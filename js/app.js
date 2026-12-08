@@ -166,14 +166,61 @@ let dailyOn=null;
 // ---------- task lifecycle ----------
 function loadTask(given){
   st=newState(customSolid||SOLIDS[solidKey],given);
-  sel=null;undo=[];stepsDone=0;hintHL=null;solved=false;revealed=false;
+  sel=null;undo=[];stepsDone=0;hintHL=null;solved=false;revealed=false;bankHelp=false;
   setView0();zoom=1;fitSc=null;labels={};extBorn={};secShown=false;
   setFeedback('',mode==='guide'?'':'Строй сечение сам. Когда найдёшь все вершины, оно закрасится.');
   recompute();renderAll();
 }
-function newTask(){dailyOn=null;customSolid=null;ownTask=null;presetKey='';presetTitle='';loadTask(makeTask(solidKey,level));}
+// ---------- банк задач «Практики»: 7 ступеней, у каждой — свой новый приём ----------
+const STAGES=[null,
+  {t:'Одна параллельная',d:'Нашёл сторону в грани — в параллельной грани проводи ей параллельную.'},
+  {t:'Несколько параллельных',d:'Тот же приём два-три раза подряд, по разным парам граней.'},
+  {t:'Один след',d:'Продли ребро до пересечения с прямой сечения и перейди через след в соседнюю грань.'},
+  {t:'След и параллельность',d:'Комбинированный метод: где можно — параллельная, где нельзя — след.'},
+  {t:'Несколько следов',d:'Цепочка следов: каждый открывает новую грань.'},
+  {t:'Точка в грани',d:'Одна или две точки лежат внутри граней, а не на рёбрах.'},
+  {t:'Внутреннее проектирование',d:'Следы не помогают: проектируй точки на основание.'}];
+const BANK_LIST=typeof BANK!=='undefined'?BANK:[];
+const bankKey=r=>r[0]+' '+r[3];
+const loadJSON=(k,d)=>{try{return JSON.parse(store.get(k,''))||d;}catch(e){return d;}};
+let bankSolid=store.get('sech-bsolid',solidKey),stage=+store.get('sech-stage',String({0:1,1:3,2:4}[level]||1));
+let bankDone=new Set(loadJSON('sech-bank-done',[])),bankStreak=loadJSON('sech-bank-streak',{}),bankCur=null;
+const bankList=(sol,stg)=>BANK_LIST.filter(r=>(sol==='any'||r[0]===sol)&&r[1]===stg);
+const bankCount=(sol,stg)=>{const l=bankList(sol,stg);return {all:l.length,done:l.filter(r=>bankDone.has(bankKey(r))).length};};
+function bankDecode(r){
+  let k=0;
+  return r[3].split(' ').map(s=>{
+    if(s[0]==='v')return {vertex:s.slice(1),name:s.slice(1)};
+    const name='KLM'[k++];
+    if(s[0]==='f'){const [f,u,v]=s.slice(1).split(':').map(Number);return {face:f,uv:[u,v],name};}
+    const [e,t]=s.slice(1).split(':'),[a,b]=t.split('/').map(Number);return {edge:+e,t:[a,b],name};
+  });
+}
+// следующая задача: из нерешённых, ближе к началу ступени (там решения короче), но не всегда одна и та же
+function bankPick(){
+  // у фигуры нет задач этой ступени — берём ближайшую ступень, где они есть
+  if(!bankList(bankSolid,stage).length){const k=[1,2,3,4,5,6,7].filter(k=>bankList(bankSolid,k).length).sort((x,y)=>Math.abs(x-stage)-Math.abs(y-stage)||x-y)[0];if(k)stage=k;}
+  const l=bankList(bankSolid,stage);if(!l.length)return null;
+  const cur=bankCur&&bankKey(bankCur),fresh=l.filter(r=>!bankDone.has(bankKey(r))&&bankKey(r)!==cur);
+  const pool=fresh.length?fresh.slice(0,6):l.filter(r=>bankKey(r)!==cur);
+  return pool[Math.floor(Math.random()*pool.length)]||l[0];
+}
+function bankSolved(){
+  if(!bankCur)return;
+  const clean=!revealed&&!bankHelp;
+  if(!revealed){bankDone.add(bankKey(bankCur));store.set('sech-bank-done',JSON.stringify([...bankDone]));}
+  bankStreak[stage]=clean?(bankStreak[stage]||0)+1:0;store.set('sech-bank-streak',JSON.stringify(bankStreak));
+}
+let bankHelp=false;
+function newTask(){
+  dailyOn=null;customSolid=null;ownTask=null;presetKey='';presetTitle='';
+  const r=bankPick();
+  if(r){bankCur=r;solidKey=r[0];loadTask(bankDecode(r));}
+  else{bankCur=null;if(bankSolid!=='any')solidKey=bankSolid;loadTask(makeTask(solidKey,Math.min(2,Math.floor((stage-1)/2))));}
+}
 function loadPreset(key){
   const pr=PRESETS[key];if(!pr)return newTask();
+  bankCur=null;
   presetKey=key;presetTitle=pr.title;solidKey=pr.solid;customSolid=null;
   loadTask(pr.given());
 }
@@ -205,7 +252,7 @@ function recompute(){
   }
   if(isSolved(st)){
     expected=null;totalSteps=stepsDone;
-    if(!solved){solved=true;if(!revealed){solvedCount++;store.set('sech-solved',solvedCount);addActivity(dailyOn===dayKey()?'daily':ownTask?'own':'task');}}
+    if(!solved){solved=true;bankSolved();if(!revealed){solvedCount++;store.set('sech-solved',solvedCount);addActivity(dailyOn===dayKey()?'daily':ownTask?'own':'task');}}
   }else{
     expected=nextAction(st);
     autoExtendExpected();
@@ -405,9 +452,10 @@ function renderPanel(){
     $('stepper').innerHTML=Array.from({length:totalSteps},(_,k)=>`<i class="${k<stepsDone?'on':k===stepsDone?'now':''}"></i>`).join('');
   }
   // the current goal and the answer to the last action sit right above the drawing
-  $('goal-step').textContent=(presetTitle?presetTitle+' · ':'')+(solved?(revealed?'Ответ':'Готово'):guide?`Шаг ${Math.min(stepsDone+1,totalSteps)} из ${totalSteps}`:'Свободный режим');
+  $('goal-step').textContent=(presetTitle?presetTitle+' · ':bankCur?'Ступень '+stage+' · ':'')+(solved?(revealed?'Ответ':'Готово'):guide?`Шаг ${Math.min(stepsDone+1,totalSteps)} из ${totalSteps}`:'Свободный режим');
   $('cond').innerHTML=$('givens').innerHTML;
-  $('stamp-title').textContent={cube:'Куб',prism:'Призма',pyr4:'Пирамида',tetra:'Тетраэдр'}[solidKey]+' '+fmt(SOLID_DEFS[solidKey].title.split(' ').slice(-1)[0]);$('stamp-kind').textContent='Задача';$('stamp-sheet').textContent=solved?'готово':`шаг ${Math.min(stepsDone+1,totalSteps)}/${totalSteps}`;
+  $('stamp-title').textContent={cube:'Куб',prism:'Призма',pyr4:'Пирамида',tetra:'Тетраэдр'}[solidKey]+' '+fmt(SOLID_DEFS[solidKey].title.split(' ').slice(-1)[0]);$('stamp-kind').textContent=bankCur?'Ступень '+stage:'Задача';
+  $('task-plane').innerHTML=`Построй сечение плоскостью <span class="math">${esc(st.given.map(g=>fmt(g.name)).join(''))}</span>.`;$('stamp-sheet').textContent=solved?'готово':`шаг ${Math.min(stepsDone+1,totalSteps)}/${totalSteps}`;
   $('goal-text').textContent=solved?(revealed?'Ответ показан':'Сечение построено!')
     :guide?(expected?expected.goal:'Попробуй вспомогательную прямую или посмотри ответ'):'Построй сечение плоскостью KLM';
   // with nothing to report, the space says how to do the current step
@@ -419,12 +467,15 @@ function renderPanel(){
   if(solved){
     $('done-title').textContent=revealed?'Ответ показан':'Сечение построено!';
     $('done-text').textContent=`${polyTitle().replace(/^./,c=>c.toUpperCase())}. Решено задач: ${solvedCount}.`;
+    if(bankCur){const c=bankCount(bankSolid,stage),nx=stage<7&&bankList(bankSolid,stage+1).length?stage+1:0;
+      $('done-text').textContent+=` Ступень ${stage}: ${c.done} из ${c.all}.`;
+      if(nx&&(bankStreak[stage]||0)>=3)$('done-text').textContent+=` Три задачи подряд без подсказок — можно переходить на ступень ${nx} «${STAGES[nx].t}» (меню «Задачи»).`;}
   }
   $('log').innerHTML=st.log.map(s=>`<li>${esc(s)}</li>`).join('');
   $('log-wrap').hidden=!st.log.length;
   document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===mode));
-  document.querySelectorAll('[data-solid]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.solid===solidKey&&!presetKey));
-  document.querySelectorAll('[data-level]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.level===level));
+  document.querySelectorAll('[data-solid]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.solid===bankSolid&&!presetKey));
+  renderStages();
   document.querySelectorAll('[data-preset]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.preset===presetKey));
 }
 const TIP={line:'Нажми одну точку, потом другую.',cross:'Нажми туда, где линии пересекаются.',ext:'Нажми на нужное ребро.',par:'Нажми точку, потом прямую, которой новая будет параллельна.'};
@@ -915,7 +966,7 @@ $('btn-view').onclick=()=>{tYaw=VIEW0.yaw;tPitch=VIEW0.pitch;vYaw=vPitch=0;morph
 $('btn-undo').onclick=doUndo;
 // the hint is shown in the goal bar, right where the student is already looking
 $('btn-hint').onclick=()=>{
-  const s=curStep();stepHelp=true;
+  const s=curStep();stepHelp=true;bankHelp=true;
   if(s&&s.type!=='solve'&&s.type!=='demo'){setFeedback('hint',s.hint||'');hintHL=resolveHL(s.hl);return renderAll();}
   if(!expected){setFeedback('hint','Стандартного шага не нашлось. Попробуй вспомогательную прямую или посмотри ответ.');hintHL=null;}
   else{setFeedback('hint',expected.why);hintHL=expected.hl;}
@@ -926,7 +977,7 @@ const closeMore=()=>{moreMenu.hidden=true;$('btn-more').setAttribute('aria-expan
 $('btn-more').onclick=e=>{e.stopPropagation();moreMenu.hidden=!moreMenu.hidden;$('btn-more').setAttribute('aria-expanded',!moreMenu.hidden);};
 document.addEventListener('click',e=>{if(!moreMenu.hidden&&!moreMenu.contains(e.target)&&e.target!==$('btn-more'))closeMore();});
 $('btn-step').onclick=()=>{
-  closeMore();stepHelp=true;
+  closeMore();stepHelp=true;bankHelp=true;
   const s=curStep();
   if(s&&s.type==='choice'){setFeedback('hint','Здесь нужно выбрать ответ. Подумай над вопросом ещё раз.');return renderAll();}
   if(s&&(s.type==='theory'||s.type==='look'))return lessonCheck('continue');
@@ -940,7 +991,7 @@ $('btn-step').onclick=()=>{
   if(build(()=>runAction(st,a),true)&&!solved){setFeedback('ok','Сделано за тебя. '+narrate(a.why));renderAll();}
 };
 $('btn-reset').onclick=()=>{closeMore();if(lesson)return lesson.placement?startPlacement():lesson.review?startReview():startLesson(lesson.i,false);loadTask(st.given);setFeedback('','Чертёж очищен, задача та же.');renderPanel();};
-$('btn-answer').onclick=()=>{closeMore();revealed=true;solved=true;expected=null;setFeedback('','');renderAll();};
+$('btn-answer').onclick=()=>{closeMore();revealed=true;if(!solved)bankSolved();solved=true;expected=null;setFeedback('','');renderAll();};
 $('btn-next').onclick=()=>{
   if(lesson){if(lesson.i<0)return goLearn();const n=lesson.i+1;if(n<LESSONS.length)startLesson(n);else goLearn();}
   else if(ownTask){ownTask=null;customSolid=null;location.hash='solve';}
@@ -1002,8 +1053,15 @@ document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{mode=b.datase
 const menu=$('menu');
 $('btn-menu').onclick=e=>{e.stopPropagation();menu.hidden=!menu.hidden;$('btn-menu').setAttribute('aria-expanded',!menu.hidden);};
 document.addEventListener('click',e=>{if(!menu.hidden&&!menu.contains(e.target)&&e.target!==$('btn-menu')){menu.hidden=true;$('btn-menu').setAttribute('aria-expanded','false');}});
-document.querySelectorAll('[data-solid]').forEach(b=>b.onclick=()=>{solidKey=b.dataset.solid;store.set('sech-solid',solidKey);newTask();menu.hidden=true;});
-document.querySelectorAll('[data-level]').forEach(b=>b.onclick=()=>{level=+b.dataset.level;store.set('sech-level',level);newTask();menu.hidden=true;});
+document.querySelectorAll('[data-solid]').forEach(b=>b.onclick=()=>{bankSolid=b.dataset.solid;store.set('sech-bsolid',bankSolid);if(bankSolid!=='any'){solidKey=bankSolid;store.set('sech-solid',solidKey);}
+  newTask();renderStages();});
+// ступени: номер, приём, сколько решено; ступени без задач для этой фигуры — серые
+function renderStages(){
+  const box=$('stage-list');if(!box)return;
+  box.innerHTML=STAGES.map((g,k)=>{if(!g)return '';const c=bankCount(bankSolid,k),cur=k===stage&&!presetKey;
+    return `<button class="stage" data-stage="${k}" aria-pressed="${cur}"${c.all?'':' disabled'}><b>${k}</b><span><span class="stage-t">${g.t}</span><span class="stage-d">${c.all?g.d:'Для этой фигуры таких задач нет'}</span></span><small>${c.all?c.done+'/'+c.all:''}</small></button>`;}).join('');
+}
+$('stage-list').onclick=e=>{const b=e.target.closest('[data-stage]');if(!b||b.disabled)return;stage=+b.dataset.stage;store.set('sech-stage',stage);newTask();menu.hidden=true;$('btn-menu').setAttribute('aria-expanded','false');};
 document.querySelectorAll('[data-preset]').forEach(b=>b.onclick=()=>{loadPreset(b.dataset.preset);menu.hidden=true;});
 $('btn-new').onclick=()=>{newTask();menu.hidden=true;};
 // ---------- settings ----------
@@ -1203,7 +1261,7 @@ function scheduleReview(i,ok){
 const dueReviews=()=>LESSONS.map((l,i)=>i).filter(i=>LESSONS[i].review&&prog[i]&&prog[i].due!=null&&prog[i].due<=Date.now());
 function beginRun(run,given,hash){
   walk=null;customSolid=null;ownTask=null;
-  lesson=run;solidKey=run.def.solid;presetKey='';presetTitle='';
+  lesson=run;bankCur=null;solidKey=run.def.solid;presetKey='';presetTitle='';
   loadTask(given.map(g=>givenOf(SOLIDS[run.def.solid],g)));
   setFeedback('','');enterStep();
   if(location.hash!==hash)history.replaceState(null,'',hash);
@@ -1315,7 +1373,7 @@ let goalOwnOpen=false;
 function renderLearn(){
   {const ex=store.get('sech-aim','')==='exam',c=$('exam-card');c.hidden=!ex;
    if(ex){const d=examDays();$('exam-days').textContent=d>0?`До ЕГЭ около ${d} ${daysWord(d)}`:'ЕГЭ уже идёт — удачи!';
-    $('exam-go').onclick=()=>{level=2;store.set('sech-level',2);solidKey=['cube','prism','pyr4'][Math.floor(Math.random()*3)];goPractice();newTask();renderAll();};}}
+    $('exam-go').onclick=()=>{level=2;store.set('sech-level',2);stage=4;store.set('sech-stage',4);bankSolid='any';store.set('sech-bsolid','any');goPractice();newTask();renderAll();};}}
   const done=lessonsDone(),next=LESSONS.findIndex((_,i)=>!done.includes(i)),testDone=store.get('sech-test-done','')==='1';
   const total=LESSONS.length,pct=Math.round(100*done.length/total),mins=LESSONS.reduce((m,l)=>m+lessonMinutes(l),0);
   const fresh=!done.length,hrs=String(Math.round(mins/60*2)/2).replace('.',',');
@@ -1550,7 +1608,7 @@ $('btn-wnext').onclick=()=>{
   const n=walk.solvable?walk.acts.length:0;
   if(walk.k===-1||walk.k===n){
     // the same task in the trainer, step by step with hints
-    const w=walk;walk=null;customSolid=w.solid;solidKey=w.solid.key;presetKey='';presetTitle='Своя задача';mode='guide';ownTask=w;
+    const w=walk;walk=null;bankCur=null;customSolid=w.solid;solidKey=w.solid.key;presetKey='';presetTitle='Своя задача';mode='guide';ownTask=w;
     history.replaceState(null,'','#solve-try');
     loadTask(w.given);setFeedback('hint','Теперь построй это сечение сам, шаг за шагом. Застрял — жми «Подсказка».');showView('train');renderAll();return;
   }
@@ -1906,7 +1964,7 @@ function goLearn(){$('lcard').hidden=true;lesson=null;walk=null;ownTask=null;his
 function startDaily(){
   $('lcard').hidden=true;lesson=null;walk=null;ownTask=null;customSolid=null;presetKey='';
   history.replaceState(null,'',location.pathname+location.search);
-  const d=dailyTask();solidKey=d.key;loadTask(d.given);dailyOn=dayKey();presetTitle='Задача дня';
+  const d=dailyTask();bankCur=null;solidKey=d.key;loadTask(d.given);dailyOn=dayKey();presetTitle='Задача дня';
   showView('train');renderAll();
 }
 // ---------- first visit: three short questions, then straight into lesson 1 ----------
@@ -1943,7 +2001,7 @@ function closeOnb(go){
   for(const k in onbAns)store.set(k,onbAns[k]);
   if(onbAns['sech-goal'])goal=+onbAns['sech-goal'];
   // practice starts at the difficulty the student named
-  const lv={new:0,some:1,sure:2}[onbAns['sech-self']];if(lv!=null){level=lv;store.set('sech-level',lv);}
+  const lv={new:0,some:1,sure:2}[onbAns['sech-self']];if(lv!=null){level=lv;store.set('sech-level',lv);stage=[1,3,4][lv];store.set('sech-stage',stage);}
   renderLearn();
   // «немного умею» and «уверенно» both take the entrance test: it skips the topics already known
   if(go)location.hash=onbAns['sech-self']&&onbAns['sech-self']!=='new'?'test':'lesson-1';

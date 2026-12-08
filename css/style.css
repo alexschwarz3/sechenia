@@ -907,3 +907,14 @@ html{touch-action:manipulation}
 .wd.frozen i svg{stroke:var(--muted);stroke-width:2}
 .freeze-note{display:flex;align-items:center;gap:8px;margin:12px 0 0;font-size:13px;color:var(--muted)}
 .freeze-note svg{width:16px;height:16px;flex:none;fill:none;stroke:var(--muted);stroke-width:2;stroke-linecap:round}
+/* Практика: ступени банка задач в меню «Задачи» */
+.menu{max-height:calc(100dvh - 90px);overflow-y:auto}
+.stage-list{display:flex;flex-direction:column;gap:6px}
+.stage{display:grid;grid-template-columns:28px 1fr auto;align-items:center;gap:10px;text-align:left;width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:12px;background:var(--paper);font:inherit;color:var(--ink);cursor:pointer}
+.stage>b{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--chip);font-size:14px}
+.stage-t{display:block;font-size:14.5px;font-weight:600;line-height:1.25}
+.stage-d{display:block;font-size:12.5px;color:var(--muted);line-height:1.3;margin-top:1px}
+.stage small{font-size:12px;color:var(--muted);white-space:nowrap}
+.stage[aria-pressed="true"]{border-color:var(--section);background:color-mix(in srgb,var(--section) 7%,var(--paper))}
+.stage[aria-pressed="true"]>b{background:var(--section);color:#fff}
+.stage:disabled{opacity:.45;cursor:default}

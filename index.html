@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600&family=PT+Serif:ital,wght@1,400;1,700&display=swap">
-<link rel="stylesheet" href="css/style.css?v=86">
+<link rel="stylesheet" href="css/style.css?v=87">
 </head>
 <body>
 <div class="onb" id="onb" hidden role="dialog" aria-modal="true" aria-labelledby="onb-title">
@@ -65,16 +65,13 @@
       <button class="chip" data-solid="prism">Призма</button>
       <button class="chip" data-solid="pyr4">Пирамида</button>
       <button class="chip" data-solid="tetra">Тетраэдр</button>
+      <button class="chip" data-solid="any">Любая</button>
     </div></div>
-    <div><h3>Сложность</h3><div class="chips">
-      <button class="chip" data-level="0">Лёгкая</button>
-      <button class="chip" data-level="1">Средняя</button>
-      <button class="chip" data-level="2">Сложная</button>
-    </div></div>
+    <div><h3>Ступень</h3><div class="stage-list" id="stage-list"></div></div>
     <div><h3>Готовые задачи</h3><div class="chips">
       <button class="chip" data-preset="theory">Пример из теории</button>
     </div></div>
-    <button class="btn primary" id="btn-new">Новая случайная задача</button>
+    <button class="btn primary" id="btn-new">Следующая задача</button>
   </div>
 </header>
 
@@ -357,11 +354,12 @@
 </section>
 </main>
 
-<script src="js/lessons.js?v=86"></script>
-<script src="js/core.js?v=86"></script>
-<script src="js/parse.js?v=86"></script>
-<script src="js/ocr.js?v=86"></script>
-<script src="js/app.js?v=86"></script>
+<script src="js/lessons.js?v=87"></script>
+<script src="js/bank.js?v=87"></script>
+<script src="js/core.js?v=87"></script>
+<script src="js/parse.js?v=87"></script>
+<script src="js/ocr.js?v=87"></script>
+<script src="js/app.js?v=87"></script>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 </body>
 </html>
