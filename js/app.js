@@ -29,7 +29,10 @@ let fitSc=null,fitCy=0,fitW=0,fitH=0,fitAnim=false;
 // construction animations: lines draw themselves, points pop, the section fills in
 const MOTION=!window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const DUR_LINE=420,DUR_PT=320,DUR_SEC=650;
-let extBorn={},secShown=false,secBorn=0;
+let extBorn={},secShown=false,secBorn=0,cutStart=-1e9,cutView=null;
+// the cut: halves move apart, hold, come back (ms)
+const CUT_OUT=750,CUT_HOLD=1900,CUT_IN=700;
+const cutAmount=now=>{const t=now-cutStart;if(t<0||t>CUT_OUT+CUT_HOLD+CUT_IN)return 0;return t<CUT_OUT?ease(t/CUT_OUT):t<CUT_OUT+CUT_HOLD?1:1-ease((t-CUT_OUT-CUT_HOLD)/CUT_IN);};
 let hatchCache={};
 function hatch(color){
   if(hatchCache[color])return hatchCache[color];
@@ -292,7 +295,7 @@ function renderPanel(){
   const TIP={line:'Нажми одну точку, потом другую.',cross:'Нажми туда, где линии пересекаются.',ext:'Нажми на нужное ребро.',par:'Нажми точку, потом прямую, которой новая будет параллельна.'};
   const tip=!fb.text&&!solved&&guide&&expected&&TIP[expected.type];
   const f=$('goal-fb');f.className='goal-fb'+(tip?' tip':fb.kind?' '+fb.kind:'');f.textContent=tip||fb.text;
-  $('btn-hint').hidden=$('btn-undo').hidden=solved;$('btn-next').hidden=!solved;
+  $('btn-hint').hidden=$('btn-undo').hidden=solved;$('btn-next').hidden=!solved;$('btn-cut').hidden=!solved||!MOTION;
   $('done').hidden=!solved;
   if(solved){
     $('done-title').textContent=revealed?'Ответ показан':'Сечение построено!';
@@ -495,6 +498,42 @@ function drawNow(){
    const g=ctx.createRadialGradient((x0+x1)/2,yb+ry*0.9,0,(x0+x1)/2,yb+ry*0.9,rx);g.addColorStop(0,'rgba(0,0,0,.13)');g.addColorStop(1,'rgba(0,0,0,0)');
    ctx.save();ctx.translate((x0+x1)/2,yb+ry*0.9);ctx.scale(1,ry/rx);ctx.translate(-(x0+x1)/2,-(yb+ry*0.9));
    ctx.fillStyle=g;ctx.beginPath();ctx.arc((x0+x1)/2,yb+ry*0.9,rx,0,Math.PI*2);ctx.fill();ctx.restore();}
+  // ---- the cut: the solid falls apart along the section, the cut face shows ----
+  // the camera turns halfway towards the cut face for the time of the cut, then comes back
+  {const t=performance.now()-cutStart;
+   if(t>=0&&t<CUT_OUT+CUT_HOLD&&!cutView&&st.plane){
+     cutView={y:tYaw,p:tPitch,m:morphT};
+     let n=st.plane.n;const r=rot(n);if(r[0]*OB+r[1]*OB+r[2]<0)n=mul(n,-1);
+     const yf=Math.atan2(-n[0],n[2]),z1=-Math.sin(yf)*n[0]+Math.cos(yf)*n[2],pf=Math.atan2(n[1],z1);
+     const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)),cy0=tYaw+YO,cp0=tPitch+PO;
+     tYaw=cy0+0.5*wrap(yf-cy0)-YO;tPitch=Math.max(-1.3,Math.min(1.3,cp0+0.5*(pf-cp0)-PO));morphT=1;vYaw=vPitch=0;
+   }else if(cutView&&(t<0||t>=CUT_OUT+CUT_HOLD)){tYaw=cutView.y;tPitch=cutView.p;morphT=cutView.m;cutView=null;}}
+  {const ca=cutAmount(performance.now());
+   if(ca>0.002&&st.truth&&st.truth.length>=3){
+    const {n,d}=st.plane,delta=0.5*rad*ca,EPSc=1e-7;
+    // the camera steps back while the halves part, so both stay on screen
+    const cen0=P(S.center),ext0=Math.max(...Object.values(S.V).map(v=>{const q=P(v);return Math.max(Math.abs(q[0]-cen0[0]),Math.abs(q[1]-cen0[1]));})),kz=1+(Math.min(W,H)*0.27/ext0-1)*ca,P2=p=>{const q=P(p);return [cen0[0]+(q[0]-cen0[0])*kz,cen0[1]+(q[1]-cen0[1])*kz];};
+    const poly=(pts,fill,stroke,lw)=>{ctx.beginPath();pts.forEach((p,i)=>{const q=P2(p);i?ctx.lineTo(...q):ctx.moveTo(...q);});ctx.closePath();if(fill){ctx.fillStyle=fill;ctx.fill();}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=lw;ctx.stroke();}};
+    const clip=(pts,sg)=>{const out=[];for(let k=0;k<pts.length;k++){const a=pts[k],b=pts[(k+1)%pts.length],sa=sg*(dot(n,a)-d),sb=sg*(dot(n,b)-d);
+      if(sa>=-EPSc)out.push(a);if((sa>EPSc&&sb<-EPSc)||(sa<-EPSc&&sb>EPSc))out.push(add(a,mul(sub(b,a),sa/(sa-sb))));}return out;};
+    const Lt=[-0.45,0.62,0.64];
+    const halves=[1,-1].map(sg=>{const off=mul(n,sg*delta),mv=p=>add(p,off);
+      const parts=S.faces.map(f=>({n:f.n,pts:clip(f.pts,sg).map(mv)})).filter(q=>q.pts.length>=3);
+      parts.push({n:mul(n,-sg),pts:st.truth.map(mv),cap:true});
+      const c=mv(S.center);return {parts,z:rot(c)[2]};}).sort((a,b)=>a.z-b.z);
+    const vis=nn=>{const r=rot(nn);return r[0]*OB+r[1]*OB+r[2]>0;};
+    for(const h of halves){
+      const order=h.parts.map(q=>({q,z:q.pts.reduce((a,p)=>a+rot(p)[2],0)/q.pts.length})).sort((a,b)=>a.z-b.z).map(o=>o.q);
+      for(const q of order)if(!vis(q.n)){ctx.globalAlpha=q.cap?0.25:0.05;poly(q.pts,q.cap?C.section:C.face);ctx.globalAlpha=1;ctx.setLineDash([5,5]);poly(q.pts,null,C.hidden,1.1);ctx.setLineDash([]);}
+      for(const q of order)if(vis(q.n)){
+        const r=rot(q.n),sh=Math.max(0,r[0]*Lt[0]+r[1]*Lt[1]+r[2]*Lt[2]);
+        if(q.cap){ctx.globalAlpha=0.55;poly(q.pts,C.section);ctx.globalAlpha=1;poly(q.pts,null,C.section,2.6);}
+        else{ctx.globalAlpha=0.1+0.25*(1-sh);poly(q.pts,C.face);ctx.globalAlpha=1;poly(q.pts,null,C.ink,1.6);}
+      }
+    }
+    screenLines=[];screenPts=[];screenCands=[];cands=[];
+    draw();return;
+   }}
   // glass faces: every face lit by its own angle to the light, far faces first. The back ones show
   // through faintly, the front ones lie over the hidden edges like tinted glass.
   const LIGHT=[-0.45,0.62,0.64];
@@ -512,7 +551,7 @@ function drawNow(){
   const secLesson=isSectionLesson();
   const showSec=lesson?!!lesson.secDone&&isSolved(st):(solved||revealed);
   const now=performance.now();let animating=false;
-  if(showSec&&!secShown){secShown=true;secBorn=now;}
+  if(showSec&&!secShown){secShown=true;secBorn=now;if(secLesson&&MOTION)cutStart=now+DUR_SEC+250;}
   if(!showSec)secShown=false;
   if(showSec){
     const e=MOTION?ease((now-secBorn)/DUR_SEC):1;if(e<1)animating=true;
@@ -747,6 +786,7 @@ $('btn-next').onclick=()=>{
 };
 $('btn-exit').onclick=()=>{closeMore();goLearn();};
 $('btn-x').onclick=()=>{closeMore();goLearn();};
+$('btn-cut').onclick=()=>{cutStart=performance.now();draw();};
 $('btn-home').onclick=()=>{closeMore();goLearn();};
 $('btn-demo').onclick=()=>{
   const x=curStep();if(!x||x.type!=='demo'||!expected)return;
