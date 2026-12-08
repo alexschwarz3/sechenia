@@ -747,6 +747,7 @@ $('btn-next').onclick=()=>{
 };
 $('btn-exit').onclick=()=>{closeMore();goLearn();};
 $('btn-x').onclick=()=>{closeMore();goLearn();};
+$('btn-home').onclick=()=>{closeMore();goLearn();};
 $('btn-demo').onclick=()=>{
   const x=curStep();if(!x||x.type!=='demo'||!expected)return;
   const a=expected;
