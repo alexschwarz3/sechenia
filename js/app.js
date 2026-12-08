@@ -1579,7 +1579,7 @@ async function readPart(c0,maxSide){
 // Loaded on the first photo (about 16 MB once, then from the browser's cache); if it fails, Tesseract reads alone.
 let paddleScript=null;
 function paddleReady(status){
-  if(!paddleScript)paddleScript=loadScript('js/ocr-paddle.js?v=59').catch(e=>{paddleScript=null;throw e;});
+  if(!paddleScript)paddleScript=loadScript('js/ocr-paddle.js?v=76').catch(e=>{paddleScript=null;throw e;});
   return paddleScript.then(()=>paddleLoad(status));
 }
 // the part of the photo as it is (no grey filter: Paddle wants the colours), at most 3200 px
