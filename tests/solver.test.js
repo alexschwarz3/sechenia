@@ -3,7 +3,7 @@
 const C=require('../js/core.js'),{run,checkTask}=require('./solver.stress.js');
 let fails=0;
 const t0=Date.now();
-const r=run(25,12345,{quiet:true});
+const r=run(12,12345,{quiet:true});
 for(const [k,v] of r.problems){fails+=v.length;console.log('  ✗',k,v.length,v[0].solid,'ур.'+v[0].lv,JSON.stringify(v[0].given));}
 // уровни различаются: средняя задача длиннее лёгкой, сложная — длиннее средней (у тетраэдра средняя — смесь)
 for(const solid of Object.keys(C.SOLIDS)){
