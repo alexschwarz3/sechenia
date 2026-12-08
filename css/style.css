@@ -894,3 +894,16 @@ html{touch-action:manipulation}
 .goal-step .btn{width:44px;min-height:44px;font-size:22px;padding:0}
 .goal-step .btn:disabled{opacity:.35}
 .goal-step span{font-size:15px;color:var(--muted)}.goal-step b{font-size:20px;color:var(--ink)}
+/* выходные дни и заморозка серии */
+.rest-days{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.rest-d{min-height:40px;border:1px solid var(--border);border-radius:10px;background:var(--paper);color:var(--muted);font:inherit;font-size:13px;cursor:pointer}
+.rest-d[aria-pressed="true"]{background:var(--chip);color:var(--ink);border-color:var(--muted);font-weight:600}
+.freeze-row{display:flex;align-items:center;gap:12px;margin-top:12px;padding:10px 12px;border:1px solid var(--border);border-radius:12px;background:var(--paper);cursor:pointer}
+.freeze-row input{width:22px;height:22px;flex:none;accent-color:var(--section)}
+.freeze-row b{display:block;font-size:15px}.freeze-row small{display:block;font-size:12.5px;color:var(--muted)}
+.wd.rest i{border-style:solid;border-color:var(--border);background:var(--chip)}
+.wd.rest i b{color:var(--hidden);font-weight:700}
+.wd.frozen i{background:var(--paper);border-color:var(--muted)}
+.wd.frozen i svg{stroke:var(--muted);stroke-width:2}
+.freeze-note{display:flex;align-items:center;gap:8px;margin:12px 0 0;font-size:13px;color:var(--muted)}
+.freeze-note svg{width:16px;height:16px;flex:none;fill:none;stroke:var(--muted);stroke-width:2;stroke-linecap:round}

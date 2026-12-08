@@ -82,12 +82,27 @@ let days=jget('sech-days',{});            // {'2026-12-08': {n: done today, met:
 let goal=+store.get('sech-goal','3')||3;
 let badges=jget('sech-badges',{});        // {id: date earned}
 const today=()=>days[dayKey()]||{n:0};
-function streakNow(){
-  // today counts once its goal is met; an unfinished today does not break the streak yet
-  let n=0;const d=new Date();if(!today().met)d.setDate(d.getDate()-1);
-  for(;;){const q=days[dayKey(d)];if(!q||!q.met)break;n++;d.setDate(d.getDate()-1);}
-  return n;
+// rest days (0 = Mon … 6 = Sun) need no goal; the freeze forgives one missed day a week
+let restDays=jget('sech-rest',[]),freezeOn=store.get('sech-freeze','1')==='1';
+const wdOf=d=>(d.getDay()+6)%7,isRest=d=>restDays.includes(wdOf(d));
+const weekOf=d=>{const m=new Date(d);m.setDate(m.getDate()-wdOf(m));return dayKey(m);};
+function streakInfo(){
+  // today counts once its goal is met; an unfinished today does not break the streak yet.
+  // Walking back: a met day counts, a rest day is skipped, one other missed day per week is
+  // frozen — but only between met days, never before the streak began.
+  let n=0;const frozen=new Set(),used=new Set();let pend=[];
+  const d=new Date();if(!today().met)d.setDate(d.getDate()-1);
+  for(let g=0;g<2000;g++,d.setDate(d.getDate()-1)){
+    const q=days[dayKey(d)];
+    if(q&&q.met){n++;pend.forEach(k=>frozen.add(k));pend=[];continue;}
+    if(isRest(d))continue;
+    const w=weekOf(d);
+    if(freezeOn&&!used.has(w)){used.add(w);pend.push(dayKey(d));continue;}
+    break;
+  }
+  return {n,frozen};
 }
+const streakNow=()=>streakInfo().n;
 function addActivity(kind){
   const k=dayKey(),q=days[k]||(days[k]={n:0});q.n++;
   const justMet=!q.met&&q.n>=goal;if(justMet)q.met=1;
@@ -132,6 +147,7 @@ const BADGE_IC={
   cam:'<rect x="3" y="6" width="18" height="13" rx="3"/><circle cx="12" cy="12.5" r="3.5"/><path d="M9 6l1.5-2h3L15 6"/>',
   trace:'<path d="M4 18h11M15 18l5-1"/><path d="M4 9l16 9" /><circle cx="17.5" cy="17.5" r="1.6"/>',
   cup:'<path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4.5a2.5 2.5 0 0 0 2.6 3.5M17 6h2.5a2.5 2.5 0 0 1-2.6 3.5M12 14v3M8.5 20h7l-1-3h-5z"/>',
+  snow:'<path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9"/><path d="M9.5 4.5L12 7l2.5-2.5M9.5 19.5L12 17l2.5 2.5"/>',
   medal:'<circle cx="12" cy="14" r="5.5"/><path d="M8.5 9.5L6 3.5h4l2 4 2-4h4l-2.5 6"/>',
 };
 const badgeSvg=(ic,cls='')=>`<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${BADGE_IC[ic]||''}</svg>`;
@@ -1337,11 +1353,23 @@ function renderLearn(){
   const fr=q.met?1:Math.min(1,q.n/goal),C=2*Math.PI*18;
   $('goal-arc').style.strokeDasharray=`${C*fr} ${C}`;$('goal-arc').style.opacity=fr?1:0;$('goal-card').classList.toggle('met',!!q.met);
   $('goal-title').textContent=q.met?'Цель дня выполнена':`Цель дня: ${Math.min(q.n,goal)} из ${goal}`;
-  $('goal-note').textContent=sk?`Серия: ${sk} ${daysWord(sk)} подряд`:'Выполни цель — начнётся серия дней';
+  const si=streakInfo(),restToday=isRest(new Date())&&!q.met;
+  $('goal-note').textContent=restToday?'Сегодня выходной — серия не сгорит':sk?`Серия: ${sk} ${daysWord(sk)} подряд`:'Выполни цель — начнётся серия дней';
   const wk=[],d0=new Date();d0.setDate(d0.getDate()-((d0.getDay()+6)%7));
-  for(let i=0;i<7;i++){const d=new Date(d0);d.setDate(d0.getDate()+i);const k=dayKey(d),x=days[k],isT=k===dayKey();
-    wk.push(`<span class="wd${x&&x.met?' met':''}${isT?' today':''}${d>new Date()?' future':''}"><i>${x&&x.met?badgeSvg('check'):''}</i>${['Пн','Вт','Ср','Чт','Пт','Сб','Вс'][i]}</span>`);}
+  for(let i=0;i<7;i++){const d=new Date(d0);d.setDate(d0.getDate()+i);const k=dayKey(d),x=days[k],isT=k===dayKey(),met=x&&x.met,fz=si.frozen.has(k),rest=!met&&restDays.includes(i);
+    wk.push(`<span class="wd${met?' met':''}${fz?' frozen':''}${rest?' rest':''}${isT?' today':''}${d>new Date()?' future':''}"><i>${met?badgeSvg('check'):fz?badgeSvg('snow'):rest?'<b>–</b>':''}</i>${['Пн','Вт','Ср','Чт','Пт','Сб','Вс'][i]}</span>`);}
   $('week').innerHTML=wk.join('');
+  // the freeze of this week: still there, or what it saved
+  const fzWeek=[...si.frozen].find(k=>weekOf(new Date(k+'T12:00'))===weekOf(new Date()));
+  $('freeze-note').hidden=!freezeOn;
+  $('freeze-note').innerHTML=`${badgeSvg('snow')}<span>${fzWeek?'Заморозка этой недели уже спасла серию':'Заморозка: можно пропустить 1 день на этой неделе'}</span>`;
+  // settings: rest days and the freeze
+  $('rest-days').innerHTML=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map((t,i)=>`<button class="rest-d" data-rd="${i}" aria-pressed="${restDays.includes(i)}">${t}</button>`).join('');
+  $('rest-days').querySelectorAll('[data-rd]').forEach(b=>b.onclick=()=>{const i=+b.dataset.rd;
+    if(restDays.includes(i))restDays=restDays.filter(x=>x!==i);else if(restDays.length<6)restDays=[...restDays,i].sort();
+    store.set('sech-rest',JSON.stringify(restDays));renderLearn();$('goal-pick').hidden=false;});
+  $('freeze-on').checked=freezeOn;
+  $('freeze-on').onchange=()=>{freezeOn=$('freeze-on').checked;store.set('sech-freeze',freezeOn?'1':'0');renderLearn();$('goal-pick').hidden=false;};
   // three ready goals and «своя»: any number from 1 to 20 with − and +
   const own=![1,3,5].includes(goal)||goalOwnOpen;
   $('goal-opts').innerHTML=[[1,'Спокойно'],[3,'Обычно'],[5,'Серьёзно']].map(([n,t])=>`<button class="goal-opt" data-goal="${n}" aria-pressed="${n===goal&&!own}"><b>${n}</b><span>${t}</span></button>`).join('')

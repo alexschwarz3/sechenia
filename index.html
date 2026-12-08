@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600&family=PT+Serif:ital,wght@1,400;1,700&display=swap">
-<link rel="stylesheet" href="css/style.css?v=84">
+<link rel="stylesheet" href="css/style.css?v=85">
 </head>
 <body>
 <div class="onb" id="onb" hidden role="dialog" aria-modal="true" aria-labelledby="onb-title">
@@ -122,8 +122,12 @@
     <div class="goal-pick" id="goal-pick" hidden>
       <p>Сколько заданий в день? Задание — это урок, задача из практики или задача дня.</p>
       <div class="goal-opts" id="goal-opts"></div>
+      <p>Выходные — дни без цели, серия в них не сгорает.</p>
+      <div class="rest-days" id="rest-days"></div>
+      <label class="freeze-row"><input type="checkbox" id="freeze-on"><span><b>Заморозка серии</b><small>Один пропущенный день в неделю не сжигает серию</small></span></label>
     </div>
     <div class="week" id="week"></div>
+    <p class="freeze-note" id="freeze-note" hidden></p>
   </div>
 
   <h2 class="sec-title">Достижения <small id="badges-count"></small></h2>
@@ -353,11 +357,11 @@
 </section>
 </main>
 
-<script src="js/lessons.js?v=84"></script>
-<script src="js/core.js?v=84"></script>
-<script src="js/parse.js?v=84"></script>
-<script src="js/ocr.js?v=84"></script>
-<script src="js/app.js?v=84"></script>
+<script src="js/lessons.js?v=85"></script>
+<script src="js/core.js?v=85"></script>
+<script src="js/parse.js?v=85"></script>
+<script src="js/ocr.js?v=85"></script>
+<script src="js/app.js?v=85"></script>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 </body>
 </html>
