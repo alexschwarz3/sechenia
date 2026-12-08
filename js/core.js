@@ -360,16 +360,18 @@ function nextAction(st){
     }
   }
   // 5. trace: section line meets the extension of an edge in the same face plane
+  // near traces first; a far one (the section line almost parallel to the edge) only when nothing else is left
   let best=null;
+  for(const lim of [7,11]){if(best)break;
   for(const li of alphaLines)for(const fi of lineFaces(li))for(const ei of S.faceEdges[fi]){
     if(ei===li) continue;
     const r=lineInter(st.lines[li],st.lines[ei]);
-    if(r.type!=='point'||inSeg(ei,r.p)||len(r.p)>7||findPoint(st,r.p)>=0) continue;
+    if(r.type!=='point'||inSeg(ei,r.p)||len(r.p)>lim||findPoint(st,r.p)>=0) continue;
     const other=S.edges[st.lines[ei].edge].faces.find(g=>g!==fi);
     const G=S.faces[other];
     const score=alpha.some(k=>inFacePlane(G,st.points[k].p))?1:0;
     if(!best||score>best.score) best={score,li,ei,fi,G};
-  }
+  }}
   if(best){
     const X=lname(st.lines[best.li]),E=lname(st.lines[best.ei]),F=faceName(S.faces[best.fi]);
     // the trace takes two moves, like on paper: first extend the edge, then mark the crossing
@@ -480,7 +482,7 @@ function runAction(st,a){
 }
 function solveProfile(solid,given){
   const st=newState(solid,given); if(!st) return null;
-  const c={steps:0,tr:0,par:0,n:st.truth.length};
+  const c={steps:0,tr:0,par:0,n:st.truth.length,clean:cleanSection(st)};
   for(let n=0;n<40;n++){
     const a=nextAction(st);
     if(!a) return null;
@@ -491,16 +493,26 @@ function solveProfile(solid,given){
   return null;
 }
 const TS=[[1,4],[1,3],[1,2],[2,3],[3,4]];
-// difficulty: traces weigh most, then parallels, then polygon size
-function levelOf(c){const sc=2*c.tr+c.par+(c.n-3);return sc<=3?0:sc<=5?1:2;}
+// a random task should not be a borderline one: the plane misses every vertex of the solid
+// and no side of the section is so short that its two ends merge on the drawing
+function cleanSection(st){
+  const S=st.solid,T=st.truth;
+  if(Object.values(S.V).some(p=>Math.abs(dot(st.plane.n,p)-st.plane.d)<1e-6))return false;
+  return T.every((p,i)=>len(sub(T[(i+1)%T.length],p))>=0.15);
+}
+// difficulty: traces weigh most, then parallels, then polygon size.
+// The cuts depend on the solid: a tetrahedron never gets more than a quadrilateral with one trace,
+// so for it «easy» is the parallel, «hard» the trace and «medium» a mix of both.
+const LEVEL_CUTS={cube:[3,5],pyr4:[3,5],prism:[2,4],tetra:[2,2]};
+function levelOf(c,key){const sc=2*c.tr+c.par+(c.n-3),k=LEVEL_CUTS[key]||[3,5];return sc<=k[0]?0:sc<=k[1]?1:2;}
 function makeTask(key,level,rnd=Math.random){
   const S=SOLIDS[key]; let best=null;
   for(let tries=0;tries<600;tries++){
     const ids=[];while(ids.length<3){const e=Math.floor(rnd()*S.edges.length);if(!ids.includes(e))ids.push(e);}
     const given=ids.map((e,i)=>({edge:e,t:TS[Math.floor(rnd()*TS.length)],name:'KLM'[i]}));
     const c=solveProfile(S,given);
-    if(!c||c.steps<1) continue;
-    const diff=Math.abs(levelOf(c)-level);
+    if(!c||c.steps<1||!c.clean) continue;
+    const diff=Math.abs(levelOf(c,key)-level);
     if(diff===0) return given;
     if(!best||diff<best.diff) best={given,diff};
   }
@@ -537,7 +549,7 @@ function makeSkillTask(g,rnd=Math.random){
     const nf=g.faces||0,fids=[];while(fids.length<nf){const f=Math.floor(rnd()*S.faces.length);if(!fids.includes(f))fids.push(f);}
     const given=ids.map((e,i)=>i<nf?randFaceGiven(S,fids[i],'KLM'[i],rnd):({edge:e,t:(g.extPt&&i===np-1?EXT_TS:TS)[Math.floor(rnd()*(g.extPt&&i===np-1?EXT_TS:TS).length)],name:'KLM'[i]}));
     if(g.parLine||g.parPlane){const sp=randSpec(S,g.parLine?'line':'plane',rnd);if(!sp)continue;given.push(sp);}
-    const st=newState(S,given);if(!st)continue;
+    const st=newState(S,given);if(!st||!cleanSection(st))continue;
     if(g.extPt&&st.given.some(x=>x.edge!=null&&len(st.points.find(q=>q.name===x.name).p)>3.2))continue; // the point stays near the drawing
     const types=[];let ok=false;
     for(let n=0;n<60;n++){const a=nextAction(st);if(!a)break;if(a.type==='done'){ok=true;break;}types.push(a.type);if(a.inner)types.push('inner');if(a.parGiven)types.push('pg');if(!runAction(st,a).ok)break;}
@@ -591,4 +603,4 @@ const sectionName=st=>{
   const g=st.given.filter(x=>!isSpec(x)).map(x=>fmt(x.name)),k=n.findIndex(x=>x===g[0]);
   return (k>0?[...n.slice(k),...n.slice(0,k)]:n).join('');
 };
-if(typeof module!=='undefined')module.exports={sectionValue,isSpec,planePhrase,SOLID_NAMES,cloneState,insideFace,add,fmt,symmetries,relabeledSolid,buildSolid,faceGiven,givenOf,makeSkillTask,edgeGiven,extendEdge,SOLIDS,SOLID_DEFS,PRESETS,newState,nextAction,runAction,makeTask,solveProfile,levelOf,remainingSteps,isSolved,addLine,addCross,addPar,findPoint,findLine,lineInter,sectionName};
+if(typeof module!=='undefined')module.exports={cleanSection,checkSelection,sectionValue,isSpec,planePhrase,SOLID_NAMES,cloneState,insideFace,add,fmt,symmetries,relabeledSolid,buildSolid,faceGiven,givenOf,makeSkillTask,edgeGiven,extendEdge,SOLIDS,SOLID_DEFS,PRESETS,newState,nextAction,runAction,makeTask,solveProfile,levelOf,remainingSteps,isSolved,addLine,addCross,addPar,findPoint,findLine,lineInter,sectionName};
