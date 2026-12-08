@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600&family=PT+Serif:ital,wght@1,400;1,700&display=swap">
-<link rel="stylesheet" href="css/style.css?v=88">
+<link rel="stylesheet" href="css/style.css?v=89">
 </head>
 <body>
 <div class="onb" id="onb" hidden role="dialog" aria-modal="true" aria-labelledby="onb-title">
@@ -29,7 +29,6 @@
     <button id="tab-learn" aria-pressed="false"><svg class="nav-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 10.5L12 4l8.5 6.5V20h-17z"/><path d="M9.5 20v-5.5h5V20"/></svg><span>Главная</span></button>
     <button id="tab-train" aria-pressed="true"><svg class="nav-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8l7-4 7 4v8l-7 4-7-4z"/><path d="M5 8l7 4 7-4M12 12v8"/></svg><span>Практика</span></button>
     <button id="tab-solve" aria-pressed="false"><svg class="nav-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="3"/><circle cx="12" cy="12.5" r="3.5"/><path d="M9 6l1.5-2h3L15 6"/></svg><span>Разбор</span></button>
-    <button id="tab-theory" aria-pressed="false"><svg class="nav-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h10l4 4v12H5z"/><path d="M15 4v4h4M8 12h8M8 16h6"/></svg><span>Теория</span></button>
   </div>
   <span class="spacer"></span>
   <div class="seg" role="group" aria-label="Режим" id="mode-seg">
@@ -174,6 +173,7 @@
         <div class="more-wrap">
           <button class="btn" id="btn-more" aria-expanded="false" aria-controls="more-menu" data-caret>Ещё</button>
           <div class="more-menu" id="more-menu" hidden>
+            <button class="btn ghost" id="btn-rules">Правила</button>
             <button class="btn ghost" id="btn-step">Сделать шаг за меня</button>
             <button class="btn ghost" id="btn-reset">Начать заново</button>
             <button class="btn ghost" id="btn-answer">Показать ответ</button>
@@ -299,78 +299,61 @@
   </div>
 </section>
 
-<section id="view-theory" class="theory" hidden>
-  <div class="card">
-    <h2>Что такое сечение</h2>
-    <p>Сечение — это многоугольник, который получается, если «разрезать» многогранник плоскостью. Его стороны — отрезки, по которым плоскость пересекает грани, а вершины лежат на рёбрах.</p>
-    <p>Плоскость задают три точки, не лежащие на одной прямой. Построить сечение — значит найти все точки, где плоскость пересекает рёбра, и соединить их в правильном порядке.</p>
-  </div>
+<section id="view-theory" class="theory rules" hidden role="dialog" aria-modal="true" aria-labelledby="rules-title">
+  <div class="rules-head"><h1 id="rules-title">Правила</h1><button class="btn" id="rules-close">Закрыть</button></div>
 
   <div class="card">
     <h2>Три правила, на которых всё держится</h2>
     <div class="rule">
-      <span class="n">1</span><p><b>Соединять можно только точки одной грани.</b> Если две точки сечения лежат в одной грани, отрезок между ними — сторона сечения. Если в разных гранях, прямая между ними проходит внутри тела и сторону не даёт.</p>
-      <span class="n">2</span><p><b>Параллельные грани режутся параллельно.</b> Плоскость пересекает две параллельные плоскости по параллельным прямым. В кубе и призме это самый быстрый путь: нашли сторону в нижней грани — в верхней проводите ей параллельную.</p>
-      <span class="n">3</span><p><b>Пересекать можно только прямые одной плоскости.</b> На рисунке почти любые две линии «пересекаются», но в пространстве они могут скрещиваться. Прямая сечения и ребро дают точку, только если лежат в одной грани (или её плоскости).</p>
+      <span class="n">1</span><p><b>Соединяй только точки одной грани.</b> Отрезок между ними — сторона сечения. Точки разных граней не соединяй: такой отрезок идёт внутри фигуры.</p>
+      <span class="n">2</span><p><b>Параллельные грани режутся параллельно.</b> Нашёл сторону в одной грани — в параллельной грани проводи ей параллельную.</p>
+      <span class="n">3</span><p><b>Пересекай только прямые одной плоскости.</b> На рисунке «пересекаются» почти любые линии, но в пространстве они могут скрещиваться.</p>
     </div>
   </div>
 
   <div class="card">
-    <h2>Метод следов — когда соединять нечего</h2>
-    <p>Часто данные точки лежат в разных гранях, и правило 1 сразу не срабатывает. Тогда ищут <b>след</b> — точку, где прямая сечения пересекает <i>продолжение</i> ребра.</p>
+    <h2>Какой приём выбрать</h2>
     <ol>
-      <li>Найдите две точки сечения в одной грани и проведите через них прямую.</li>
-      <li>Продлите ребро этой же грани до пересечения с этой прямой. Получится точка вне многогранника.</li>
-      <li>Эта точка лежит на ребре, а значит, и в плоскости <b>соседней</b> грани. Соедините её с точкой сечения, уже лежащей в той грани.</li>
-      <li>Новая прямая пересечёт рёбра соседней грани — это новые вершины сечения. Повторяйте, пока многоугольник не замкнётся.</li>
+      <li><b>Две точки в одной грани?</b> Соедини их.</li>
+      <li><b>Есть параллельная грань</b> с готовой стороной? Проведи параллельную через точку сечения в ней.</li>
+      <li><b>Ничего не подходит?</b> Продли ребро той же грани до пересечения с прямой сечения — это <b>след</b>. Он лежит и в соседней грани: соедини его с точкой сечения там.</li>
+      <li><b>Точка внутри грани</b> работает как точка на ребре: прямую через неё доводи до рёбер.</li>
+      <li><b>Следы не помогают?</b> Внутреннее проектирование: спроецируй точки на основание (в пирамиде — из вершины, в призме — вдоль боковых рёбер), найди там вспомогательную точку и подними её обратно.</li>
     </ol>
   </div>
 
   <div class="card">
-    <h2>Пример: куб, точки на двух вертикальных рёбрах и на основании</h2>
-    <div class="example">
-      <svg viewBox="0 0 240 220" role="img" aria-label="Схема метода следов на кубе">
-        <g fill="none" stroke="var(--ink)" stroke-width="1.4">
-          <path d="M40 190 L160 190 L210 150 M40 190 L40 70 L160 70 L210 30 L210 150 M160 190 L160 70 M40 70 L90 30 L210 30"/>
-        </g>
-        <g fill="none" stroke="var(--hidden)" stroke-width="1.2" stroke-dasharray="5 4">
-          <path d="M40 190 L90 150 L210 150 M90 150 L90 30"/>
-        </g>
-        <path d="M40 120 L160 150 L230 167" stroke="var(--line)" stroke-width="1.4" fill="none"/>
-        <path d="M160 190 L230 190" stroke="var(--hidden)" stroke-dasharray="3 3" fill="none"/>
-        <circle cx="40" cy="120" r="4" fill="var(--given)"/><circle cx="160" cy="150" r="4" fill="var(--given)"/>
-        <circle cx="222" cy="190" r="4" fill="var(--built)"/>
-        <g font-family="PT Serif, Georgia, serif" font-style="italic" font-size="14" fill="var(--ink)">
-          <text x="24" y="124">K</text><text x="166" y="146">L</text><text x="216" y="208">X</text>
-          <text x="28" y="204">A</text><text x="152" y="208">B</text>
-        </g>
-      </svg>
-      <div style="flex:1;min-width:220px">
-        <p><span class="math">K</span> и <span class="math">L</span> лежат в передней грани — соединяем. Прямая <span class="math">KL</span> не параллельна <span class="math">AB</span>, значит, пересекает её продолжение в точке <span class="math">X</span>.</p>
-        <p><span class="math">X</span> лежит в плоскости основания. Соединяем <span class="math">X</span> с данной точкой <span class="math">M</span> на ребре <span class="math">CD</span> и получаем новые вершины на рёбрах основания. В кубе ту же задачу можно решить и через параллельность граней — попробуйте оба способа.</p>
-        <button class="btn primary" id="btn-example">Решить этот пример в тренажёре</button>
-      </div>
-    </div>
+    <h2>Ступени Практики</h2>
+    <ol class="rules-stages">
+      <li><b>Одна параллельная</b> — приём параллельных граней один раз.</li>
+      <li><b>Несколько параллельных</b> — тот же приём по разным парам граней.</li>
+      <li><b>Один след</b> — продли ребро и перейди через след в соседнюю грань.</li>
+      <li><b>След и параллельность</b> — где можно, параллельная; где нельзя — след.</li>
+      <li><b>Несколько следов</b> — цепочка: каждый след открывает новую грань.</li>
+      <li><b>Точка в грани</b> — данные точки лежат внутри граней.</li>
+      <li><b>Внутреннее проектирование</b> — для случаев, когда следы не помогают.</li>
+    </ol>
   </div>
 
   <div class="card">
-    <h2>Типичные ошибки</h2>
+    <h2>Где легко ошибиться</h2>
     <ul>
-      <li>Соединять точки из разных граней. Такой отрезок идёт внутри тела.</li>
-      <li>Пересекать прямую сечения с ребром из другой грани. Если нажать в тренажёре на такое «пересечение», он скажет, что прямые скрещиваются.</li>
-      <li>Забывать про невидимые грани. Сторона сечения в задней грани рисуется пунктиром, но она есть.</li>
-      <li>Отмечать точку следа как вершину сечения. Следы лежат на продолжениях рёбер, вне многогранника.</li>
+      <li>Соединить точки из разных граней.</li>
+      <li>Отметить «пересечение» прямых из разных граней — они скрещиваются.</li>
+      <li>Посчитать след вершиной сечения: след лежит вне фигуры.</li>
+      <li>Забыть сторону в невидимой грани: её рисуют пунктиром, но она есть.</li>
+      <li>Сторон у сечения не больше, чем граней у фигуры.</li>
     </ul>
   </div>
 </section>
 </main>
 
-<script src="js/lessons.js?v=88"></script>
-<script src="js/bank.js?v=88"></script>
-<script src="js/core.js?v=88"></script>
-<script src="js/parse.js?v=88"></script>
-<script src="js/ocr.js?v=88"></script>
-<script src="js/app.js?v=88"></script>
+<script src="js/lessons.js?v=89"></script>
+<script src="js/bank.js?v=89"></script>
+<script src="js/core.js?v=89"></script>
+<script src="js/parse.js?v=89"></script>
+<script src="js/ocr.js?v=89"></script>
+<script src="js/app.js?v=89"></script>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 </body>
 </html>

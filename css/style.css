@@ -918,3 +918,10 @@ html{touch-action:manipulation}
 .stage[aria-pressed="true"]{border-color:var(--section);background:color-mix(in srgb,var(--section) 7%,var(--paper))}
 .stage[aria-pressed="true"]>b{background:var(--section);color:#fff}
 .stage:disabled{opacity:.45;cursor:default}
+/* шпаргалка «Правила» (бывшая вкладка «Теория») — лист поверх экрана */
+.theory.rules{position:fixed;inset:0;z-index:80;max-width:none;margin:0;overflow-y:auto;background:var(--paper);padding-top:max(12px,env(safe-area-inset-top,0px))}
+.theory.rules>*{width:100%;max-width:720px;margin-inline:auto}
+.rules-head{position:sticky;top:-12px;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;background:var(--paper)}
+.rules-head h1{margin:0;font-size:24px}
+.rules-head .btn{min-height:44px}
+.rules-stages li::marker{font-weight:700;color:var(--section)}

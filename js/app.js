@@ -1948,9 +1948,9 @@ function goSolve(){
 const setTopH=()=>document.documentElement.style.setProperty('--toph',document.querySelector('.top').offsetHeight+'px');
 addEventListener('resize',setTopH);
 function showView(v){
-  $('view-learn').hidden=v!=='learn';$('view-train').hidden=v!=='train';$('view-theory').hidden=v!=='theory';$('view-solve').hidden=v!=='solve';
+  $('view-learn').hidden=v!=='learn';$('view-train').hidden=v!=='train';$('view-theory').hidden=true;$('view-solve').hidden=v!=='solve';
   const tab=v==='train'?(lesson?'learn':walk||ownTask?'solve':'train'):v;
-  ['learn','train','solve','theory'].forEach(t=>$('tab-'+t).setAttribute('aria-pressed',tab===t));
+  ['learn','train','solve'].forEach(t=>$('tab-'+t).setAttribute('aria-pressed',tab===t));
   // practice-only controls
   const practice=v==='train'&&!lesson&&!walk&&!ownTask;
   $('mode-seg').hidden=$('btn-menu').hidden=!practice;
@@ -2021,7 +2021,7 @@ function goPractice(){
 }
 function route(){
   const h=location.hash,m=h.match(/^#lesson-(\d+)$/);
-  if(h==='#theory'){showView('theory');return;}
+  if(h==='#theory'){openRules();return;}
   if(h==='#solve'){goSolve();return;}
   if(h==='#solve-try'){if(ownTask){showView('train');renderAll();}else goSolve();return;}
   if(h==='#solve-run'){if(walk){showView('train');renderAll();}else goSolve();return;}
@@ -2033,7 +2033,12 @@ function route(){
 }
 $('tab-learn').onclick=()=>{location.hash='learn';};
 $('tab-train').onclick=goPractice;
-$('tab-theory').onclick=()=>{location.hash='theory';};
+// шпаргалка «Правила» — поверх задачи или урока, без отдельной вкладки
+function openRules(){const r=$('view-theory');r.hidden=false;r.scrollTop=0;$('rules-close').focus();}
+function closeRules(){$('view-theory').hidden=true;if(location.hash==='#theory')history.replaceState(null,'',location.pathname+location.search);}
+$('btn-rules').onclick=()=>{closeMore();openRules();};
+$('rules-close').onclick=closeRules;
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('view-theory').hidden)closeRules();});
 // the tab returns to an unfinished walkthrough or own attempt instead of throwing it away
 $('tab-solve').onclick=()=>{location.hash=walk?'solve-run':ownTask?'solve-try':'solve';};
 window.addEventListener('hashchange',route);
