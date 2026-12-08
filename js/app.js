@@ -11,6 +11,19 @@ let solidKey=store.get('sech-solid','cube'),level=+store.get('sech-level','1'),p
 let mode=store.get('sech-mode','guide');
 let st=null,sel=null,undo=[],stepsDone=0,totalSteps=0,expected=null,hintHL=null,solved=false,revealed=false;
 let yaw=VIEW0.yaw,pitch=VIEW0.pitch,zoom=1,hover=null,mouse=null;
+// Motion: the drawing chases the finger (tYaw/tPitch) a little behind, keeps turning after a flick
+// and slows down; while held it steps back a bit («lifted») and settles when let go.
+// morph: 0 = the textbook view at rest, 1 = a plain 3D view once the student turns the solid.
+let tYaw=yaw,tPitch=pitch,vYaw=0,vPitch=0,morph=0,morphT=0,lift=1,liftT=1,lastMv=null;
+const YO=-0.5,PO=0.36;
+function setView0(){yaw=tYaw=VIEW0.yaw;pitch=tPitch=VIEW0.pitch;vYaw=vPitch=0;morph=morphT=0;lift=liftT=1;}
+function stepMotion(){
+  if(!down||!down.moved){if(Math.abs(vYaw)+Math.abs(vPitch)>1e-4){tYaw+=vYaw;tPitch=Math.max(-1.3,Math.min(1.3,tPitch+vPitch));vYaw*=0.92;vPitch*=0.92;}else vYaw=vPitch=0;}
+  const k=MOTION?0.28:1;let moving=false;
+  const go=(v,t,e)=>{const d=t-v;if(Math.abs(d)>e){moving=true;return v+d*k;}return t;};
+  yaw=go(yaw,tYaw,1e-4);pitch=go(pitch,tPitch,1e-4);morph=go(morph,morphT,2e-3);lift=go(lift,liftT,1e-3);
+  return moving||Math.abs(vYaw)+Math.abs(vPitch)>1e-4;
+}
 let screenLines=[],screenPts=[],hoverCross=null,screenCands=[],cands=[];
 let fitSc=null,fitCy=0,fitW=0,fitH=0,fitAnim=false;
 // construction animations: lines draw themselves, points pop, the section fills in
@@ -50,7 +63,7 @@ const lessonsDone=()=>Object.keys(prog).filter(i=>prog[i].done||prog[i].tested).
 function loadTask(given){
   st=newState(customSolid||SOLIDS[solidKey],given);
   sel=null;undo=[];stepsDone=0;hintHL=null;solved=false;revealed=false;
-  yaw=VIEW0.yaw;pitch=VIEW0.pitch;zoom=1;fitSc=null;labels={};extBorn={};secShown=false;
+  setView0();zoom=1;fitSc=null;labels={};extBorn={};secShown=false;
   setFeedback('',mode==='guide'?'':'Строй сечение сам. Когда найдёшь все вершины, оно закрасится.');
   recompute();renderAll();
 }
@@ -376,7 +389,8 @@ function renderAll(){
 
 // ---------- drawing ----------
 function rot(p){
-  const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
+  const Y=yaw+morph*YO,Pt=pitch+morph*PO;
+  const cy=Math.cos(Y),sy=Math.sin(Y),cp=Math.cos(Pt),sp=Math.sin(Pt);
   const x1=cy*p[0]+sy*p[2],z1=-sy*p[0]+cy*p[2];
   return [x1,cp*p[1]-sp*z1,sp*p[1]+cp*z1];
 }
@@ -463,10 +477,11 @@ function drawNow(){
     if(Math.abs(fitCy-cyT)>0.5){fitCy+=(cyT-fitCy)*0.15;moving=true;}else fitCy=cyT;
     if(moving)draw();
   }
-  const sc=fitSc*zoom;
+  const motionOn=stepMotion();
+  const sc=fitSc*zoom*lift;
   // the textbook projection (фронтальная диметрия): the front face is drawn true, depth goes up and
   // to the right at 45° and is halved. It is parallel, so parallel edges stay parallel.
-  const OB=0.5*Math.SQRT1_2,ob=r=>[r[0]-OB*r[2],r[1]-OB*r[2]];
+  const OB=0.5*Math.SQRT1_2*(1-morph),ob=r=>[r[0]-OB*r[2],r[1]-OB*r[2]];
   const c0=ob(rot(S.center)),mx=c0[0],my=c0[1],cyS=fitCy;
   const P=p=>{const r=ob(rot(p));return [W/2+(r[0]-mx)*sc,cyS-(r[1]-my)*sc];};
   const seg=(a,b)=>{ctx.beginPath();ctx.moveTo(...P(a));ctx.lineTo(...P(b));ctx.stroke();};
@@ -612,7 +627,7 @@ function drawNow(){
     const col=q.kind==='vertex'?C.ink:q.kind==='given'?C.given:C.built;
     drawLabel(q.name,pos.x,pos.y,truthIdx.has(i)?C.section:col,C.paper);
   }
-  if(labMoving||animating)draw();
+  if(labMoving||animating||motionOn)draw();
   if(mouse&&(hoverCross||(hover&&hover.t==='l'))){
     let txt;
     if(hoverCross)txt=`${lname(st.lines[hoverCross.pair[0]])} и ${lname(st.lines[hoverCross.pair[1]])} — нажми, чтобы отметить пересечение`;
@@ -649,7 +664,7 @@ function setZoom(z){zoom=Math.max(0.4,Math.min(3.5,z));draw();}
 cv.addEventListener('pointerdown',e=>{
   cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.offsetX,y:e.offsetY});
   if(ptrs.size===2){pinch={d0:ptrDist(),z0:zoom};down=null;return;}
-  down={x:e.offsetX,y:e.offsetY,yaw,pitch,moved:false,touch:e.pointerType!=='mouse'};
+  down={x:e.offsetX,y:e.offsetY,yaw:tYaw,pitch:tPitch,moved:false,touch:e.pointerType!=='mouse'};vYaw=vPitch=0;lastMv=null;
 });
 cv.addEventListener('pointermove',e=>{
   if(ptrs.has(e.pointerId))ptrs.set(e.pointerId,{x:e.offsetX,y:e.offsetY});
@@ -658,7 +673,13 @@ cv.addEventListener('pointermove',e=>{
   if(down){
     const dx=e.offsetX-down.x,dy=e.offsetY-down.y;
     if(Math.hypot(dx,dy)>(down.touch?8:5))down.moved=true;
-    if(down.moved){const k=0.006*cfg.sens;yaw=down.yaw+dx*k;pitch=Math.max(-1.3,Math.min(1.3,down.pitch+(cfg.invY?-1:1)*dy*k));cv.style.cursor='grabbing';draw();}
+    if(down.moved){
+      const k=0.006*cfg.sens,ny=down.yaw+dx*k,np=Math.max(-1.3,Math.min(1.3,down.pitch+(cfg.invY?-1:1)*dy*k));
+      const now=performance.now();
+      if(lastMv){const dt=Math.max(8,now-lastMv.t);vYaw=(ny-lastMv.y)/dt*16;vPitch=(np-lastMv.p)/dt*16;}
+      lastMv={t:now,y:ny,p:np};
+      tYaw=ny;tPitch=np;morphT=1;liftT=0.93;cv.style.cursor='grabbing';draw();
+    }
     return;
   }
   const h=hitTest(e.offsetX,e.offsetY,false);
@@ -674,10 +695,11 @@ cv.addEventListener('pointerup',e=>{
   if(pinch){if(ptrs.size<2)pinch=null;down=null;return;}
   if(!down)return;cv.style.cursor='';
   if(!down.moved)onTap(hitTest(e.offsetX,e.offsetY,down.touch),e.offsetX,e.offsetY,down.touch);
-  else if(Math.abs(yaw-down.yaw)+Math.abs(pitch-down.pitch)>0.5)lessonCheck('rotate');
+  else if(Math.abs(tYaw-down.yaw)+Math.abs(tPitch-down.pitch)>0.5)lessonCheck('rotate');
+  if(down.moved){liftT=1;if(!lastMv||performance.now()-lastMv.t>90)vYaw=vPitch=0;draw();}
   down=null;
 });
-cv.addEventListener('pointercancel',e=>{ptrs.delete(e.pointerId);down=null;if(ptrs.size<2)pinch=null;});
+cv.addEventListener('pointercancel',e=>{ptrs.delete(e.pointerId);down=null;liftT=1;if(ptrs.size<2)pinch=null;});
 cv.addEventListener('pointerleave',()=>{mouse=null;if(hover||hoverCross){hover=null;hoverCross=null;draw();}});
 cv.addEventListener('wheel',e=>{e.preventDefault();setZoom(zoom*Math.exp(-e.deltaY*0.0015));},{passive:false});
 // some phone browsers still scroll the page under a canvas with touch-action:none, so block it explicitly
@@ -687,7 +709,7 @@ cv.addEventListener('wheel',e=>{e.preventDefault();setZoom(zoom*Math.exp(-e.delt
 // ---------- controls ----------
 $('btn-zin').onclick=()=>setZoom(zoom*1.25);
 $('btn-zout').onclick=()=>setZoom(zoom/1.25);
-$('btn-view').onclick=()=>{yaw=VIEW0.yaw;pitch=VIEW0.pitch;zoom=1;draw();};
+$('btn-view').onclick=()=>{tYaw=VIEW0.yaw;tPitch=VIEW0.pitch;vYaw=vPitch=0;morphT=0;zoom=1;draw();};
 $('btn-undo').onclick=doUndo;
 // the hint is shown in the goal bar, right where the student is already looking
 $('btn-hint').onclick=()=>{
@@ -829,11 +851,11 @@ function showTour(i){
   $('tour-next').textContent=i===TOUR.length-1?'Начать':'Далее';
   // on the first card the real drawing slowly turns behind it
   cancelAnimationFrame(tourRaf);
-  if(i===0&&!reduceMotion){const spin=()=>{yaw+=0.005;drawNow();tourRaf=requestAnimationFrame(spin);};tourRaf=requestAnimationFrame(spin);}
+  if(i===0&&!reduceMotion){const spin=()=>{morph=morphT=1;tYaw+=0.005;yaw=tYaw;drawNow();tourRaf=requestAnimationFrame(spin);};tourRaf=requestAnimationFrame(spin);}
 }
 function closeTour(){
   cancelAnimationFrame(tourRaf);$('tour').hidden=true;tourStep=-1;store.set('sech-tour-done','1');
-  yaw=VIEW0.yaw;pitch=VIEW0.pitch;draw();
+  setView0();draw();
 }
 $('tour-next').onclick=()=>tourStep<TOUR.length-1?showTour(tourStep+1):closeTour();
 $('tour-skip').onclick=closeTour;
@@ -1200,7 +1222,7 @@ function startWalk(b){
   walk={title:b.title||b.solid.def.title,solid:b.solid,given:b.st.given,acts:b.solvable?walkActions(b.st):null,k:0,turned:b.turned};
   walk.solvable=!!walk.acts;
   lesson=null;customSolid=null;
-  yaw=VIEW0.yaw;pitch=VIEW0.pitch;zoom=1;fitSc=null;labels={};extBorn={};secShown=false;
+  setView0();zoom=1;fitSc=null;labels={};extBorn={};secShown=false;
   walkGo(walk.solvable?0:-1,false);
   if(location.hash!=='#solve-run')history.pushState(null,'','#solve-run');
   showView('train');
