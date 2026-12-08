@@ -21,7 +21,7 @@ function normalize(raw){
     if(tok.length===1&&LOOK[tok]&&/^ [а-я]/.test(after)&&/(^|[.!?]\s*)$/.test(before))return m;
     if(/[А-Я]/.test(tok)&&!/^[АВСЕНКМОРТХУГП][АВСЕНКМОРТХУГПA-Z0-9']*$|^[A-Z][АВСЕНКМОРТХУГПA-Z0-9']*$/.test(tok))return m; // a real Russian word in capitals
     // OCR confusions inside letter groups: index 1 read as I, l or П (AAI, ААП → AA1), L read as Г (ГС → LC)
-    let x=tok.replace(/(?<=[A-ZА-Я])[IlП|](?=[A-ZА-Я]|$)/g,'1');
+    let x=tok.replace(/(?<=[A-ZА-Я])[IlП|](?=[A-ZА-Я0-9]|$)/g,'1').replace(/11/g,'1');
     if(x.length>1)x=x.replace(/Г/g,'L');
     return pre+x.replace(/[А-Я]/g,c=>LOOK[c]||c).replace(/'/g,'1');
   });
@@ -163,6 +163,10 @@ function parseTask(raw){
             if(mm){const d=num(mm[1]);if(d>0&&d<edgeLen)return {name:X,kind:'edge',a,b,p:d,q:edgeLen-d};}
           }
         }
+        // a garbled ratio right after the edge («на ребре BC, ВГ: С = 1 : 2»): the numbers are usually intact
+        const tail=t.slice(m.index+m[0].length).split(/[.;]|[Тт]очк/)[0];
+        const rr=tail.length<40&&tail.match(/=\s*(\d+(?:[.,]\d+)?):(\d+(?:[.,]\d+)?)/);
+        if(rr){soft.push(`Отношение для ${X} прочитал неуверенно: ${e[0]}${X} : ${X}${e[1]} = ${rr[1]} : ${rr[2]}. Проверь.`);return {name:X,kind:'edge',a:e[0],b:e[1],p:num(rr[1]),q:num(rr[2])};}
         issues.push(`Не нашёл, в каком отношении ${X} делит ${e[0]}${e[1]}, — поставил середину. Проверь.`);
         return {name:X,kind:'edge',a:e[0],b:e[1],p:1,q:1,guess:true};
       }
