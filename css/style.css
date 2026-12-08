@@ -756,3 +756,16 @@ html{touch-action:manipulation}
   body.in-train .top .logo{display:none!important}
   body.in-train .top{padding-block:6px}
 }
+@media (max-width:760px){
+  /* задача: разделы остаются под пальцем, но тонкой полосой — только значки */
+  body.in-train:not(.focus) #nav-seg{display:flex;padding:2px 6px calc(2px + env(safe-area-inset-bottom,0px))}
+  body.in-train:not(.focus) #nav-seg button{min-height:42px;padding:4px 2px}
+  body.in-train:not(.focus) #nav-seg span{display:none}
+  body.in-train:not(.focus) #nav-seg .nav-ic{width:23px;height:23px}
+  body.in-train:not(.focus) #nav-seg button[aria-pressed="true"] .nav-ic{stroke-width:2.1}
+  body.in-train:not(.focus){padding-bottom:calc(47px + env(safe-area-inset-bottom,0px))}
+  body.in-train:not(.focus) .sheet{height:calc(100svh - var(--toph,60px) - 47px - env(safe-area-inset-bottom,0px))}
+  /* «Обучение» во вкладках и есть главная — стрелка не нужна */
+  body.in-train:not(.focus) #btn-home{display:none}
+}
+@media (max-width:760px){body.in-train:not(.focus) .top .logo{display:flex!important}}
