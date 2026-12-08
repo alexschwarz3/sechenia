@@ -885,3 +885,6 @@ html{touch-action:manipulation}
 .exam-body b{display:block;font-size:17px}.exam-body small{display:block;color:var(--muted);font-size:13px;line-height:1.35;margin-top:2px}
 .exam-card .btn{grid-column:1/-1;min-height:44px}
 @media (min-width:761px){.learn .exam-card{max-width:640px}}
+/* лента достижений: при прилипании карточка встаёт по отступу страницы, а не к краю экрана */
+.badges{scroll-padding-inline:16px}
+.badge{justify-content:flex-start}
