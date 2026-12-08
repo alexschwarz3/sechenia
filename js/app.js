@@ -157,7 +157,20 @@ function toggleExt(li){
 }
 function onTap(hit,x,y,touch){
   hover=null;hoverCross=null;
-  const cr=crossingAt(x,y,touch?18:11);
+  // in a lesson, steps without construction do not build anything on the drawing
+  const ls=curStep();
+  if(lesson&&(lesson.finished||lesson.pending||(ls&&['choice','theory','look','rotate','number'].includes(ls.type)))){
+    if(ls&&ls.type==='choice'){setFeedback('','Выбери ответ на панели внизу.');renderAll();}
+    return;
+  }
+  if(ls&&(ls.type==='vertex'||ls.type==='edge')){
+    if(!hit)return;
+  }else if(ls&&ls.type==='skew'){
+    const c=crossingAt(x,y,touch?18:11);
+    if(c)return tapCrossing(c);
+    setFeedback('','Нажми туда, где две линии на рисунке пересекаются.');return renderAll();
+  }
+  const cr=ls&&(ls.type==='vertex'||ls.type==='edge')?null:crossingAt(x,y,touch?18:11);
   if(cr){
     const pd=hit&&hit.t==='p'?Math.hypot(screenPts[hit.i].x-x,screenPts[hit.i].y-y):Infinity;
     if(cr.d<pd)return tapCrossing(cr);
@@ -204,7 +217,7 @@ function polyTitle(){
 function renderPanel(){
   if(lesson)return renderLessonPanel();
   $('task-plane').hidden=false;$('btn-cond').hidden=false;
-  $('goal-choices').hidden=true;$('btn-demo').hidden=$('btn-skip').hidden=$('btn-continue').hidden=true;$('btn-step').hidden=false;$('goal-actions').classList.remove('idle');renderSlide(null);
+  $('goal-choices').hidden=true;$('btn-demo').hidden=$('btn-skip').hidden=$('btn-continue').hidden=true;$('btn-step').hidden=false;$('goal-actions').classList.remove('idle');$('goal-actions').closest('.goalbar').classList.remove('compact');renderSlide(null);
   $('eyebrow-task').textContent='Задача';$('btn-next').textContent='Следующая задача';
   $('solid-title').textContent=(presetTitle?presetTitle+' · ':'')+fmt(SOLID_DEFS[solidKey].title);
   $('givens').innerHTML=st.given.map(g=>`<span class="math"><b>${g.name}</b> ${esc(ratioText(g))}</span>`).join('');
@@ -239,7 +252,7 @@ const TIP={line:'Нажми одну точку, потом другую.',cross
 function renderLessonPanel(){
   const d=lesson.def,n=d.steps.length,x=curStep(),hideG=givensHidden();
   const kind=lesson.placement?'test':lesson.review?'review':'lesson';
-  $('eyebrow-task').textContent=kind==='test'?'Определяем уровень':kind==='review'?'Повторение с перерывами':`Уровень ${d.level} · ${LEVELS[d.level].title}`;
+  $('eyebrow-task').textContent=kind==='test'?'Определяем уровень':kind==='review'?'Повторение с перерывами':`Тема ${d.level+1} · ${LEVELS[d.level].title}`;
   $('solid-title').textContent=kind==='lesson'?`Урок ${lesson.i+1}. ${d.title}`:d.title;
   $('givens').innerHTML=hideG?'':st.given.map(g=>`<span class="math"><b>${g.name}</b> ${esc(ratioText(g))}</span>`).join('');
   $('task-plane').hidden=hideG;
@@ -269,13 +282,17 @@ function renderLessonPanel(){
   const ch=$('goal-choices');
   if(x&&x.type==='choice'){
     ch.hidden=false;
-    const why=fb.kind==='err'?`<p class="choice-why">${esc(fb.text)}</p>`:'';
+    // both verdicts are shown above the options; the bar keeps one fixed line, so nothing moves
+    const why=(fb.kind==='err'||fb.kind==='ok')&&fb.text?`<p class="choice-why${fb.kind==='ok'?' ok':''}">${esc(fb.text)}</p>`:'';
     const ans=lesson.answered;
     ch.innerHTML=why+x.options.map((o,k)=>{
       const cls=ans?(k===x.correct?' is-right':k===ans.k?' is-wrong':' is-other'):'';
-      return `<button class="choice-btn${cls}" data-k="${k}"${ans||(lesson.tried||[]).includes(k)?' disabled':''}>${esc(o.t)}</button>`;}).join('');
-    if(why)f.textContent='';
+      return `<button class="choice-btn${cls}" data-k="${k}"${ans||(lesson.tried||[]).includes(k)?' disabled':''}>${esc(o.t)}</button>`;}).join('')
+      // «Дальше» lives in the answer panel, so the bar above the drawing keeps its height
+      +(ans?'<button class="btn primary choice-next" id="choice-next">Дальше ▸</button>':'');
+    f.className='goal-fb tip';f.textContent=lesson.answered?'Нажми «Дальше», когда прочитаешь.':'Выбери ответ на панели внизу.';
     ch.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>handleChoice(+b.dataset.k));
+    const nx=ch.querySelector('#choice-next');if(nx)nx.onclick=()=>advanceStep(true);
   }else if(x&&x.type==='number'&&!lesson.pending){
     ch.hidden=false;
     if(!ch.querySelector('form')){
@@ -287,11 +304,12 @@ function renderLessonPanel(){
   const watching=x&&x.type==='demo';
   const reading=x&&(x.type==='theory'||x.type==='look');
   $('btn-hint').hidden=!busy||kind==='test'||!x||x.type==='choice'||watching||reading;
-  $('btn-undo').hidden=!busy||!x||x.type==='choice'||watching||reading;
+  $('btn-undo').hidden=!busy||!x||['choice','rotate','vertex','edge','skew','number'].includes(x.type)||watching||reading;
   $('btn-continue').hidden=!(busy&&reading);
   // on a question the buttons row keeps its place but is not shown
-  $('goal-actions').classList.toggle('idle',!!(busy&&x&&x.type==='choice'&&!lesson.answered));
-  if(lesson.def.quiz&&lesson.answered&&busy)$('btn-continue').hidden=false;
+  $('goal-actions').classList.toggle('idle',!!(busy&&x&&x.type==='choice'));
+  // nothing gets built on these steps, so the bar may follow its text instead of a fixed height
+  $('goal-actions').closest('.goalbar').classList.toggle('compact',!!(x&&['choice','theory','look','rotate','vertex','edge','skew','number'].includes(x.type))||lesson.finished);
   $('btn-demo').hidden=!(busy&&x&&x.type==='demo');
   $('btn-skip').hidden=!(busy&&kind==='test');
   $('btn-step').hidden=kind==='test';
@@ -627,7 +645,7 @@ function renderSlide(x){
   el.scrollTop=0;
 }
 $('slide-next').onclick=()=>lessonCheck('continue');
-$('btn-continue').onclick=()=>{if(lesson&&lesson.def.quiz&&lesson.answered)return advanceStep(true);lessonCheck('continue');};
+$('btn-continue').onclick=()=>{if(lesson&&lesson.answered)return advanceStep(true);lessonCheck('continue');};
 $('btn-skip').onclick=()=>{if(lesson&&lesson.placement&&!lesson.finished)advanceStep(false);};
 $('btn-cond').onclick=()=>{const c=$('cond');c.hidden=!c.hidden;$('btn-cond').setAttribute('aria-expanded',!c.hidden);$('btn-cond').textContent=c.hidden?'Условие ▾':'Условие ▴';};
 document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{mode=b.dataset.mode;store.set('sech-mode',mode);setFeedback('',mode==='guide'?'Режим по шагам: на каждом шаге — одна подсказка-цель.':'Свободный режим: строй как хочешь, проверка автоматическая.');renderAll();});
@@ -770,6 +788,7 @@ function advanceStep(passed){
   if(SECTION_STEPS.includes(x.type)&&passed)lesson.secDone=true;
   hintHL=null;sel=null;
   setFeedback(passed?'ok':'',lesson.placement?(passed?'Ответ принят.':'Пропущено.'):(x.ok||'Верно!'));
+  if(['choice','look','theory'].includes(x.type)&&!lesson.placement)setFeedback('','');
   lesson.step++;
   if(lesson.step>=lesson.def.steps.length)return finishLesson();
   const next=lesson.def.steps[lesson.step];
@@ -840,7 +859,7 @@ function startLesson(i,withIntro=true){
   const base=LESSONS[i],def=base.quiz?{...base,steps:buildQuiz(base)}:base;
   beginRun({i,def,step:0,finished:false,secDone:false,results:[]},def.given,'#lesson-'+(i+1));
   if(withIntro)showCard({
-    count:`Уровень ${def.level} · ${LEVELS[def.level].title} · урок ${i+1} из ${LESSONS.length}`,title:def.title,paras:def.intro,
+    count:`Тема ${def.level+1} · ${LEVELS[def.level].title} · урок ${i+1} из ${LESSONS.length}`,title:def.title,paras:def.intro,
     go:'Начать урок',alt:'К урокам',onAlt:goLearn
   });
 }
@@ -882,7 +901,7 @@ function handleChoice(k){
     setFeedback(ok?'ok':'err',ok?`Верно. ${why}`.trim():`Неверно. Правильный ответ: «${right}». ${why}`.trim());
     return renderAll();
   }
-  if(k===x.correct)return advanceStep(true);
+  if(k===x.correct){lesson.answered={k,ok:true};setFeedback('ok',('Верно! '+(x.ok&&x.ok!=='Верно.'&&x.ok!=='Да.'?x.ok:(x.options[k].why||''))).trim());return renderAll();}
   (lesson.tried=lesson.tried||[]).push(k);stepHelp=true;
   setFeedback('err',(x.options[k].why||'Не совсем.')+' Попробуй ещё раз.');renderAll();
 }

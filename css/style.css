@@ -339,3 +339,11 @@ details.help ul{margin:8px 0 0;padding-left:18px;display:flex;flex-direction:col
 .num-form .btn{min-height:46px}
 .num-help{grid-column:1/-1;margin:0;color:var(--muted);font-size:12.5px}
 .choice-btn.is-other{text-decoration:none;opacity:.5}
+
+/* goal bar on steps without construction: as tall as its text, no empty band */
+.goalbar.compact{height:auto}
+.goalbar.compact .goal-main{height:auto;max-height:180px}
+.goalbar.compact .goal-actions.idle{display:none}
+.goalbar.compact .goal-fb:empty{display:none}
+.choice-next{grid-column:1/-1;justify-self:end;min-height:44px;min-width:140px}
+.choice-why.ok{color:var(--ok)}
