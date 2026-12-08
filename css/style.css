@@ -625,3 +625,15 @@ html{touch-action:manipulation}
 .sf-body{display:flex;flex-direction:column;gap:12px;padding:0 16px 16px;border-top:1px solid var(--border);padding-top:14px}
 .sf-body[hidden]{display:none}
 .solve-head{max-width:760px}
+/* framing the condition on a photo */
+.crop-wrap{display:flex;flex-direction:column;gap:10px}
+.crop-wrap[hidden]{display:none}
+.crop-stage{position:relative;align-self:flex-start;max-width:100%;touch-action:none;user-select:none;-webkit-user-select:none;line-height:0;cursor:crosshair}
+.crop-stage img{display:block;max-width:100%;max-height:440px;border-radius:6px}
+.crop-box{position:absolute;border:2px solid var(--section);box-shadow:0 0 0 9999px rgba(0,0,0,.45);cursor:move;border-radius:2px}
+.crop-stage{overflow:hidden;border-radius:6px}
+.crop-box i{position:absolute;width:26px;height:26px;border:3px solid var(--section);background:transparent}
+.crop-box i[data-h="nw"]{left:-4px;top:-4px;border-right:0;border-bottom:0;cursor:nwse-resize}
+.crop-box i[data-h="ne"]{right:-4px;top:-4px;border-left:0;border-bottom:0;cursor:nesw-resize}
+.crop-box i[data-h="sw"]{left:-4px;bottom:-4px;border-right:0;border-top:0;cursor:nesw-resize}
+.crop-box i[data-h="se"]{right:-4px;bottom:-4px;border-left:0;border-top:0;cursor:nwse-resize}

@@ -1305,7 +1305,7 @@ $('solve-read').onclick=()=>{
   const r=parseTask(raw);
   if(r.solid){form.solid=r.solid;form.labels=r.labels;}
   if(r.points.length===3)form.points=r.points.map(p=>({...p}));
-  formIssues=r.issues;
+  formIssues=[...r.issues,...(r.soft||[])];
   renderSummary();
   const sure=r.solid&&r.points.length===3&&!r.issues.length;
   if(sure){setSolveStatus('');if(tryStart())return;}
@@ -1315,34 +1315,95 @@ $('solve-read').onclick=()=>{
 };
 $('sf-go').onclick=()=>tryStart();
 function setSolveStatus(t,err){const s=$('solve-status');s.textContent=t;s.classList.toggle('err',!!err);}
-// photo → text, right in the browser (Tesseract.js, loaded on first use)
+// photo → text, right in the browser (Tesseract.js, loaded on first use).
+// The student frames only the condition: the rest of a photo (desk, page edges, pictures) only adds junk.
 const loadScript=src=>new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error('load'));document.head.appendChild(s);});
-function photoCanvas(img){
-  // large photos are scaled down and turned grey: faster and reads better
-  const k=Math.min(1,2200/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement('canvas');
-  c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);
-  const g=c.getContext('2d');g.filter='grayscale(1) contrast(1.25)';g.drawImage(img,0,0,c.width,c.height);return c;
+let crop={x:.04,y:.04,w:.92,h:.92};
+function drawCropBox(){const b=$('crop-box');b.style.left=crop.x*100+'%';b.style.top=crop.y*100+'%';b.style.width=crop.w*100+'%';b.style.height=crop.h*100+'%';}
+{
+  let drag=null;
+  const stage=$('crop-stage');
+  stage.addEventListener('pointerdown',e=>{
+    const r=stage.getBoundingClientRect(),fx=(e.clientX-r.left)/r.width,fy=(e.clientY-r.top)/r.height;
+    const h=e.target.dataset&&e.target.dataset.h;
+    const inside=fx>crop.x&&fx<crop.x+crop.w&&fy>crop.y&&fy<crop.y+crop.h;
+    // a handle resizes, inside moves, outside draws a new frame from that point
+    drag={h:h||(inside?'move':'new'),fx,fy,c:{...crop}};
+    if(drag.h==='new'){crop={x:fx,y:fy,w:.001,h:.001};drag={h:'se',fx,fy,c:{...crop}};}
+    stage.setPointerCapture(e.pointerId);e.preventDefault();
+  });
+  stage.addEventListener('pointermove',e=>{
+    if(!drag)return;
+    const r=stage.getBoundingClientRect(),fx=Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)),fy=Math.min(1,Math.max(0,(e.clientY-r.top)/r.height));
+    const c=drag.c,dx=fx-drag.fx,dy=fy-drag.fy;
+    if(drag.h==='move'){crop.x=Math.min(1-c.w,Math.max(0,c.x+dx));crop.y=Math.min(1-c.h,Math.max(0,c.y+dy));}
+    else{
+      let x0=c.x,y0=c.y,x1=c.x+c.w,y1=c.y+c.h;
+      if(drag.h.includes('w'))x0=c.x+dx;if(drag.h.includes('e'))x1=c.x+c.w+dx;
+      if(drag.h.includes('n'))y0=c.y+dy;if(drag.h.includes('s'))y1=c.y+c.h+dy;
+      crop={x:Math.max(0,Math.min(x0,x1)),y:Math.max(0,Math.min(y0,y1)),w:Math.min(1,Math.abs(x1-x0)),h:Math.min(1,Math.abs(y1-y0))};
+    }
+    drawCropBox();
+  });
+  const end=()=>{if(drag&&(crop.w<.03||crop.h<.02))crop={x:.04,y:.04,w:.92,h:.92};drag=null;drawCropBox();};
+  stage.addEventListener('pointerup',end);stage.addEventListener('pointercancel',end);
+}
+// the framed part, enlarged so small print reads, grey and contrasty
+function cropCanvas(img){
+  const W=img.naturalWidth,H=img.naturalHeight,sx=crop.x*W,sy=crop.y*H,sw=Math.max(1,crop.w*W),sh=Math.max(1,crop.h*H);
+  const k=Math.min(4,Math.max(1,1800/sw),3000/Math.max(sw,sh)),c=document.createElement('canvas');
+  c.width=Math.round(sw*k);c.height=Math.round(sh*k);
+  const g=c.getContext('2d');g.imageSmoothingQuality='high';g.filter='grayscale(1) contrast(1.4) brightness(1.05)';
+  g.drawImage(img,sx,sy,sw,sh,0,0,c.width,c.height);return c;
+}
+// keep only what looks like text of a task: confident lines, mostly letters and digits
+const OCR_OK=/[А-Яа-яЁёA-Za-z0-9.,:;()=\-—–+/∈₁′' ]/;
+function cleanOcr(data){
+  let lines=data.lines;
+  if(!lines&&data.blocks)lines=data.blocks.flatMap(b=>(b.paragraphs||[]).flatMap(p=>p.lines||[]));
+  const src=lines&&lines.length?lines:(data.text||'').split('\n').map(t=>({text:t,confidence:70}));
+  const out=[];
+  for(const l of src){
+    let t=(l.text||'').replace(/\s+/g,' ').trim();
+    if(!t)continue;
+    const good=[...t].filter(ch=>OCR_OK.test(ch)).length/t.length;
+    const words=t.split(' ').filter(w=>/[А-Яа-яЁё]{3,}|^[A-Z][A-Z0-9]{0,8}[.,:]?$|^\d+[:.,]?$/.test(w)).length;
+    if((l.confidence!=null&&l.confidence<45)||good<.85||words<Math.max(1,t.split(' ').length*.4))continue;
+    out.push([...t].filter(ch=>OCR_OK.test(ch)).join('').replace(/\s+/g,' ').trim());
+  }
+  return out.join(' ').replace(/-\s+(?=[а-я])/g,'').trim();
 }
 let ocrBusy=false;
 $('solve-photo-btn').onclick=()=>$('solve-photo').click();
 $('solve-photo').onchange=async e=>{
   const file=e.target.files&&e.target.files[0];e.target.value='';
-  if(!file||ocrBusy)return;
-  const url=URL.createObjectURL(file),img=$('solve-img');img.src=url;img.hidden=false;
-  ocrBusy=true;$('solve-photo-btn').disabled=true;
+  if(!file)return;
+  const img=$('solve-img');img.src=URL.createObjectURL(file);
+  try{await img.decode();}catch(err){setSolveStatus('Не получилось открыть фото.',true);return;}
+  crop={x:.04,y:.04,w:.92,h:.92};drawCropBox();
+  $('crop-wrap').hidden=false;$('crop-go').textContent='Распознать';
+  setSolveStatus('Обведи рамкой только текст условия и нажми «Распознать».');
+  $('crop-wrap').scrollIntoView({behavior:MOTION?'smooth':'auto',block:'nearest'});
+};
+$('crop-cancel').onclick=()=>{$('crop-wrap').hidden=true;setSolveStatus('');};
+$('crop-go').onclick=async()=>{
+  if(ocrBusy)return;
+  const img=$('solve-img');
+  ocrBusy=true;$('crop-go').disabled=true;$('solve-photo-btn').disabled=true;
   try{
-    await img.decode();
     if(!window.Tesseract){setSolveStatus('Загружаю распознавание текста — только в первый раз, несколько мегабайт…');await loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js');}
     setSolveStatus('Готовлюсь читать…');
     const w=await Tesseract.createWorker('rus+eng',1,{logger:m=>{if(m.status==='recognizing text')setSolveStatus(`Читаю текст… ${Math.round(m.progress*100)}%`);}});
-    const {data}=await w.recognize(photoCanvas(img));await w.terminate();
-    const text=(data.text||'').replace(/\n(?!\n)/g,' ').replace(/[ \t]+/g,' ').trim();
-    if(!text){setSolveStatus('Текст на фото не нашёлся. Сфотографируй ближе и ровнее или впиши условие руками.',true);return;}
+    await w.setParameters({preserve_interword_spaces:'1'});
+    const {data}=await w.recognize(cropCanvas(img));await w.terminate();
+    const text=cleanOcr(data);
+    $('crop-go').textContent='Распознать ещё раз';
+    if(text.length<15){setSolveStatus('Не вижу текста условия. Обведи рамкой поближе только текст или сфотографируй ближе и ровнее.',true);return;}
     $('solve-text').value=text;
-    setSolveStatus('Текст распознан — проверь его и поправь ошибки, если есть.');
+    setSolveStatus('Текст распознан. Если в нём есть ошибки — поправь и нажми «Разобрать по шагам».');
     $('solve-read').click();
   }catch(err){setSolveStatus('Не получилось распознать фото. Проверь интернет (нужен в первый раз) или впиши условие руками.',true);}
-  finally{ocrBusy=false;$('solve-photo-btn').disabled=false;}
+  finally{ocrBusy=false;$('crop-go').disabled=false;$('solve-photo-btn').disabled=false;}
 };
 function goSolve(){
   walk=null;ownTask=null;customSolid=null;lesson=null;$('lcard').hidden=true;

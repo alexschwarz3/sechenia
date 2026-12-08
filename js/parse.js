@@ -19,8 +19,11 @@ function normalize(raw){
     const after=all.slice(off+m.length);
     const before=all.slice(0,off+pre.length);
     if(tok.length===1&&LOOK[tok]&&/^ [а-я]/.test(after)&&/(^|[.!?]\s*)$/.test(before))return m;
-    if(/[А-Я]/.test(tok)&&!/^[АВСЕНКМОРТХУA-Z0-9']+$/.test(tok))return m; // a real Russian word in capitals
-    return pre+tok.replace(/[А-Я]/g,c=>LOOK[c]||c).replace(/'/g,'1');
+    if(/[А-Я]/.test(tok)&&!/^[АВСЕНКМОРТХУГП][АВСЕНКМОРТХУГПA-Z0-9']*$|^[A-Z][АВСЕНКМОРТХУГПA-Z0-9']*$/.test(tok))return m; // a real Russian word in capitals
+    // OCR confusions inside letter groups: index 1 read as I, l or П (AAI, ААП → AA1), L read as Г (ГС → LC)
+    let x=tok.replace(/(?<=[A-ZА-Я])[IlП|](?=[A-ZА-Я]|$)/g,'1');
+    if(x.length>1)x=x.replace(/Г/g,'L');
+    return pre+x.replace(/[А-Я]/g,c=>LOOK[c]||c).replace(/'/g,'1');
   });
   return t;
 }
@@ -31,14 +34,17 @@ function detectSolid(t){
   const lab=(re)=>{const m=t.match(re);return m?splitLabel(m[1]):null;};
   const after=w=>new RegExp(w+'[а-я]*\\s+((?:[A-Z]\\d*){3,})');
   let L;
+  // a prism's letters go ABCD A1B1C1D1: if the photo garbled them (D read as O), take the usual ones
+  const prismOk=(L,n)=>L&&L.length===2*n&&L.slice(0,n).every((x,i)=>/^[A-Z]$/.test(x)&&L[i+n]===x+'1');
+  const fix=(L,n,def,o)=>prismOk(L,n)||!L||L.length!==2*n?o:{...o,labels:def,note:`Буквы вершин распознались неуверенно — взял ${def.join('')}. Проверь.`};
   if(/параллелепипед|куб[ае]?\b|куба|кубе|кубом/.test(low)){
     L=lab(after('(?:параллелепипед|куб)'));
-    return {solid:'cube',labels:L&&L.length===8?L:DEF_LABELS.cube,kind:/параллелепипед/.test(low)?'параллелепипед':'куб'};
+    return fix(L,4,DEF_LABELS.cube,{solid:'cube',labels:prismOk(L,4)?L:DEF_LABELS.cube,kind:/параллелепипед/.test(low)?'параллелепипед':'куб'});
   }
   if(/призм/.test(low)){
     L=lab(after('призм'));
-    if((L&&L.length===8)||/четыр[еe]хугольн|правильн[а-я]*\s+четыр/.test(low))return {solid:'cube',labels:L&&L.length===8?L:DEF_LABELS.cube,kind:'четырёхугольная призма'};
-    return {solid:'prism',labels:L&&L.length===6?L:DEF_LABELS.prism,kind:'треугольная призма'};
+    if((L&&L.length===8)||/четыр[еe]хугольн|правильн[а-я]*\s+четыр/.test(low))return fix(L,4,DEF_LABELS.cube,{solid:'cube',labels:prismOk(L,4)?L:DEF_LABELS.cube,kind:'четырёхугольная призма'});
+    return fix(L,3,DEF_LABELS.prism,{solid:'prism',labels:prismOk(L,3)?L:DEF_LABELS.prism,kind:'треугольная призма'});
   }
   if(/тетраэдр/.test(low)){
     L=lab(after('тетраэдр'));
@@ -70,10 +76,17 @@ const FACES={cube:[[0,1,2,3],[4,5,6,7],[0,1,5,4],[1,2,6,5],[2,3,7,6],[3,0,4,7]],
   pyr4:[[0,1,2,3],[4,0,1],[4,1,2],[4,2,3],[4,3,0]],tetra:[[0,1,2],[3,0,1],[3,1,2],[3,2,0]]};
 
 function parseTask(raw){
-  const t=normalize(raw),issues=[];
+  let t=normalize(raw);const issues=[];
   const sd=detectSolid(t);
   if(!sd)return {text:t,solid:null,labels:null,points:[],issues:['Не нашёл фигуру. Напиши в условии: куб, призма, пирамида или тетраэдр.']};
   const {solid,labels}=sd,V=new Set(labels),edges=edgesOf(solid,labels);
+  const soft=sd.note?[sd.note]:[]; // worth a look, but no reason to stop
+  // D misread as O or P (СО → CD, Р1 → D1): only where the fix turns a group into real vertices
+  t=t.replace(/(?<![A-Za-z0-9])([A-Z][A-Z0-9]+)(?![A-Za-z0-9])/g,tok=>{
+    if(splitLabel(tok).every(x=>V.has(x)))return tok;
+    const f=tok.replace(/O/g,V.has('D')&&!V.has('O')?'D':'O').replace(/P(?=1)/g,V.has('D1')&&!V.has('P1')?'D':'P');
+    return splitLabel(f).every(x=>V.has(x))?f:tok;
+  });
   const P='[A-Z]\\d?';
   // two vertices written together, e.g. AA1, BC, SD — the longest split that names an edge
   const edgeOf=s=>{
@@ -100,7 +113,7 @@ function parseTask(raw){
     const found=[];for(const m of t.matchAll(new RegExp(`[Тт]очк[а-я]*\\s+(${P})(?![A-Z0-9])`,'g')))if(!found.includes(m[1])&&!V.has(m[1]))found.push(m[1]);
     // or any standalone letters that are not vertices: «…, P — середина AB»
     if(found.length<3)for(const m of t.matchAll(/(?<![A-Za-z0-9])([A-Z]\d?)(?![A-Za-z0-9])/g))if(!found.includes(m[1])&&!V.has(m[1]))found.push(m[1]);
-    if(found.length>=3){names=found.slice(0,3);issues.push(found.length>3?'Не нашёл, через какие точки идёт плоскость, — взял первые три точки из условия.':'Плоскость в условии не названа — взял точки '+names.join(', ')+'.');}
+    if(found.length>=3){names=found.slice(0,3);if(found.length>3)issues.push(found.length>3?'Не нашёл, через какие точки идёт плоскость, — взял первые три точки из условия.':'Плоскость в условии не названа — взял точки '+names.join(', ')+'.');}
   }
   if(!names)return {text:t,solid,labels,kind:sd.kind,points:[],issues:['Не нашёл три точки, через которые проходит плоскость.']};
 
@@ -160,7 +173,7 @@ function parseTask(raw){
     issues.push(`Не понял, где лежит точка ${X}. Укажи её вручную.`);
     return {name:X,kind:'unknown'};
   });
-  return {text:t,solid,labels,kind:sd.kind,points,issues,edgeLen};
+  return {text:t,solid,labels,kind:sd.kind,points,issues,soft,edgeLen};
 }
 
 // vertices as people write them: the apex of a pyramid goes first (SABCD), internal order has it last
