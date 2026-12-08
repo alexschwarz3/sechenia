@@ -352,3 +352,20 @@ details.help ul{margin:8px 0 0;padding-left:18px;display:flex;flex-direction:col
 .slide-inner{padding-bottom:16px}
 .slide-inner .btn.primary{position:sticky;bottom:14px;box-shadow:0 8px 22px rgba(10,20,40,.28);margin-top:4px}
 .slide{border-radius:14px}
+
+/* settings */
+.icon-btn{min-width:40px;font-size:18px;padding:6px 10px}
+.settings{width:min(400px,calc(100vw - 32px));max-height:calc(100vh - 90px);overflow-y:auto;gap:16px}
+.set-head{display:flex;align-items:center;justify-content:space-between}
+.set-head h2{margin:0;font-family:var(--f-display);font-weight:500;font-size:18px}
+.settings section{display:flex;flex-direction:column;gap:8px}
+.settings h3{margin:0;font-size:12px;font-weight:600;color:var(--muted)}
+.set-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:10px 12px;border:1px solid var(--border);border-radius:12px;cursor:pointer}
+.set-row span{display:flex;flex-direction:column;gap:2px}
+.set-row small{color:var(--muted);font-size:12.5px;line-height:1.35}
+.set-row input[type=checkbox]{width:22px;height:22px;flex:none;accent-color:var(--accent)}
+.set-row input[type=range]{width:140px;flex:none;accent-color:var(--accent)}
+.set-note{margin:0;color:var(--muted);font-size:12.5px}
+.set-confirm{background:var(--err-bg);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.set-confirm p{margin:0;font-size:14px}
+.btn.danger{background:var(--err);border-color:var(--err);color:#fff}

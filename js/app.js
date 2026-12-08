@@ -9,10 +9,18 @@ let solidKey=store.get('sech-solid','cube'),level=+store.get('sech-level','1'),p
 let mode=store.get('sech-mode','guide');
 let st=null,sel=null,undo=[],stepsDone=0,totalSteps=0,expected=null,hintHL=null,solved=false,revealed=false;
 let yaw=VIEW0.yaw,pitch=VIEW0.pitch,zoom=1,hover=null,mouse=null;
-let screenLines=[],screenPts=[],hoverCross=null;
+let screenLines=[],screenPts=[],hoverCross=null,screenCands=[],cands=[];
 let fitSc=null,fitCy=0,fitW=0,fitH=0,fitAnim=false;
 let labels={},labAnim=false; // remembered label spots per point
 let solvedCount=+store.get('sech-solved','0')||0;
+// user settings (gear in the header); defaults keep the learning-first behaviour
+const CFG0={autoPts:false,autoExt:false,sens:1,invY:false,theme:'system',bigLabels:false};
+let cfg=(()=>{try{return Object.assign({},CFG0,JSON.parse(store.get('sech-cfg','{}')));}catch(e){return {...CFG0};}})();
+const saveCfg=()=>store.set('sech-cfg',JSON.stringify(cfg));
+function applyTheme(){if(cfg.theme==='system')document.documentElement.removeAttribute('data-theme');else document.documentElement.setAttribute('data-theme',cfg.theme);}
+applyTheme();
+// helpers are off in the entrance test: it measures what the student can do alone
+const helpersOn=()=>!(lesson&&lesson.placement);
 let lesson=null; // {i, def, step, finished, placement?, review?, results?, secDone, tried}
 let stepHelp=false; // the student used a hint or "do it for me" on the current step
 const strict=()=>!!lesson||mode==='guide';
@@ -46,10 +54,18 @@ function countStepsLater(){
     const rem=remainingSteps(st);totalSteps=stepsDone+(rem>0?rem:1);renderPanel();
   },30);
 }
+// with automatic extension on, «extend the edge» steps are done by the trainer itself
+function autoExtendExpected(){
+  for(let n=0;n<6&&expected&&expected.type==='ext'&&cfg.autoExt&&helpersOn();n++){
+    if(!extendEdge(st,expected.args[0]).ok)break;
+    st.log.pop();expected=nextAction(st);
+  }
+}
 function recompute(){
   if(lesson){
     const s=curStep();
     expected=s&&(s.type==='solve'||s.type==='demo')&&!isSolved(st)?nextAction(st):null;
+    if(s&&s.type==='solve')autoExtendExpected();
     if(expected)countStepsLater();
     solved=lesson.finished;return;
   }
@@ -58,6 +74,7 @@ function recompute(){
     if(!solved){solved=true;if(!revealed){solvedCount++;store.set('sech-solved',solvedCount);}}
   }else{
     expected=nextAction(st);
+    autoExtendExpected();
     countStepsLater();
   }
 }
@@ -170,11 +187,12 @@ function onTap(hit,x,y,touch){
     if(c)return tapCrossing(c);
     setFeedback('','Нажми туда, где две линии на рисунке пересекаются.');return renderAll();
   }
-  const cr=ls&&(ls.type==='vertex'||ls.type==='edge')?null:crossingAt(x,y,touch?18:11);
+  const cr=ls&&(ls.type==='vertex'||ls.type==='edge')||(hit&&hit.t==='c')?null:crossingAt(x,y,touch?18:11);
   if(cr){
     const pd=hit&&hit.t==='p'?Math.hypot(screenPts[hit.i].x-x,screenPts[hit.i].y-y):Infinity;
     if(cr.d<pd)return tapCrossing(cr);
   }
+  if(hit&&hit.t==='c'){const c=cands[hit.k];sel=null;return build(()=>addCross(st,c.a,c.b));}
   if(!hit){sel=null;renderAll();return;}
   if(hit.t==='p'){
     const s0=curStep();
@@ -334,7 +352,7 @@ const colors=()=>COL||(COL={ink:css('--ink'),hidden:css('--hidden'),given:css('-
 const themeChanged=()=>{COL=null;draw();};
 function drawLabel(text,x,y,color,bg){
   const m=text.match(/^([^\d′]+)(\d*)(′*)$/)||[0,text,'',''];
-  const big='italic 600 16px "PT Serif", Georgia, serif',small='italic 600 11px "PT Serif", Georgia, serif';
+  const fs=cfg.bigLabels?20:16,big=`italic 600 ${fs}px "PT Serif", Georgia, serif`,small=`italic 600 ${Math.round(fs*0.69)}px "PT Serif", Georgia, serif`;
   ctx.font=big;const w1=ctx.measureText(m[1]).width;ctx.font=small;const w2=ctx.measureText(m[2]+m[3]).width;
   const x0=x-(w1+w2)/2;
   const pass=stroke=>{
@@ -357,6 +375,10 @@ function lineRange(l){
   const ts=st.points.filter(q=>onLine(l,q.p)).map(q=>dot(sub(q.p,l.p),l.d));
   // an edge is a segment until the student extends it by tapping
   if(l.kind==='edge'&&!st.ext.includes(l.edge)){
+    if(cfg.autoExt&&helpersOn())for(const o of st.lines){
+      if(o.kind==='edge')continue;const r=lineInter(l,o);
+      if(r.type==='point'&&len(r.p)<LINE_R)ts.push(dot(sub(r.p,l.p),l.d));
+    }
     const a=Math.min(0,...ts),b=Math.max(l.L,...ts);
     return [a<-EPS?a-0.25:0,b>l.L+EPS?b+0.25:l.L];
   }
@@ -447,6 +469,24 @@ function drawNow(){
     ctx.strokeStyle=C.section;ctx.lineWidth=3.2;
     for(let k=0;k<n;k++){const a=ti[k],b=ti[(k+1)%n];if(a>=0&&b>=0&&findLine(st,st.points[a].p,st.points[b].p)>=0)seg(st.points[a].p,st.points[b].p);}
   }
+  // optional helper: circles on every real crossing of drawn lines (tap one to make it a point)
+  screenCands=[];cands=[];
+  if(cfg.autoPts&&helpersOn()&&!solved){
+    for(let i=0;i<st.lines.length;i++)for(let j=i+1;j<st.lines.length;j++){
+      const li=st.lines[i],lj=st.lines[j];if(li.kind==='edge'&&lj.kind==='edge')continue;
+      const r=lineInter(li,lj);if(r.type!=='point')continue;
+      const ti=dot(sub(r.p,li.p),li.d),tj=dot(sub(r.p,lj.p),lj.d);
+      if(ti<ranges[i][0]-EPS||ti>ranges[i][1]+EPS||tj<ranges[j][0]-EPS||tj>ranges[j][1]+EPS)continue;
+      if(findPoint(st,r.p)>=0||cands.some(c=>len(sub(c.p,r.p))<1e-5))continue;
+      cands.push({a:i,b:j,p:r.p});
+    }
+    cands.forEach((c,k)=>{
+      const q=P(c.p);screenCands.push({k,x:q[0],y:q[1]});
+      const hov=hover&&hover.t==='c'&&hover.k===k;
+      ctx.beginPath();ctx.arc(q[0],q[1],hov?8:6,0,Math.PI*2);ctx.fillStyle=C.paper;ctx.fill();
+      ctx.strokeStyle=hov?C.accent:C.muted;ctx.lineWidth=hov?2.4:1.7;ctx.stroke();
+    });
+  }
   // a neutral ring under the mouse at any visual crossing, real or not: the student decides
   if(hoverCross){ctx.beginPath();ctx.arc(hoverCross.x,hoverCross.y,8,0,Math.PI*2);ctx.strokeStyle=C.accent;ctx.lineWidth=2;ctx.stroke();}
   const cen=P(S.center);
@@ -511,6 +551,8 @@ function hitTest(x,y,touch){
   const rp=touch?20:12,rl=touch?13:7;
   for(const p of screenPts){if(p.hid)continue;const d=Math.hypot(p.x-x,p.y-y);if(d<rp&&d<bd){bd=d;best={t:'p',i:p.i};}}
   if(best)return best;
+  for(const c of screenCands){const d=Math.hypot(c.x-x,c.y-y);if(d<rp&&d<bd){bd=d;best={t:'c',k:c.k};}}
+  if(best)return best;
   for(const s of screenLines){
     const [ax,ay]=s.a,[bx,by]=s.b,vx=bx-ax,vy=by-ay,L2=vx*vx+vy*vy||1;
     const t=Math.max(0,Math.min(1,((x-ax)*vx+(y-ay)*vy)/L2));
@@ -536,7 +578,7 @@ cv.addEventListener('pointermove',e=>{
   if(down){
     const dx=e.offsetX-down.x,dy=e.offsetY-down.y;
     if(Math.hypot(dx,dy)>(down.touch?8:5))down.moved=true;
-    if(down.moved){yaw=down.yaw+dx*0.006;pitch=Math.max(-1.3,Math.min(1.3,down.pitch+dy*0.006));cv.style.cursor='grabbing';draw();}
+    if(down.moved){const k=0.006*cfg.sens;yaw=down.yaw+dx*k;pitch=Math.max(-1.3,Math.min(1.3,down.pitch+(cfg.invY?-1:1)*dy*k));cv.style.cursor='grabbing';draw();}
     return;
   }
   const h=hitTest(e.offsetX,e.offsetY,false);
@@ -656,6 +698,27 @@ document.querySelectorAll('[data-solid]').forEach(b=>b.onclick=()=>{solidKey=b.d
 document.querySelectorAll('[data-level]').forEach(b=>b.onclick=()=>{level=+b.dataset.level;store.set('sech-level',level);newTask();menu.hidden=true;});
 document.querySelectorAll('[data-preset]').forEach(b=>b.onclick=()=>{loadPreset(b.dataset.preset);menu.hidden=true;});
 $('btn-new').onclick=()=>{newTask();menu.hidden=true;};
+// ---------- settings ----------
+const setPanel=$('settings');
+function renderSettings(){
+  $('set-autopts').checked=cfg.autoPts;$('set-autoext').checked=cfg.autoExt;$('set-invy').checked=cfg.invY;$('set-big').checked=cfg.bigLabels;
+  $('set-sens').value=cfg.sens;$('set-sens-val').textContent=cfg.sens<0.8?'медленно':cfg.sens>1.25?'быстро':'обычно';
+  document.querySelectorAll('[data-theme-opt]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.themeOpt===cfg.theme));
+  $('set-reset-confirm').hidden=true;
+}
+$('btn-settings').onclick=e=>{e.stopPropagation();renderSettings();setPanel.hidden=!setPanel.hidden;$('btn-settings').setAttribute('aria-expanded',!setPanel.hidden);};
+document.addEventListener('click',e=>{if(!setPanel.hidden&&!setPanel.contains(e.target)&&!$('btn-settings').contains(e.target)){setPanel.hidden=true;$('btn-settings').setAttribute('aria-expanded','false');}});
+$('set-close').onclick=()=>{setPanel.hidden=true;};
+const bindCheck=(id,key)=>$(id).onchange=e=>{cfg[key]=e.target.checked;saveCfg();renderAll();};
+bindCheck('set-autopts','autoPts');bindCheck('set-autoext','autoExt');bindCheck('set-invy','invY');bindCheck('set-big','bigLabels');
+$('set-sens').oninput=e=>{cfg.sens=+e.target.value;saveCfg();renderSettings();};
+document.querySelectorAll('[data-theme-opt]').forEach(b=>b.onclick=()=>{cfg.theme=b.dataset.themeOpt;saveCfg();applyTheme();renderSettings();});
+$('set-reset').onclick=()=>{$('set-reset-confirm').hidden=false;};
+$('set-reset-no').onclick=()=>{$('set-reset-confirm').hidden=true;};
+$('set-reset-yes').onclick=()=>{
+  for(const k of ['sech-progress','sech-test-done','sech-solved','sech-tour-done','sech-visited'])try{localStorage.removeItem(k);}catch(e){}
+  prog={};solvedCount=0;setPanel.hidden=true;goLearn();
+};
 
 // ---------- onboarding cards (shown on the first visit, reopened by «Как управлять») ----------
 const SVGL=(x,y,t,c)=>`<text x="${x}" y="${y}" font-family="PT Serif, Georgia, serif" font-style="italic" font-weight="700" font-size="16" fill="${c||'var(--ink)'}">${t}</text>`;

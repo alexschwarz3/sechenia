@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Golos+Text:wght@400;500;600&family=PT+Serif:ital,wght@1,400;1,700&display=swap">
-<link rel="stylesheet" href="css/style.css?v=26">
+<link rel="stylesheet" href="css/style.css?v=28">
 </head>
 <body>
 <header class="top">
@@ -25,6 +25,27 @@
     <button data-mode="free" aria-pressed="false">Сам</button>
   </div>
   <button class="btn" id="btn-menu" aria-expanded="false" aria-controls="menu">Задачи ▾</button>
+  <button class="btn icon-btn" id="btn-settings" aria-expanded="false" aria-controls="settings" aria-label="Настройки" title="Настройки">⚙</button>
+  <div class="menu settings" id="settings" hidden role="dialog" aria-label="Настройки">
+    <div class="set-head"><h2>Настройки</h2><button class="btn ghost" id="set-close" aria-label="Закрыть">✕</button></div>
+    <section><h3>Подсказки на чертеже</h3>
+      <label class="set-row"><span><b>Точки пересечения кружками</b><small>Где прямые реально пересекаются, появляется кружок — нажми, и там будет точка. Удобнее, но думать приходится меньше.</small></span><input type="checkbox" id="set-autopts"></label>
+      <label class="set-row"><span><b>Продлевать рёбра автоматически</b><small>Ребро само тянется пунктиром до прямой сечения из той же плоскости.</small></span><input type="checkbox" id="set-autoext"></label>
+      <p class="set-note">Во входном тесте подсказки всегда выключены.</p>
+    </section>
+    <section><h3>Вращение</h3>
+      <label class="set-row"><span><b>Скорость</b><small id="set-sens-val">обычно</small></span><input type="range" id="set-sens" min="0.5" max="1.8" step="0.1"></label>
+      <label class="set-row"><span><b>Перевернуть вверх-вниз</b><small>Если фигура крутится не в ту сторону.</small></span><input type="checkbox" id="set-invy"></label>
+    </section>
+    <section><h3>Вид</h3>
+      <div class="chips"><button class="chip" data-theme-opt="system">Как в системе</button><button class="chip" data-theme-opt="light">Светлая</button><button class="chip" data-theme-opt="dark">Тёмная</button></div>
+      <label class="set-row"><span><b>Крупные подписи вершин</b></span><input type="checkbox" id="set-big"></label>
+    </section>
+    <section><h3>Прогресс</h3>
+      <button class="btn" id="set-reset">Сбросить прогресс курса</button>
+      <div class="set-confirm" id="set-reset-confirm" hidden><p>Пройденные уроки, повторения и результаты тестов удалятся с этого устройства. Отменить нельзя.</p><div class="row"><button class="btn" id="set-reset-no">Оставить</button><button class="btn danger" id="set-reset-yes">Сбросить</button></div></div>
+    </section>
+  </div>
   <div class="menu" id="menu" hidden>
     <div><h3>Фигура</h3><div class="chips">
       <button class="chip" data-solid="cube">Куб</button>
@@ -253,8 +274,8 @@
 </section>
 </main>
 
-<script src="js/lessons.js?v=26"></script>
-<script src="js/core.js?v=26"></script>
-<script src="js/app.js?v=26"></script>
+<script src="js/lessons.js?v=28"></script>
+<script src="js/core.js?v=28"></script>
+<script src="js/app.js?v=28"></script>
 </body>
 </html>
