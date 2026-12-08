@@ -463,3 +463,56 @@ body{font-size:15.5px;letter-spacing:.005em}
 .tour-card{position:relative}
 @media (prefers-reduced-motion: reduce){.anim-rise,.slide-inner,.slide-pic svg,.tour-card,.choice-btn,.choice-why,.topic,.method-steps li,.lesson-row,.stamp-ok{animation:none!important}}
 .stamp-ok{text-transform:uppercase}
+
+/* line icons instead of emoji: same 1.6 stroke as the drawing */
+.ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.icon-btn .ic{width:22px;height:22px}
+.ic-check{width:16px;height:16px;stroke-width:2.2}
+.review-ico .ic{width:20px;height:20px;stroke:var(--accent-ink)}
+.view-ctl .ic{width:18px;height:18px}
+/* carets and arrows are drawn, not typed */
+[data-caret]::after{content:"";width:7px;height:7px;border-right:1.6px solid currentColor;border-bottom:1.6px solid currentColor;transform:translateY(-2px) rotate(45deg);margin-left:4px;transition:transform .15s}
+[data-caret][aria-expanded="true"]::after{transform:translateY(2px) rotate(-135deg)}
+[data-arrow]::after{content:"";width:16px;height:9px;margin-left:6px;background:linear-gradient(currentColor,currentColor) left center/12px 1.6px no-repeat;clip-path:none;position:relative}
+[data-arrow]{position:relative}
+[data-arrow]::before{content:"";position:absolute;right:13px;top:50%;width:6px;height:6px;border-right:1.6px solid currentColor;border-top:1.6px solid currentColor;transform:translateY(-50%) rotate(45deg)}
+.topic-chev{width:9px;height:9px;border-right:1.6px solid currentColor;border-bottom:1.6px solid currentColor;transform:rotate(45deg);margin-top:-4px}
+.topic[open] .topic-chev{transform:rotate(-135deg);margin-top:4px}
+.linkbtn[data-caret]::after{width:5px;height:5px;margin-left:5px}
+[data-arrow]::after,[data-arrow]::before{content:none}
+.ic-arrow{width:18px;height:18px;margin-left:2px}
+/* course page, second pass: title block instead of badges, a ruler, a list of sheets */
+.hero-facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;border:1.5px solid var(--rule);margin-bottom:18px;max-width:440px}
+.hero-facts span{display:flex;flex-direction:column;gap:2px;padding:6px 10px;border:0;border-right:1px solid var(--rule);text-transform:none;letter-spacing:0;font-size:inherit}
+.hero-facts span:last-child{border-right:0}
+.hero-facts small{font-family:var(--f-display);font-size:11px;color:var(--muted);letter-spacing:.04em}
+.hero-facts b{font-family:var(--f-display);font-size:16px;font-weight:700}
+@media (max-width:420px){.hero-facts{grid-template-columns:repeat(2,minmax(0,1fr))}.hero-facts span:nth-child(2){border-right:0}.hero-facts span:nth-child(-n+2){border-bottom:1px solid var(--rule)}}
+.hero{box-shadow:none}
+.ring-card{flex-direction:column;align-items:stretch;gap:10px}
+.ruler{position:relative;display:flex;align-items:flex-start;gap:0;height:22px;border-top:1.5px solid var(--rule);padding-bottom:14px}
+.ruler i{flex:1;height:7px;border-left:1px solid var(--rule)}
+.ruler i.long{height:12px}
+.ruler i.on{background:linear-gradient(var(--section),var(--section)) top/100% 4px no-repeat}
+.ruler i:last-of-type{border-right:1px solid var(--rule)}
+.ruler span{position:absolute;bottom:-2px;font-family:var(--f-display);font-size:11px;color:var(--muted)}
+.ruler span:first-of-type{left:0}.ruler span:last-of-type{right:0}
+/* the lesson scheme as one strip of cells */
+.method-steps{gap:0;border:1.5px solid var(--rule);border-radius:var(--r)}
+.method-steps li{border:0;border-right:1px solid var(--rule);border-radius:0;background:transparent;animation:none}
+.method-steps li:last-child{border-right:0}
+.method-steps li::before{background:transparent;border:1.5px solid var(--rule);color:var(--ink);width:24px;height:24px;font-size:13px}
+@media (max-width:760px){.method-steps li:nth-child(2){border-right:0}.method-steps li:nth-child(-n+2){border-bottom:1px solid var(--rule)}}
+/* topics as a list of sheets: rows divided by rules, no thumbnails */
+.topics{gap:0;border-top:1.5px solid var(--rule)}
+.topic{border:0;border-bottom:1.5px solid var(--rule);border-radius:0;background:transparent;animation:none}
+.topic.is-current{box-shadow:none}
+.topic.is-current .topic-num{background:var(--section);color:#fff}
+.topic-head{grid-template-columns:auto minmax(0,1fr) auto;padding:14px 4px}
+.topic-pic{display:none}
+.topic-num{width:40px;height:40px;background:transparent;border:1.5px solid var(--rule)}
+.topic.is-done .topic-num{background:var(--solid);color:var(--solid-ink);border-color:var(--solid)}
+.topic-body{border-top:1px dashed var(--border);padding:4px 4px 18px}
+.lesson-row{animation:none}
+.lr-num .ic-check,.topic-num .ic-check{stroke:currentColor}
+[data-caret]::after{display:inline-block;vertical-align:middle;flex:none}

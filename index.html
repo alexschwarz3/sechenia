@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jura:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=PT+Serif:ital,wght@1,400;1,700&display=swap">
-<link rel="stylesheet" href="css/style.css?v=30">
+<link rel="stylesheet" href="css/style.css?v=32">
 </head>
 <body>
 <header class="top">
@@ -24,10 +24,10 @@
     <button data-mode="guide" aria-pressed="true">По шагам</button>
     <button data-mode="free" aria-pressed="false">Сам</button>
   </div>
-  <button class="btn" id="btn-menu" aria-expanded="false" aria-controls="menu">Задачи ▾</button>
-  <button class="btn icon-btn" id="btn-settings" aria-expanded="false" aria-controls="settings" aria-label="Настройки" title="Настройки">⚙</button>
+  <button class="btn" id="btn-menu" aria-expanded="false" aria-controls="menu" data-caret>Задачи</button>
+  <button class="btn icon-btn" id="btn-settings" aria-expanded="false" aria-controls="settings" aria-label="Настройки" title="Настройки"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.8 1.8M16.7 16.7l1.8 1.8M5.5 18.5l1.8-1.8M16.7 7.3l1.8-1.8"/><circle cx="12" cy="12" r="6.6"/></svg></button>
   <div class="menu settings" id="settings" hidden role="dialog" aria-label="Настройки">
-    <div class="set-head"><h2>Настройки</h2><button class="btn ghost" id="set-close" aria-label="Закрыть">✕</button></div>
+    <div class="set-head"><h2>Настройки</h2><button class="btn ghost" id="set-close" aria-label="Закрыть"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     <section><h3>Подсказки на чертеже</h3>
       <label class="set-row"><span><b>Точки пересечения кружками</b><small>Где прямые реально пересекаются, появляется кружок — нажми, и там будет точка. Удобнее, но думать приходится меньше.</small></span><input type="checkbox" id="set-autopts"></label>
       <label class="set-row"><span><b>Продлевать рёбра автоматически</b><small>Ребро само тянется пунктиром до прямой сечения из той же плоскости.</small></span><input type="checkbox" id="set-autoext"></label>
@@ -69,7 +69,6 @@
 <section id="view-learn" class="learn" hidden>
   <div class="hero">
     <div class="hero-text">
-      <p class="hero-kicker">Курс по стереометрии</p>
       <h1 class="hero-title">Сечения многогранников с нуля</h1>
       <p class="hero-sub">От того, как читать чертёж, до внутреннего проектирования и задания 14 ЕГЭ. Каждое правило объясняется на картинке и сразу закрепляется на живом чертеже, который ты строишь сам.</p>
       <div class="hero-facts" id="hero-facts"></div>
@@ -83,18 +82,18 @@
 
   <div class="progress-row">
     <div class="ring-card">
-      <svg class="ring" viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="34" class="ring-bg"/><circle cx="40" cy="40" r="34" class="ring-fg" id="ring-fg"/></svg>
-      <div><p class="ring-num" id="learn-progress"></p><p class="ring-sub" id="learn-next"></p></div>
+      <div class="ring-text"><p class="ring-num" id="learn-progress"></p><p class="ring-sub" id="learn-next"></p></div>
+      <div class="ruler" id="ruler" aria-hidden="true"></div>
     </div>
     <div class="review-box" id="learn-review" hidden>
-      <span class="review-ico" aria-hidden="true">↻</span>
+      <span class="review-ico" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 8a7.5 7.5 0 0 0-13.4 1M5 16a7.5 7.5 0 0 0 13.4-1"/><path d="M19 3.5V8h-4.5M5 20.5V16h4.5"/></svg></span>
       <p id="review-text"></p>
       <button class="btn primary" id="review-go">Повторить</button>
     </div>
   </div>
 
   <div class="method">
-    <h2 class="sec-title">Как устроен каждый урок</h2>
+    <h2 class="sec-title">Как устроен урок</h2>
     <ol class="method-steps">
       <li><b>Теория</b><span>Правило на одном слайде с картинкой</span></li>
       <li><b>Разбор</b><span>То же правило — на чертеже, с подсветкой</span></li>
@@ -116,7 +115,7 @@
   <div class="sheet">
     <div class="goalbar">
       <div class="goal-main">
-        <p class="goal-step"><span id="goal-step"></span><button class="linkbtn" id="btn-cond" aria-expanded="false" aria-controls="cond">Условие ▾</button></p>
+        <p class="goal-step"><span id="goal-step"></span><button class="linkbtn" id="btn-cond" aria-expanded="false" aria-controls="cond" data-caret>Условие</button></p>
         <div class="cond" id="cond" hidden></div>
         <p class="goal-text" id="goal-text"></p>
         <p class="goal-fb" id="goal-fb" aria-live="polite"></p>
@@ -124,12 +123,12 @@
       <div class="goal-actions" id="goal-actions">
         <button class="btn" id="btn-hint">Подсказка</button>
         <button class="btn" id="btn-undo" title="Ctrl+Z">Отменить</button>
-        <button class="btn primary" id="btn-demo" hidden>Показать шаг ▸</button>
-        <button class="btn primary" id="btn-continue" hidden>Дальше ▸</button>
+        <button class="btn primary" id="btn-demo" hidden data-arrow>Показать шаг</button>
+        <button class="btn primary" id="btn-continue" hidden data-arrow>Дальше</button>
         <button class="btn" id="btn-skip" hidden>Не знаю</button>
         <button class="btn primary" id="btn-next" hidden>Следующая задача</button>
         <div class="more-wrap">
-          <button class="btn" id="btn-more" aria-expanded="false" aria-controls="more-menu">Ещё ▾</button>
+          <button class="btn" id="btn-more" aria-expanded="false" aria-controls="more-menu" data-caret>Ещё</button>
           <div class="more-menu" id="more-menu" hidden>
             <button class="btn ghost" id="btn-step">Сделать шаг за меня</button>
             <button class="btn ghost" id="btn-reset">Начать заново</button>
@@ -146,14 +145,14 @@
         <h2 class="slide-title" id="slide-title"></h2>
         <div class="slide-pic" id="slide-pic"></div>
         <div class="slide-text" id="slide-text"></div>
-        <button class="btn primary" id="slide-next">Дальше ▸</button>
+        <button class="btn primary" id="slide-next" data-arrow>Дальше</button>
       </div>
     </div>
     <canvas id="cv" aria-label="Чертёж многогранника. Нажми две точки, чтобы провести прямую"></canvas>
     <div class="view-ctl">
       <button class="btn" id="btn-zin" aria-label="Приблизить" title="Приблизить (+)">+</button>
       <button class="btn" id="btn-zout" aria-label="Отдалить" title="Отдалить (−)">−</button>
-      <button class="btn" id="btn-view" aria-label="Вернуть вид" title="Вернуть вид (0)">⟲</button>
+      <button class="btn" id="btn-view" aria-label="Вернуть вид" title="Вернуть вид (0)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 3.5v4h4"/></svg></button>
     </div>
     <div class="sheet-foot">Тяни, чтобы вращать · колесо или два пальца — масштаб</div>
     <div class="stamp" aria-hidden="true"><span>Сечения</span><b id="stamp-title"></b><span id="stamp-kind">Лист</span><b id="stamp-sheet"></b></div>
@@ -275,8 +274,8 @@
 </section>
 </main>
 
-<script src="js/lessons.js?v=30"></script>
-<script src="js/core.js?v=30"></script>
-<script src="js/app.js?v=30"></script>
+<script src="js/lessons.js?v=32"></script>
+<script src="js/core.js?v=32"></script>
+<script src="js/app.js?v=32"></script>
 </body>
 </html>
