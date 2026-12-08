@@ -6,6 +6,7 @@ const C=require('../js/core.js');
 const TS=[[1,4],[1,3],[1,2],[2,3],[3,4]];
 const UV=[1/4,1/3,1/2,2/3];
 const PER=80;
+const MAX_STEPS=24;     // как MAX_TASK_STEPS в решателе: длиннее — утомительно
 const FAR=4.2;          // самая далёкая точка построения от центра фигуры (размер фигуры ~1.5–2)           // сколько задач на (фигуру, ступень) — максимум
 const SOLIDS=Object.keys(C.SOLIDS);
 
@@ -55,7 +56,7 @@ function profile(S,given){
     if(a.type==='done'){
       // вспомогательные точки слишком далеко — чертёж пришлось бы сильно уменьшать, на телефоне не разглядеть
       p.far=Math.max(...st.points.map(q=>Math.hypot(...q.p)));
-      return p.far>FAR?null:p;
+      return p.far>FAR||p.steps>MAX_STEPS?null:p;
     }
     p.steps++;if(a.type==='par')p.par++;if(a.trace)p.tr++;if(a.inner)p.inner++;
     if(!C.runAction(st,a).ok)return null;
