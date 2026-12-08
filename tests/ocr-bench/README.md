@@ -44,3 +44,39 @@ background, blur, noise, JPEG 55–92. Two pages per set have no section task (t
 - **acc**: character accuracy of the final text vs the true task text;
 - **e2e**: `parseTask` gives the right solid, labels and points and `buildTask` solves it
   (`~~` = same construction, but a point got another name, e.g. Q read as O).
+
+## PaddleOCR (paddle/)
+
+What the site does now (app.js `runOcr`): Tesseract reads the whole photo and `pickTask` finds the task, then
+PaddleOCR (PP-OCRv5 mobile det + eslav mobile rec, ONNX, Apache-2.0, huggingface.co/PaddlePaddle, run by
+onnxruntime-web) reads that frame again; vertex and point names are decoded with only Latin capitals and
+digits allowed (`paddleConstrained`), the lines go into the same `ocrLines`/`secondReading`. If Paddle does not
+load, Tesseract reads the frame as before. Here the same flow runs in node (onnxruntime-node) with the
+browser's own `js/ocr-paddle.js` and run.js's measures (`report`):
+
+    # models (once, ~13 MB; paddle/models is gitignored)
+    for r in PP-OCRv5_mobile_det_onnx eslav_PP-OCRv5_mobile_rec_onnx; do mkdir -p paddle/models/$r
+      for f in inference.onnx inference.yml; do curl -sL -o paddle/models/$r/$f https://huggingface.co/PaddlePaddle/$r/resolve/main/$f; done; done
+    node paddle/run-paddle.js --pass1 tess --decode constrained   # what the site does; --dir out/holdout; -v
+    node paddle/run-paddle.js --decode constrained                # Paddle alone (whole photo too: ~4x slower)
+    node paddle/time-web.js p03.jpg [--crop l,t,w,h]              # speed with onnxruntime-web (wasm, as a browser)
+
+Results (dev / holdout, e2e of 25 · points of 69 · char accuracy):
+
+| | dev | holdout |
+|---|---|---|
+| Tesseract alone (run.js) | 6 · 20 · 74.6% | 8 · 28 · 78.6% |
+| Paddle alone, plain decoding | 8 · 37 · 83.1% | 13 · 48 · 88.1% |
+| Paddle alone, constrained | 12 · 42 · 84.1% | 17 · 57 · 89.0% |
+| Tesseract finds, Paddle reads, plain | 8 · 30 · 75.7% | 14 · 46 · 80.5% |
+| **Tesseract finds, Paddle reads, constrained (the site)** | **14 · 46 · 76.6%** | **17 · 54 · 81.3%** |
+
+Tried and dropped: int8 models (3–4 times smaller, 15–20 % faster, but e2e 14→6 dev), squeezed strips,
+detection at 960 px, test-time augmentation (`--tta`), a margin around the frame (`--pad`), Paddle on the
+whole photo when Tesseract finds nothing (`--pass1 tess+`: pick +1, e2e +0, and 20+ s on a phone).
+
+Readings are cached in `out/cache-paddle` (boxes + the useful part of the CTC probabilities), so decoders
+re-run in seconds. Options: `--pass1 paddle|tess|tess+`, `--decode plain|constrained`, `--pass2 both|none|reuse|repick`,
+`--det1/--det2` (side of the detection image, 1600), `--sq1/--sq2` (squeeze recognition strips),
+`--rec eslav|cyrillic`, `--recdir/--detdir` (other model folders), `--prep raw|app`, `--idx`/`--boost`
+(constrained decoder), `--ctx first|self|both`, `--pad k`, `--jit d`, `--tta "dy,s;…"`, `--par N`.

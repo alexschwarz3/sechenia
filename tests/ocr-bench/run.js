@@ -153,13 +153,21 @@ function endToEnd(text,exp){
   return out;
 }
 
-async function main(){
+// the truth of the set (checked: every true task text must be read right by parse.js), --only applied
+function loadTruth(){
   const truth=JSON.parse(fs.readFileSync(path.join(OUT,'truth.json'),'utf8'));
-  // the benchmark itself: every true task text must be read right by parse.js
   for(const p of truth)for(const b of p.blocks)if(b.section){const e=endToEnd(b.text,b.expected);if(!e.ok)console.log('TRUTH DOES NOT PARSE',p.file,b.text);}
-  const items=truth.filter(p=>!ONLY||ONLY.some(o=>p.file.startsWith(o)));
+  return truth.filter(p=>!ONLY||ONLY.some(o=>p.file.startsWith(o)));
+}
+async function main(){
+  const items=loadTruth();
   const t0=Date.now();
   const results=await Promise.all(items.map(async p=>({p,r:await pipeline(path.join(OUT,p.file))})));
+  report(results,t0);
+  if(pool)await Promise.all(pool.map(x=>x.w.terminate()));
+}
+// results: [{p: truth of a page, r: {none} | {box,text,first,second,found,many}}] → table + summary line
+function report(results,t0,lastRun=path.join(OUT,'last-run.json')){
   const rows=[];
   for(const {p,r} of results){
     const secs=p.blocks.filter(b=>b.section),tasks=p.blocks;
@@ -192,7 +200,8 @@ async function main(){
     points:rows.reduce((a,r)=>a+(r.end?r.end.nPts:0),0),pointsAll:rows.filter(r=>r.end).length*3,
     meanAcc:accs.reduce((a,b)=>a+b,0)/Math.max(1,accs.length),solid:rows.filter(r=>r.end&&r.end.solid).length,sectionImages:rows.filter(r=>r.end).length};
   console.log(`\nimages ${n}: right task ${sum.picked}/${n}, end-to-end ${sum.e2e}/${n} (same construction ${sum.geom}/${n}), solid right ${sum.solid}/${sum.sectionImages}, points right ${sum.points}/${sum.pointsAll}, mean char accuracy ${(sum.meanAcc*100).toFixed(1)}%  (${((Date.now()-t0)/1000).toFixed(0)} s)`);
-  fs.writeFileSync(path.join(OUT,'last-run.json'),JSON.stringify({summary:sum,rows},null,1));
-  if(pool)await Promise.all(pool.map(x=>x.w.terminate()));
+  if(lastRun)fs.writeFileSync(lastRun,JSON.stringify({summary:sum,rows},null,1));
+  return {summary:sum,rows};
 }
-main().catch(e=>{console.error(e);process.exit(1);});
+module.exports={OUT,ONLY,VERBOSE,args,opt,OCR,tessReadPart:readPart,MAX1,MAX2,terminate:async()=>{if(pool)await Promise.all(pool.map(x=>x.w.terminate()));},parseTask,buildTask,lev,canon,charAcc,inter,area,pointsOf,samePoints,geomKey,endToEnd,loadTruth,report};
+if(require.main===module)main().catch(e=>{console.error(e);process.exit(1);});
