@@ -44,3 +44,21 @@ background, blur, noise, JPEG 55–92. Two pages per set have no section task (t
 - **acc**: character accuracy of the final text vs the true task text;
 - **e2e**: `parseTask` gives the right solid, labels and points and `buildTask` solves it
   (`~~` = same construction, but a point got another name, e.g. Q read as O).
+
+## PaddleOCR (paddle/)
+
+The same photos through PaddleOCR (PP-OCRv5 mobile det + eslav mobile rec, ONNX, Apache-2.0, from
+huggingface.co/PaddlePaddle) with onnxruntime-node; the engine and the constrained decoder are the browser's
+own `js/ocr-paddle.js`, the lines go into the same `ocrLines`/`pickTask`/`secondReading`, the measures are
+run.js's (`report`).
+
+    # models (once, ~13 MB; paddle/models is gitignored)
+    for r in PP-OCRv5_mobile_det_onnx eslav_PP-OCRv5_mobile_rec_onnx; do mkdir -p paddle/models/$r
+      for f in inference.onnx inference.yml; do curl -sL -o paddle/models/$r/$f https://huggingface.co/PaddlePaddle/$r/resolve/main/$f; done; done
+    node paddle/run-paddle.js --decode constrained            # dev; --dir out/holdout; -v as in run.js
+    node paddle/time-web.js p03.jpg [--threads 4]             # speed with onnxruntime-web (wasm, as a browser)
+
+Readings are cached in `out/cache-paddle` (boxes + the useful part of the CTC probabilities), so decoders
+re-run in seconds. Options: `--decode plain|constrained`, `--pass2 both|none|reuse`, `--det1/--det2` (side
+of the detection image, 1600), `--sq1/--sq2` (squeeze recognition strips), `--rec eslav|cyrillic`,
+`--prep raw|app`, `--idx`/`--boost` (constrained decoder), `--par N`.

@@ -1486,6 +1486,30 @@ async function readPart(c0,maxSide){
   const {data}=await w.recognize(cv0);
   return ocrLines(data,cv0.width,cv0.height,c0);
 }
+// ---- PaddleOCR (js/ocr-paddle.js) reads the frame: Latin vertex letters and indices far better than Tesseract.
+// Loaded on the first photo (about 16 MB once, then from the browser's cache); if it fails, Tesseract reads alone.
+let paddleScript=null;
+function paddleReady(status){
+  if(!paddleScript)paddleScript=loadScript('js/ocr-paddle.js?v=59').catch(e=>{paddleScript=null;throw e;});
+  return paddleScript.then(()=>paddleLoad(status));
+}
+// the part of the photo as it is (no grey filter: Paddle wants the colours), at most 3200 px
+function photoPartRaw(img,c0){
+  const W=img.naturalWidth,H=img.naturalHeight,sx=c0.x*W,sy=c0.y*H,sw=Math.max(1,c0.w*W),sh=Math.max(1,c0.h*H);
+  const k=Math.min(1,3200/Math.max(sw,sh)),c=document.createElement('canvas');
+  c.width=Math.max(1,Math.round(sw*k));c.height=Math.max(1,Math.round(sh*k));
+  const g=c.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(img,sx,sy,sw,sh,0,0,c.width,c.height);return c;
+}
+// lines of the part c0 read by Paddle; ctx = {text} of a first reading (vertex names are decoded from it),
+// without ctx the part's own plain reading is used. null when Paddle could not load.
+async function paddlePart(c0,ctx,phase){
+  try{
+    await paddleReady(setSolveStatus);
+    let lines=await paddleRead(photoPartRaw($('solve-img'),c0),c0,ctx,setSolveStatus,phase);
+    if(!ctx)lines=paddleRedo({text:joinLines(lines)});
+    return lines;
+  }catch(err){console.warn('PaddleOCR',err);return null;}
+}
 async function runOcr(auto){
   if(ocrBusy)return;
   ocrBusy=true;['crop-go','crop-all','solve-photo-btn'].forEach(id=>$(id).disabled=true);
@@ -1500,13 +1524,16 @@ async function runOcr(auto){
       if(!t){setSolveStatus('Не вижу текста на фото. Сфотографируй ближе и ровнее или обведи условие рамкой.',true);$('crop-go').hidden=false;return;}
       crop=t.box;drawCropBox();
       text=t.text;
-      // 2) small part of a big photo: read it again enlarged, it is noticeably more accurate
-      if(crop.w*crop.h<.6){ocrPhase='Читаю условие…';text=secondReading(t,await readPart(crop,3200)).text;}
+      // 2) the frame read again: by Paddle, else (no Paddle) a small part by Tesseract enlarged
+      const small=crop.w*crop.h<.6,l2=await paddlePart(crop,{text:t.text},'Читаю условие…');
+      if(l2)text=secondReading(t,l2,small?'both':'repick').text;
+      else if(small){ocrPhase='Читаю условие…';text=secondReading(t,await readPart(crop,3200)).text;}
       if(!t.found)noSection=true;
       if(t.many>1)setSolveStatus('На фото несколько заданий — взял выделенное. Нужно другое? Передвинь рамку и нажми «Распознать выделенное».');
     }else{
       ocrPhase='Читаю выделенное…';
-      text=joinLines(await readPart(crop,3200));
+      const l2=await paddlePart(crop,null,'Читаю выделенное…');
+      text=joinLines(l2&&l2.length?l2:await readPart(crop,3200));
     }
     $('crop-go').hidden=false;
     if(text.length<15){setSolveStatus('Не вижу текста условия. Обведи рамкой только текст или сфотографируй ближе.',true);return;}
@@ -1526,6 +1553,7 @@ $('solve-photo').onchange=async e=>{
   try{await img.decode();}catch(err){setSolveStatus('Не получилось открыть фото.',true);return;}
   crop={...CROP_ALL};drawCropBox();$('crop-go').hidden=true;
   $('crop-wrap').hidden=false;window.resetCropZoom();
+  paddleReady().catch(()=>{});      // Paddle downloads while Tesseract reads the whole photo
   runOcr(true);
 };
 $('crop-go').onclick=()=>runOcr(false);

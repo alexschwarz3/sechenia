@@ -24,7 +24,9 @@ function ocrFixText(t){
     // no comma goes before «и» in a list: in «K, B, и C» that comma is the index 1
     .replace(new RegExp(`${B}(${L})[,;](?=\\s+и\\s)`,'g'),'$11')
     // ∈ read as Е, € or е between a point and an edge: «K Е BC» → K ∈ BC
-    .replace(new RegExp(`${B}(${L}1?) ?[ЕEЄ€е](?= ?${L}{2}(?![а-яё]))`,'g'),'$1 ∈');
+    .replace(new RegExp(`${B}(${L}1?) ?[ЕEЄ€е](?= ?${L}{2}(?![а-яё]))`,'g'),'$1 ∈')
+    // ∈ lost: «N SB, SN : NB» — a point, an edge, then a ratio with that point → N ∈ SB
+    .replace(new RegExp(`${B}(${L}) (${L}1?${L}1?)(?=[,;]? ?(?:${L}1?\\1|\\1${L}1?) ?:)`,'g'),'$1 ∈ $2');
 }
 const ocrWordy=w=>/[А-Яа-яЁё]{3,}|^[A-ZА-Я][A-ZА-Я0-9]{0,8}[.,:]?$|^\d+[:.,)]?$/.test(w);
 
@@ -95,7 +97,24 @@ function ocrLines(data,cw,ch,c0){
   }
   return out;
 }
-const joinLines=ls=>ls.map(l=>l.text).join(' ').replace(/-\s+(?=[а-яё])/g,'').trim();
+const joinLines=ls=>ocrFixNames(ls.map(l=>l.text).join(' ').replace(/-\s+(?=[а-яё])/g,'').trim());
+// Vertex and point names checked against the solid (the whole text is needed: which letters have an index 1)
+function ocrFixNames(t){
+  const N='(?<![A-Za-zА-Яа-яЁё0-9])',E='(?![A-Za-zА-Яа-яЁё0-9])';
+  const base=new Set();for(const m of t.matchAll(/([A-Z])1/g))base.add(m[1]);  // letters that have a «1» twin
+  return t
+    // a point name glued to an edge before its dash: «BB1N— середина» → BB1, N —; «AB1L—» → AB, L — (AB1 is no
+    // edge of a prism: the «1» was the comma)
+    .replace(new RegExp(`${N}([A-Z])(1?)([A-Z])(1?)([A-Z]) ?([—-])`,'g'),(m,x,i,y,j,z,d)=>`${x}${i}${y}${!i&&j&&x!==y?'':j}, ${z} ${d}`)
+    // a lost last index: «середина A1D» in a prism is A1D1 (A1 and D are never ends of one edge); not a diagonal
+    .replace(new RegExp(`${N}([A-Z])1([A-Z])${E}`,'g'),(m,x,y,off,all)=>x!==y&&base.has(x)&&base.has(y)&&!/диагонал[а-я]*\s*$/.test(all.slice(Math.max(0,off-14),off))?`${x}1${y}1`:m)
+    // «через точки A1M и N» → A1, M и N
+    .replace(new RegExp(`(точк[аи] )([A-Z]1)([A-Z])(?= и )`,'g'),'$1$2, $3')
+    // «и» read as a Latin n between names: «BC n C1D1»
+    .replace(new RegExp(`${N}([A-Z]1?[A-Z]?1?) n (?=[A-Z])`,'g'),'$1 и ')
+    // an edge glued to the ratio after it: «на ребре A1D1A1R : RD1» → A1D1, A1R :
+    .replace(new RegExp(`${N}((?:[A-Z]1?){2})((?:[A-Z]1?){2}) ?:`,'g'),'$1, $2 :');
+}
 
 // columns of text: a page of a problem book often has two, and a photo of an open book catches
 // the edge of the facing page. A column border is a place that almost no line crosses.
@@ -218,4 +237,4 @@ function secondReading(first,lines,mode){
   return t2;
 }
 
-if(typeof module!=='undefined')module.exports={OCR_OK,ocrLines,joinLines,pickTask,secondReading,ocrFixIndex,ocrFixText,ocrColumns,ocrBlocks,ocrScore};
+if(typeof module!=='undefined')module.exports={OCR_OK,ocrLines,joinLines,ocrFixNames,pickTask,secondReading,ocrFixIndex,ocrFixText,ocrColumns,ocrBlocks,ocrScore};
