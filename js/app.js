@@ -305,7 +305,7 @@ function renderLessonPanel(){
   const reading=x&&(x.type==='theory'||x.type==='look');
   $('btn-hint').hidden=!busy||kind==='test'||!x||x.type==='choice'||watching||reading;
   $('btn-undo').hidden=!busy||!x||['choice','rotate','vertex','edge','skew','number'].includes(x.type)||watching||reading;
-  $('btn-continue').hidden=!(busy&&reading);
+  $('btn-continue').hidden=!(busy&&x&&x.type==='look');
   // on a question the buttons row keeps its place but is not shown
   $('goal-actions').classList.toggle('idle',!!(busy&&x&&x.type==='choice'));
   // nothing gets built on these steps, so the bar may follow its text instead of a fixed height
@@ -636,8 +636,8 @@ function renderSlide(x){
   const el=$('slide');
   if(!x){el.hidden=true;return;}
   el.hidden=false;
-  el.style.top=$('goal-actions').closest('.goalbar').offsetHeight+'px';
-  $('slide-kicker').textContent=x.kicker||'Теория';
+  el.style.top='0px';
+  $('slide-kicker').textContent=`${$('goal-step').textContent} · теория`;
   $('slide-title').textContent=x.title;
   $('slide-pic').innerHTML=x.pic&&PICS[x.pic]?PICS[x.pic]:'';
   $('slide-pic').hidden=!(x.pic&&PICS[x.pic]);
