@@ -52,7 +52,7 @@ function loadTask(given){
   setFeedback('',mode==='guide'?'':'Строй сечение сам. Когда найдёшь все вершины, оно закрасится.');
   recompute();renderAll();
 }
-function newTask(){customSolid=null;presetKey='';presetTitle='';loadTask(makeTask(solidKey,level));}
+function newTask(){customSolid=null;ownTask=null;presetKey='';presetTitle='';loadTask(makeTask(solidKey,level));}
 function loadPreset(key){
   const pr=PRESETS[key];if(!pr)return newTask();
   presetKey=key;presetTitle=pr.title;solidKey=pr.solid;customSolid=null;
@@ -259,7 +259,7 @@ function renderPanel(){
   if(lesson)return renderLessonPanel();
   $('task-plane').hidden=false;$('btn-cond').hidden=false;
   $('goal-choices').hidden=true;$('btn-demo').hidden=$('btn-skip').hidden=$('btn-continue').hidden=true;$('btn-step').hidden=false;$('goal-actions').classList.remove('idle');$('goal-actions').closest('.goalbar').classList.remove('compact');renderSlide(null);
-  $('eyebrow-task').textContent='Задача';$('btn-next').textContent='Следующая задача';
+  $('eyebrow-task').textContent=ownTask?'Своя задача':'Задача';$('btn-next').textContent=ownTask?'Другая задача':'Следующая задача';
   $('solid-title').textContent=(presetTitle?presetTitle+' · ':'')+fmt(st.solid.def.title);
   $('givens').innerHTML=st.given.map(g=>`<span class="math"><b>${g.name}</b> ${esc(ratioText(g))}</span>`).join('');
   const guide=mode==='guide';
@@ -691,6 +691,7 @@ $('btn-reset').onclick=()=>{closeMore();if(lesson)return lesson.placement?startP
 $('btn-answer').onclick=()=>{closeMore();revealed=true;solved=true;expected=null;setFeedback('','');renderAll();};
 $('btn-next').onclick=()=>{
   if(lesson){if(lesson.i<0)return goLearn();const n=lesson.i+1;if(n<LESSONS.length)startLesson(n);else goLearn();}
+  else if(ownTask){location.hash='solve';}
   else newTask();
   if(document.activeElement)document.activeElement.blur();
 };
@@ -943,7 +944,7 @@ function scheduleReview(i,ok){
 }
 const dueReviews=()=>LESSONS.map((l,i)=>i).filter(i=>LESSONS[i].review&&prog[i]&&prog[i].due!=null&&prog[i].due<=Date.now());
 function beginRun(run,given,hash){
-  walk=null;customSolid=null;
+  walk=null;customSolid=null;ownTask=null;
   lesson=run;solidKey=run.def.solid;presetKey='';presetTitle='';
   loadTask(given.map(g=>givenOf(SOLIDS[run.def.solid],g)));
   setFeedback('','');enterStep();
@@ -1109,7 +1110,7 @@ function renderLearn(){
 
 // ---------- «Разбор»: своя задача, решение по шагам ----------
 let walk=null; // {solid, given, acts, k, solvable, turned}
-let customSolid=null; // a solid with the task's own letters, for «реши сам» after a walkthrough
+let customSolid=null,ownTask=null; // ownTask: the walkthrough the student now builds alone // a solid with the task's own letters, for «реши сам» after a walkthrough
 const SOLID_WORD={cube:'Куб',prism:'Призма',pyr4:'Пирамида',tetra:'Тетраэдр'};
 // the solver's hints talk to someone who builds; in a walkthrough the site builds, so drop «нажми…»
 const narrate=t=>String(t||'').split(/(?<=[.!?])\s+/).filter(x=>!/^Нажми/.test(x)).join(' ').replace(/:\s*нажми на него\.?/i,'.');
@@ -1193,9 +1194,9 @@ $('btn-wnext').onclick=()=>{
   const n=walk.solvable?walk.acts.length:0;
   if(walk.k===-1||walk.k===n){
     // the same task in the trainer, step by step with hints
-    const w=walk;walk=null;customSolid=w.solid;solidKey=w.solid.key;presetKey='';presetTitle='Своя задача';mode='guide';
-    history.replaceState(null,'',location.pathname+location.search);
-    loadTask(w.given);showView('train');return;
+    const w=walk;walk=null;customSolid=w.solid;solidKey=w.solid.key;presetKey='';presetTitle='Своя задача';mode='guide';ownTask=w;
+    history.replaceState(null,'','#solve-try');
+    loadTask(w.given);setFeedback('hint','Теперь построй это сечение сам, шаг за шагом. Застрял — жми «Подсказка».');showView('train');renderAll();return;
   }
   walkGo(walk.k+1,true);
 };
@@ -1327,27 +1328,27 @@ $('solve-photo').onchange=async e=>{
   finally{ocrBusy=false;$('solve-photo-btn').disabled=false;}
 };
 function goSolve(){
-  walk=null;lesson=null;$('lcard').hidden=true;
+  walk=null;ownTask=null;customSolid=null;lesson=null;$('lcard').hidden=true;
   showView('solve');renderForm();
 }
 
 // ---------- views: Обучение / Практика / Разбор / Теория ----------
 function showView(v){
   $('view-learn').hidden=v!=='learn';$('view-train').hidden=v!=='train';$('view-theory').hidden=v!=='theory';$('view-solve').hidden=v!=='solve';
-  const tab=v==='train'?(lesson?'learn':walk?'solve':'train'):v;
+  const tab=v==='train'?(lesson?'learn':walk||ownTask?'solve':'train'):v;
   ['learn','train','solve','theory'].forEach(t=>$('tab-'+t).setAttribute('aria-pressed',tab===t));
   // practice-only controls
-  const practice=v==='train'&&!lesson&&!walk;
+  const practice=v==='train'&&!lesson&&!walk&&!ownTask;
   $('mode-seg').hidden=$('btn-menu').hidden=!practice;
   $('btn-exit').hidden=!lesson;$('btn-answer').hidden=!!lesson||!!walk;
   if(v==='learn')renderLearn();
   window.scrollTo(0,0);
   if(v==='train')requestAnimationFrame(draw);
 }
-function goLearn(){$('lcard').hidden=true;lesson=null;walk=null;history.replaceState(null,'','#learn');showView('learn');}
+function goLearn(){$('lcard').hidden=true;lesson=null;walk=null;ownTask=null;history.replaceState(null,'','#learn');showView('learn');}
 function goPractice(){
   $('lcard').hidden=true;
-  const wasLesson=!!lesson||!!walk;lesson=null;walk=null;
+  const wasLesson=!!lesson||!!walk||!!ownTask;lesson=null;walk=null;ownTask=null;
   history.replaceState(null,'',location.pathname+location.search);
   if(wasLesson||!st)newTask();
   showView('train');renderAll();
@@ -1357,6 +1358,7 @@ function route(){
   const h=location.hash,m=h.match(/^#lesson-(\d+)$/);
   if(h==='#theory'){showView('theory');return;}
   if(h==='#solve'){goSolve();return;}
+  if(h==='#solve-try'){if(ownTask){showView('train');renderAll();}else goSolve();return;}
   if(h==='#solve-run'){if(walk){showView('train');renderAll();}else goSolve();return;}
   if(h==='#learn'){lesson=null;showView('learn');return;}
   if(m&&LESSONS[+m[1]-1]){if(!lesson||lesson.i!==+m[1]-1)startLesson(+m[1]-1);return;}

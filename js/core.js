@@ -88,7 +88,9 @@ const lname=l=>l.kind==='par'?l.name:fmt(l.name);
 
 const NAME_POOL='NPQRTXYZEFGHUVWOIJ'.split('');
 function nextName(st){
-  const pool=NAME_POOL.filter(c=>!(c in st.solid.V));
+  // never repeat a vertex or a given point (own tasks may call their points N, P, …)
+  const taken=new Set([...Object.keys(st.solid.V),...st.given.map(g=>g.name)]);
+  const pool=NAME_POOL.filter(c=>!taken.has(c));
   const i=st.nameIdx++;
   return pool[i%pool.length]+'′'.repeat(Math.floor(i/pool.length));
 }
