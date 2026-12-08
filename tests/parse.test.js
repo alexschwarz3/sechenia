@@ -1,43 +1,191 @@
-// node tests/parse.test.js — typical school wordings must be read correctly and give a solvable task
+// node tests/parse.test.js — typical school wordings must be read correctly and give a solvable task.
+// A case: [text, solid, expected points, options]. Expected points: name → [a, b, p, q] for a point on
+// edge ab with ratio p:q, 'vertex', or 'center:<face letters>'. When given, the plane must go through
+// exactly these points. Options: {unsolvable:true} — read correctly, but the solver can't explain it yet.
 const {parseTask,buildTask}=require('../js/parse.js');
-const C=require('../js/core.js');
+const mid=(a,b)=>[a,b,1,1];
 const cases=[
+ ['26. В параллелепипеде ABCDA1B1C1D1 точки P, Q, К — середины рёбер AB, CC1 и A1D1. Постройте сечение параллелепипеда плоскостью РОК.',
+  'cube',{P:['A','B',1,1],Q:['C','C1',1,1],K:['A1','D1',1,1]}],
+ // photo misreads: N read as M (defined twice), Latin «Ha» for «на», «куб» in the nominative
+ ['250. Постройте сечение куба ABCDA1B1C1D1 плоскостью, проходящей через точки А1, М и N, где М — середина ребра BB1, М — середина ребра CD.',
+  'cube',{A1:'vertex',M:['B','B1',1,1],N:['C','D',1,1]}],
+ ['Дан куб ABCDA1B1C1D1. Точка K лежит Ha ребре AB, AK : KB = 1 : 2, L — середина BC, M — середина DD1. Постройте его сечение плоскостью KLM.',
+  'cube',{K:['A','B',1,2],L:['B','C',1,1],M:['D','D1',1,1]}],
+ // from the student-eye check: two points «на рёбрах … и …» without «соответственно»; «на ребре X — точка K» lists
+ ['Точки M и N лежат на рёбрах AB и CC1 куба ABCDA1B1C1D1. Постройте сечение куба плоскостью, проходящей через M, N и D1.',
+  'cube',{M:['A','B',1,1],N:['C','C1',1,1],D1:'vertex'}],
+ ['На ребре SA пирамиды SABC отмечена точка M, на ребре SB — точка N, на ребре BC — точка K. Постройте сечение плоскостью MNK.',
+  'tetra',{M:['S','A',1,1],N:['S','B',1,1],K:['B','C',1,1]}],
  ['В кубе ABCDA1B1C1D1 точка K — середина ребра AA1, точка L лежит на ребре BC, BL:LC = 1:2, точка M — середина C1D1. Постройте сечение куба плоскостью KLM.',
-  'cube',{K:['A','A1',1,1],L:['B','C',1,2],M:['C1','D1',1,1]}],
+  'cube',{K:mid('A','A1'),L:['B','C',1,2],M:mid('C1','D1')}],
  ['Постройте сечение тетраэдра ABCD плоскостью, проходящей через точки K, L и M, где K — середина AB, L ∈ BC, BL : LC = 2 : 1, M — середина ребра AD.',
-  'tetra',{K:['A','B',1,1],L:['B','C',2,1],M:['A','D',1,1]}],
+  'tetra',{K:mid('A','B'),L:['B','C',2,1],M:mid('A','D')}],
  ['Дана правильная четырёхугольная пирамида SABCD. Точка M лежит на ребре SA, SM:MA=1:3, точка N — середина SC, P — середина AB. Постройте сечение пирамиды плоскостью MNP.',
-  'pyr4',{M:['S','A',1,3],N:['S','C',1,1],P:['A','B',1,1]}],
+  'pyr4',{M:['S','A',1,3],N:mid('S','C'),P:mid('A','B')}],
  ['В правильной треугольной призме ABCA₁B₁C₁ на ребре AA₁ взята точка K так, что AK:KA₁ = 2:1. Постройте сечение призмы плоскостью, проходящей через точки K, B₁ и C.',
   'prism',{K:['A','A1',2,1],B1:'vertex',C:'vertex'}],
  ['Ребро куба ABCDA1B1C1D1 равно 6. На ребре BB1 взята точка E, BE = 2, F — середина CD, G — середина A1D1. Постройте сечение плоскостью EFG.',
-  'cube',{E:['B','B1',2,4],F:['C','D',1,1],G:['A1','D1',1,1]}],
+  'cube',{E:['B','B1',2,4],F:mid('C','D'),G:mid('A1','D1')}],
  ['В кубе АВСDА1В1С1D1 (русские буквы) точка К — середина АА1, точка L — середина ВС, точка М — центр грани А1В1С1D1. Построй сечение плоскостью KLM.',
-  'cube',{K:['A','A1',1,1],L:['B','C',1,1],M:'center'}],
+  'cube',{K:mid('A','A1'),L:mid('B','C'),M:'center:A1B1C1D1'}],
  ['В параллелепипеде ABCDA_1B_1C_1D_1 точки P, Q, R — середины рёбер AB, CC_1 и A_1D_1. Постройте сечение плоскостью PQR.',
-  'cube',null],
+  'cube',{P:mid('A','B'),Q:mid('C','C1'),R:mid('A1','D1')}],
  // a real OCR result: D read as О/Р, 1 as П, L as Г
  ['В кубе АВСОА1В1С1Р1 точка К — середина ребра ААП, точка L лежит на ребре ВС. BL : ГС = 1 : 2, точка М — середина C1D1. Постройте сечение куба плоскостью KLM.',
-  'cube',{K:['A','A1',1,1],L:['B','C',1,2],M:['C1','D1',1,1]}],
+  'cube',{K:mid('A','A1'),L:['B','C',1,2],M:mid('C1','D1')}],
  ['В кубе ABCDA1B1C1D1 точка K — середина ребра AAI, точка L — середина СО, точка M — середина B1C1.',
-  'cube',{K:['A','A1',1,1],L:['C','D',1,1],M:['B1','C1',1,1]}],
+  'cube',{K:mid('A','A1'),L:mid('C','D'),M:mid('B1','C1')}],
  ['47. В кубе ABCDAI1BICIDI1 точка К — середина ребра АА1, точка L лежит на ребре BC, ВГ: С = 1 : 2, точка М — середина C1D1. Постройте сечение куба плоскостью KLM.',
-  'cube',{K:['A','A1',1,1],L:['B','C',1,2],M:['C1','D1',1,1]}],
+  'cube',{K:mid('A','A1'),L:['B','C',1,2],M:mid('C1','D1')}],
+
+ // ---- plane through unnamed points: midpoints, vertices, a line through two vertices ----
+ ['Постройте сечение куба ABCDA1B1C1D1 плоскостью, проходящей через середины рёбер AB, BC и DD1.',
+  'cube',{K:mid('A','B'),L:mid('B','C'),M:mid('D','D1')}],
+ ['Постройте сечение куба ABCDA1B1C1D1 плоскостью, проходящей через вершину D1 и середины рёбер AB и BC.',
+  'cube',{D1:'vertex',K:mid('A','B'),L:mid('B','C')}],
+ ['Постройте сечение куба ABCDA1B1C1D1 плоскостью, проходящей через диагональ BD1 и середину ребра AA1.',
+  'cube',{B:'vertex',D1:'vertex',K:mid('A','A1')}],
+ ['Постройте сечение куба ABCDA1B1C1D1 плоскостью, проходящей через прямую AC и точку M — середину ребра B1C1.',
+  'cube',{A:'vertex',C:'vertex',M:mid('B1','C1')}],
+ // ЕГЭ, задача 14 (only the construction part matters)
+ ['В правильной четырёхугольной пирамиде SABCD все рёбра равны 6. Точка M лежит на ребре SC так, что SM : MC = 1 : 2. а) Постройте сечение пирамиды плоскостью, проходящей через точки A, M и середину ребра SD. б) Найдите площадь сечения.',
+  'pyr4',{A:'vertex',M:['S','C',1,2],K:mid('S','D')}],
+ ['В правильной треугольной призме ABCA1B1C1 точка K — середина ребра AB, точка M — середина ребра B1C1. Постройте сечение призмы плоскостью A1KM.',
+  'prism',{A1:'vertex',K:mid('A','B'),M:mid('B1','C1')}],
+ ['Точка M лежит на ребре SA пирамиды SABCD так, что SM : MA = 1 : 3. Постройте сечение пирамиды плоскостью, проходящей через точку M и вершины B и C.',
+  'pyr4',{M:['S','A',1,3],B:'vertex',C:'vertex'}],
+ ['Дан тетраэдр DABC. Точки M, N и K лежат соответственно на рёбрах DA, DB и DC так, что DM : MA = 1 : 2, DN = NB, DK : KC = 3 : 1. Постройте сечение тетраэдра плоскостью MNK.',
+  'tetra',{M:['D','A',1,2],N:mid('D','B'),K:['D','C',3,1]}],
+ ['В кубе ABCDA1B1C1D1 точка O — точка пересечения диагоналей грани A1B1C1D1, точка K — середина ребра AB, точка L — середина ребра AD. Постройте сечение куба плоскостью OKL.',
+  'cube',{O:'center:A1B1C1D1',K:mid('A','B'),L:mid('A','D')}],
+ ['Постройте сечение параллелепипеда ABCDA1B1C1D1 плоскостью, проходящей через точки M, N и P, лежащие соответственно на рёбрах AA1, BC и C1D1, если AM : MA1 = 1 : 2, BN = NC, C1P : PD1 = 2 : 1.',
+  'cube',{M:['A','A1',1,2],N:mid('B','C'),P:['C1','D1',2,1]}],
+ ['Ребро куба ABCDA1B1C1D1 равно 4. Точка E лежит на ребре AA1, AE = 1, точка F лежит на ребре CC1, CF = 3. Постройте сечение куба плоскостью BEF.',
+  'cube',{B:'vertex',E:['A','A1',1,3],F:['C','C1',3,1]}],
+ ['В кубе ABCDA1B1C1D1 на ребре DD1 отмечена точка K так, что DK = 1/3 DD1. Постройте сечение куба плоскостью, проходящей через точки K, B и C1.',
+  'cube',{K:['D','D1',1,2],B:'vertex',C1:'vertex'}],
+ ['В правильной треугольной пирамиде SABC точка M — середина ребра SA, точка N лежит на ребре SB так, что SN : NB = 2 : 1, точка P — середина ребра AC. Постройте сечение пирамиды плоскостью MNP.',
+  'tetra',{M:mid('S','A'),N:['S','B',2,1],P:mid('A','C')}],
+ // typed on a Russian keyboard: Д, Л instead of D, L
+ ['В кубе АВСДА1В1С1Д1 точка К — середина ребра АА1, точка Л — середина ребра ВС, точка М — середина ребра С1Д1. Постройте сечение плоскостью КЛМ.',
+  'cube',{K:mid('A','A1'),L:mid('B','C'),M:mid('C1','D1')}],
+ ["В кубе ABCDA'B'C'D' точки K, L, M — середины рёбер AB, BB' и B'C'. Постройте сечение KLM.",
+  'cube',{K:mid('A','B'),L:mid('B','B1'),M:mid('B1','C1')}],
+ // two tasks in one text: the first one about a section is taken
+ ['1. Постройте сечение куба ABCDA1B1C1D1 плоскостью KLM, где K — середина AA1, L — середина BC, M — середина C1D1. 2. Постройте сечение тетраэдра SABC плоскостью, проходящей через середины рёбер SA, AB и BC.',
+  'cube',{K:mid('A','A1'),L:mid('B','C'),M:mid('C1','D1')}],
+ ['5. Найдите угол между прямыми AB1 и BC1 куба ABCDA1B1C1D1. 6. В тетраэдре SABC постройте сечение плоскостью, проходящей через середины рёбер SA, AB и BC.',
+  'tetra',{K:mid('S','A'),L:mid('A','B'),M:mid('B','C')}],
+ // OCR: lost spaces, broken hyphenation, AD read as AP, 1 read as l
+ ['Вкубе ABCDA1B1C1D1 точкаK—серединаребраAA1,точкаL—серединаВС,точкаМ—серединаС1D1.Постройтесечениекуба плоскостьюKLM.',
+  'cube',{K:mid('A','A1'),L:mid('B','C'),M:mid('C1','D1')}],
+ ['Построй-\nте сече- ние куба ABCDA1B1C1D1 плоскостью, проходящей через точки K, L, M, где K — середина ребра AA1, L — середина ребра AB, M — середина ребра B1C1.',
+  'cube',{K:mid('A','A1'),L:mid('A','B'),M:mid('B1','C1')}],
+ ['В кубе ABCDA1B1C1D1 точка K — середина ребра AA1, точка L — середина ребра AP, точка M — середина ребра C1Dl. Постройте сечение KLM.',
+  'cube',{K:mid('A','A1'),L:mid('A','D'),M:mid('C1','D1')}],
+ ['Дан куб ABCDA1B1C1D1. Постройте сечение куба плоскостью, проходящей через точку M — центр грани ABCD, и середины рёбер A1B1 и B1C1.',
+  'cube',{M:'center:ABCD',K:mid('A1','B1'),L:mid('B1','C1')}],
+ ['В кубе ABCDA1B1C1D1 точка O — центр грани BB1C1C, точки P и Q — середины рёбер AD и DD1. Постройте сечение плоскостью OPQ.',
+  'cube',{O:'center:BB1C1C',P:mid('A','D'),Q:mid('D','D1')}],
+ ['В пирамиде SABCD, основание которой — параллелограмм ABCD, точка K — середина ребра SB, точка M лежит на ребре SD так, что SM = 2MD, точка N — середина ребра AD. Постройте сечение пирамиды плоскостью KMN.',
+  'pyr4',{K:mid('S','B'),M:['S','D',2,1],N:mid('A','D')}],
+ ['Дана четырёхугольная пирамида SABCD. Плоскость α проходит через середины рёбер SA и SB и точку M ребра SC такую, что SM : MC = 3 : 1. Постройте сечение пирамиды плоскостью α.',
+  'pyr4',{K:mid('S','A'),L:mid('S','B'),M:['S','C',3,1]}],
+ ['Точки M1, M2, M3 — середины рёбер AB, BC, CC1 куба ABCDA1B1C1D1. Постройте сечение куба плоскостью M1M2M3.',
+  'cube',{M1:mid('A','B'),M2:mid('B','C'),M3:mid('C','C1')}],
+ ['В правильной треугольной призме ABCA1B1C1 сторона основания AB равна 6, а боковое ребро AA1 равно 3. На ребре AB отмечена точка K так, что AK = 1. Точки M и L — середины рёбер A1C1 и B1C1 соответственно. а) Постройте сечение призмы плоскостью KLM.',
+  'prism',{K:['A','B',1,5],M:mid('A1','C1'),L:mid('B1','C1')}],
+ ['SABCD — правильная четырёхугольная пирамида. Постройте её сечение плоскостью, проходящей через вершину S и середины рёбер AB и CD.',
+  'pyr4',{S:'vertex',K:mid('A','B'),L:mid('C','D')}],
+ ['Точки K, L, M — середины рёбер DA, DB и BC тетраэдра DABC. Постройте сечение тетраэдра плоскостью KLM.',
+  'tetra',{K:mid('D','A'),L:mid('D','B'),M:mid('B','C')}],
+ ['Постройте сечение тетраэдра ABCD плоскостью, проходящей через ребро AB и середину ребра CD.',
+  'tetra',{A:'vertex',B:'vertex',K:mid('C','D')}],
+ ['В треугольной призме ABCA1B1C1 постройте сечение плоскостью, проходящей через сторону основания AC и вершину B1.',
+  'prism',{A:'vertex',C:'vertex',B1:'vertex'}],
+ ['Изобразите сечение куба ABCDA1B1C1D1 плоскостью, проходящей через вершину A и точки M и N — середины рёбер BB1 и DD1.',
+  'cube',{A:'vertex',M:mid('B','B1'),N:mid('D','D1')}],
+ // a plane parallel to a face through a point on a side edge: the other two points are at the same level
+ ['Постройте сечение пирамиды SABC плоскостью, проходящей через точку K на ребре SA (SK : KA = 1 : 2) параллельно плоскости ABC.',
+  'tetra',{K:['S','A',1,2],L:['S','B',1,2],M:['S','C',1,2]}],
+ ['В тетраэдре SABC через середину ребра SA параллельно грани ABC проведена плоскость. Постройте сечение тетраэдра этой плоскостью.',
+  'tetra',{K:mid('S','A'),L:mid('S','B'),M:mid('S','C')}],
+ ['Постройте сечение куба ABCDA₁B₁C₁D₁ плоскостью, проходящей через точки K ∈ AA₁, L ∈ BC, M ∈ C₁D₁, если AK : KA₁ = 1 : 1, BL : LC = 1 : 3, C₁M : MD₁ = 2 : 1.',
+  'cube',{K:mid('A','A1'),L:['B','C',1,3],M:['C1','D1',2,1]}],
+ ['Точка K делит ребро AB куба ABCDA1B1C1D1 в отношении 1 : 2, считая от вершины B, точка L — середина ребра CC1, M — середина ребра A1D1. Постройте сечение куба плоскостью KLM.',
+  'cube',{K:['B','A',1,2],L:mid('C','C1'),M:mid('A1','D1')}],
+ ['Точка M делит ребро SA пирамиды SABCD в отношении 2 : 1. Постройте сечение пирамиды плоскостью, проходящей через точку M и прямую BD.',
+  'pyr4',{M:['S','A',2,1],B:'vertex',D:'vertex'}],
+ ['Постройте сечение куба ABCDA1B1C1D1 плоскостью, проходящей через вершину О1 и середины рёбер АВ и ВС.',
+  'cube',{D1:'vertex',K:mid('A','B'),L:mid('B','C')}],
+ ['В кубе ABCDA1B1C1D1 точка К - середина ребра ААl, точка L - середина ребра ВС, точка М - середина ребра С1D1. Постройте сечение куба плоскостью KLM.',
+  'cube',{K:mid('A','A1'),L:mid('B','C'),M:mid('C1','D1')}],
+ ['В правильной пирамиде MABCD точки K и L — середины рёбер MA и MC, точка P — середина ребра AB. Постройте сечение пирамиды плоскостью KLP.',
+  'pyr4',{K:mid('M','A'),L:mid('M','C'),P:mid('A','B')}],
+ ['Дан тетраэдр ABCD. Точка M — точка пересечения медиан грани ABC, K — середина ребра AD, L — середина ребра BD. Постройте сечение тетраэдра плоскостью MKL.',
+  'tetra',{M:'center:ABC',K:mid('A','D'),L:mid('B','D')}],
+ ['Задача 3 (повышенный уровень). Решите самостоятельно: в кубе ABCDA1B1C1D1 точка P — середина ребра BB1, точка Q лежит на ребре CD, CQ : QD = 1 : 3, точка R — середина ребра A1D1. Постройте сечение куба плоскостью PQR.',
+  'cube',{P:mid('B','B1'),Q:['C','D',1,3],R:mid('A1','D1')}],
+ ['В правильной четырёхугольной призме ABCDA1B1C1D1 точка E — середина ребра BB1, точка F — середина ребра DD1. Постройте сечение призмы плоскостью AEF.',
+  'cube',{A:'vertex',E:mid('B','B1'),F:mid('D','D1')}],
+ ['В пирамиде SABCD точка K — середина ребра SB. Постройте сечение пирамиды плоскостью, проходящей через точку K и диагональ основания AC.',
+  'pyr4',{K:mid('S','B'),A:'vertex',C:'vertex'}],
+ ['В кубе ABCDA1B1C1D1 точка K лежит на ребре BB1, BK = ⅓ BB1, точка L — середина ребра CD, точка M — середина ребра A1D1. Постройте сечение плоскостью KLM.',
+  'cube',{K:['B','B1',1,2],L:mid('C','D'),M:mid('A1','D1')}],
+ // OCR: D read as О everywhere, 1 as I
+ ['Постройте сечение куба АВСОА1В1С1О1 плоскостью, проходящей через точки К, L и М, где К — середина ребра ВВI, L — середина ребра СО, М — середина ребра А1О1.',
+  'cube',{K:mid('B','B1'),L:mid('C','D'),M:mid('A1','D1')}],
+ ['В правильной четырёхугольной пирамиде SABCD точка O — центр основания, точка K — середина ребра SA, точка L — середина ребра SB. Постройте сечение пирамиды плоскостью OKL.',
+  'pyr4',{O:'center:ABCD',K:mid('S','A'),L:mid('S','B')}],
+ ['Постройте сечение треугольной призмы ABCA1B1C1 плоскостью, проходящей через точки D, E и F — середины рёбер AA1, BC и B1C1.',
+  'prism',{D:mid('A','A1'),E:mid('B','C'),F:mid('B1','C1')}],
+ ['Диагонали грани ABCD куба ABCDA1B1C1D1 пересекаются в точке O. K и L — середины рёбер A1B1 и B1C1. Постройте сечение куба плоскостью OKL.',
+  'cube',{O:'center:ABCD',K:mid('A1','B1'),L:mid('B1','C1')}],
+ ['Докажите, что сечение куба ABCDA1B1C1D1 плоскостью, проходящей через середины рёбер AB, BC и CC1, является правильным шестиугольником.',
+  'cube',{K:mid('A','B'),L:mid('B','C'),M:mid('C','C1')}],
+ ['В кубе ABCDA1B1C1D1 точка M — середина бокового ребра AA1, N — середина ребра CD, точка K лежит на ребре B1C1 и B1K : KC1 = 1 : 3. Постройте сечение куба плоскостью, проходящую через точки M, N, K.',
+  'cube',{M:mid('A','A1'),N:mid('C','D'),K:['B1','C1',1,3]}],
+ // a point named P on AB: «AP» must not turn into AD (P is also how OCR reads D)
+ ['В кубе ABCDA1B1C1D1 точка P лежит на ребре AB, AP : PB = 1 : 2, точка Q — середина ребра CC1, точка R — середина ребра A1D1. Постройте сечение плоскостью PQR.',
+  'cube',{P:['A','B',1,2],Q:mid('C','C1'),R:mid('A1','D1')}],
+ ['В основании пирамиды SABCD лежит квадрат ABCD, O = AC ∩ BD. Точки K и M — середины рёбер SA и SB. Постройте сечение пирамиды плоскостью OKM.',
+  'pyr4',{O:'center:ABCD',K:mid('S','A'),M:mid('S','B')}],
+ ['В кубе АВСDА1В1С1D1 на ребре АА1 взята точка К так, что АК : КА1 = 1 : 2, на ребре СС1 — точка М, СМ : МС1 = 2 : 1. Постройте сечение куба плоскостью ВКМ.',
+  'cube',{B:'vertex',K:['A','A1',1,2],M:['C','C1',2,1]}],
 ];
+// wordings the parser does not turn into a task yet: it must say so (issues), not build something wrong
+const unsupported=[
+ 'В кубе ABCDA1B1C1D1 все рёбра равны 4. На его ребре BB1 отмечена точка K так, что KB = 3. Через точки K и C1 построена плоскость α, параллельная прямой BD1. а) Докажите, что A1P : PB1 = 2 : 1, где P — точка пересечения плоскости α с ребром A1B1.',
+ 'Постройте сечение куба ABCDA1B1C1D1 плоскостью, проходящей через середину ребра AB перпендикулярно диагонали AC1.',
+];
+
+const key=s=>s.slice(7).match(/[A-Z]\d*/g).sort().join('');
 let bad=0;
-for(const [text,solid,exp] of cases){
+for(const [text,solid,exp,opt={}] of cases){
   const r=parseTask(text);
-  const got=Object.fromEntries(r.points.map(p=>[p.name,p.kind==='edge'?[p.a,p.b,p.p,p.q]:p.kind]));
+  const got=Object.fromEntries(r.points.map(p=>[p.name,p.kind==='edge'?[p.a,p.b,p.p,p.q]:p.kind==='center'?'center:'+[...p.face].sort().join(''):p.kind]));
   let ok=r.solid===solid;
-  if(exp)for(const k in exp)if(JSON.stringify(got[k])!==JSON.stringify(exp[k]))ok=false;
+  if(exp){
+    if(Object.keys(exp).sort().join()!==Object.keys(got).sort().join())ok=false;
+    for(const k in exp){
+      const e=exp[k],g=got[k];
+      if(typeof e==='string'&&e.startsWith('center:')){if(!g||!g.startsWith('center:')||key(e)!==g.slice(7))ok=false;}
+      else if(JSON.stringify(g)!==JSON.stringify(e))ok=false;
+    }
+  }
   // the task must also build and be solvable
   if(ok&&r.points.every(p=>p.kind!=='unknown')){
     const b=buildTask(r);
     if(b.error){ok=false;console.log('  ',b.error);}
-    else if(!b.solvable){ok=false;console.log('  unsolved');}
-    else if(b.turned)console.log('  (повёрнута)',text.slice(0,40));
+    else if(!b.solvable&&!opt.unsolvable){ok=false;console.log('  unsolved');}
+    else if(b.solvable&&opt.unsolvable)console.log('  now solvable — drop the mark:',text.slice(0,50));
   }
-  if(!ok){bad++;console.log('FAIL',solid,text.slice(0,60),'\n  got',r.solid,JSON.stringify(got),r.issues);}
+  if(!ok){bad++;console.log('FAIL',solid,text.slice(0,70),'\n  got',r.solid,JSON.stringify(got),r.issues);}
 }
-console.log(bad?`Ошибок: ${bad}`:`Разбор условий: всё в порядке (${cases.length})`);
+for(const text of unsupported){
+  const r=parseTask(text);
+  if(!r.issues.length){bad++;console.log('FAIL (should report a problem)',text.slice(0,60),JSON.stringify(r.points));}
+}
+console.log(bad?`Ошибок: ${bad} из ${cases.length+unsupported.length}`:`Разбор условий: всё в порядке (${cases.length} + ${unsupported.length} неподдерживаемых)`);
 process.exit(bad?1:0);

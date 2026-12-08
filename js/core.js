@@ -247,12 +247,32 @@ function nextAction(st){
     const F=S.faces[fi];
     for(const G of S.faces){
       if(len(cross(F.n,G.n))>EPS||Math.abs(dot(F.n,G.pts[0])-F.d)<EPS) continue;
-      for(const i of surf){
+      // any plane point inside the parallel face works, a point inside the face (not on an edge) too
+      for(const i of alpha){
         const P=st.points[i].p;
         if(!insideFace(G,P)) continue;
         if(alphaLines.some(k=>onLine(st.lines[k],P)&&inFacePlane(G,add(st.lines[k].p,st.lines[k].d))&&inFacePlane(G,st.lines[k].p))) continue;
         if(findLine(st,P,add(P,st.lines[li].d))>=0) continue;
         return {type:'par',goal:'Проведи параллельную в параллельной грани',args:[i,li],why:`Грани ${faceName(F)} и ${faceName(G)} параллельны, а плоскость пересекает параллельные плоскости по параллельным прямым. Через ${pname(st,i)} проведи прямую, параллельную ${lname(st.lines[li])}.`,hl:{points:[i],lines:[li]}};
+      }
+    }
+  }
+  // 4b. a section line parallel to an edge: in a face with that edge, the section runs parallel to it
+  // (a line of the plane ∥ an edge ⇒ the plane meets every plane through that edge along a parallel)
+  for(const li of alphaLines){
+    const l=st.lines[li];
+    for(let ei=0;ei<st.lines.length;ei++){
+      const e=st.lines[ei];
+      if(e.kind!=='edge'||len(cross(l.d,e.d))>EPS||onPlane(st,e.p)) continue;
+      for(const fi of S.edges[e.edge].faces){
+        const G=S.faces[fi];
+        for(const i of alpha){
+          const P=st.points[i].p;
+          if(!insideFace(G,P)) continue;
+          if(alphaLines.some(k=>onLine(st.lines[k],P)&&inFacePlane(G,st.lines[k].p)&&inFacePlane(G,add(st.lines[k].p,st.lines[k].d)))) continue;
+          if(findLine(st,P,add(P,e.d))>=0) continue;
+          return {type:'par',goal:'Проведи параллельную ребру',args:[i,ei],why:`Прямая ${lname(l)} лежит в плоскости сечения и параллельна ребру ${lname(e)}, а ребро ${lname(e)} лежит в грани ${faceName(G)}. Поэтому сечение пересекает грань ${faceName(G)} по прямой, параллельной ${lname(e)}. Через ${pname(st,i)} проведи такую прямую.`,hl:{points:[i],lines:[li,ei]}};
+        }
       }
     }
   }
@@ -345,11 +365,11 @@ function innerStep(st,c){
   const iP1=pt(c.P1),iQ1=pt(c.Q1),iR1=pt(c.R1),iX=pt(c.tg.X);
   if(lineIdx(c.P1,c.Q1)<0)return mk('line',[iP1,iQ1],'Соедини проекции в основании',`Проекции ${nm(iP1)} и ${nm(iQ1)} лежат в плоскости основания — соедини их.`,[],[iP1,iQ1]);
   if(lineIdx(c.tg.X,c.R1)<0)return mk('line',[iX,iR1],'Проведи вспомогательную прямую в основании',`Соедини ${nm(iX)} с проекцией ${nm(iR1)}. Плоскость, проходящая через эту прямую и боковое ребро, содержит и точку ${nm(c.R)} — в ней и найдём вершину.`,[],[iX,iR1]);
-  if(pt(c.O1)<0)return mk('cross',[lineIdx(c.P1,c.Q1),lineIdx(c.tg.X,c.R1)],'Найди вспомогательную точку в основании','Обе прямые лежат в плоскости основания — отметь их пересечение.',[lineIdx(c.P1,c.Q1),lineIdx(c.tg.X,c.R1)]);
+  if(pt(c.O1)<0)return mk('cross',[lineIdx(c.P1,c.Q1),lineIdx(c.tg.X,c.R1)],'Найди вспомогательную точку в основании',`Прямые ${lname(st.lines[lineIdx(c.P1,c.Q1)])} и ${lname(st.lines[lineIdx(c.tg.X,c.R1)])} лежат в плоскости основания — отметь, где они пересекаются.`,[lineIdx(c.P1,c.Q1),lineIdx(c.tg.X,c.R1)]);
   const iO1=pt(c.O1);
   if(projLine(c.O1)<0){
-    if(c.pyr)return mk('line',[pt(V.S),iO1],'Подними точку обратно',`Проведи прямую ${fmt(AN)}${nm(iO1)}. Она лежит в одной плоскости с прямой ${nm(c.P)}${nm(c.Q)}.`,[],[pt(V.S),iO1]);
-    return mk('par',[iO1,c.latEdge],'Подними точку обратно',`Через ${nm(iO1)} проведи прямую, параллельную боковым рёбрам. Она лежит в одной плоскости с прямой ${nm(c.P)}${nm(c.Q)}.`,[c.latEdge],[iO1]);
+    if(c.pyr)return mk('line',[pt(V.S),iO1],'Перенеси вспомогательную точку в плоскость сечения',`Проведи прямую ${fmt(AN)}${nm(iO1)}. Она лежит в одной плоскости с прямой ${nm(c.P)}${nm(c.Q)}.`,[],[pt(V.S),iO1]);
+    return mk('par',[iO1,c.latEdge],'Перенеси вспомогательную точку в плоскость сечения',`Через ${nm(iO1)} проведи прямую, параллельную боковым рёбрам. Она лежит в одной плоскости с прямой ${nm(c.P)}${nm(c.Q)}.`,[c.latEdge],[iO1]);
   }
   const pq=st.points[c.P].p,qq=st.points[c.Q].p;
   if(lineIdx(pq,qq)<0)return mk('line',[c.P,c.Q],'Проведи прямую через две точки сечения',`Прямая ${nm(c.P)}${nm(c.Q)} лежит в плоскости сечения (не обязательно в грани): через неё найдём точку сечения внутри фигуры.`,[],[c.P,c.Q]);
@@ -449,5 +469,10 @@ function remainingSteps(st){
 const isSolved=st=>st.truth.every(t=>findPoint(st,t)>=0);
 const sharedPlanes=(st,P,Q)=>st.solid.faces.filter(f=>inFacePlane(f,P)&&inFacePlane(f,Q));
 const POLY_NAMES=['','','','треугольник','четырёхугольник','пятиугольник','шестиугольник'];
-const sectionName=st=>st.truth.map(t=>{const i=findPoint(st,t);return i>=0?fmt(st.points[i].name):'?';}).join('');
-if(typeof module!=='undefined')module.exports={symmetries,relabeledSolid,buildSolid,faceGiven,givenOf,makeSkillTask,edgeGiven,extendEdge,SOLIDS,SOLID_DEFS,PRESETS,newState,nextAction,runAction,makeTask,solveProfile,levelOf,remainingSteps,isSolved,addLine,addCross,addPar,findPoint,findLine,lineInter,sectionName};
+const sectionName=st=>{
+  const n=st.truth.map(t=>{const i=findPoint(st,t);return i>=0?fmt(st.points[i].name):'?';});
+  // start from the first point of the task, so it reads «KLMN…» rather than «XKTL…»
+  const g=st.given.map(x=>fmt(x.name)),k=n.findIndex(x=>x===g[0]);
+  return (k>0?[...n.slice(k),...n.slice(0,k)]:n).join('');
+};
+if(typeof module!=='undefined')module.exports={cloneState,insideFace,add,fmt,symmetries,relabeledSolid,buildSolid,faceGiven,givenOf,makeSkillTask,edgeGiven,extendEdge,SOLIDS,SOLID_DEFS,PRESETS,newState,nextAction,runAction,makeTask,solveProfile,levelOf,remainingSteps,isSolved,addLine,addCross,addPar,findPoint,findLine,lineInter,sectionName};

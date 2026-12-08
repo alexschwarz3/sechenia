@@ -123,7 +123,7 @@ function build(fn,byMe){
   else setFeedback('warn',res.msg+' Но к сечению это не приближает: построение не лежит в его плоскости.');
   recompute();
   if(lesson&&lessonCheck('build'))return true;
-  if(solved&&!lesson)setFeedback('ok',`Готово! Сечение — ${polyTitle()}.`);
+  if(solved&&!lesson)setFeedback('ok',`Сечение — ${polyTitle()}.`);
   renderAll();return true;
 }
 function tryLine(i,j){
@@ -443,7 +443,8 @@ function drawNow(){
     }
   }
   const scSolid=box/(1.75*rad),scAll=box/(2*Math.max(rad,st.fitRad));
-  const target=Math.max(Math.min(scSolid,scAll),scSolid*0.55);
+  // a walkthrough may go far out (traces beyond the solid): let it zoom out more so nothing is off-screen
+  const target=Math.max(Math.min(scSolid,scAll),scSolid*(walk?0.38:0.55));
   // scale and vertical centre glide to their targets instead of jumping
   const cyT=padTop+(H-padTop-padBot)/2;
   if(fitSc===null||fitW!==W||fitH!==H){fitSc=target;fitCy=cyT;fitW=W;fitH=H;}
@@ -685,13 +686,13 @@ $('btn-step').onclick=()=>{
   }
   if(!expected){$('btn-hint').click();return;}
   const a=expected;
-  if(build(()=>runAction(st,a),true)&&!solved){setFeedback('ok','Сделано за тебя. '+a.why);renderAll();}
+  if(build(()=>runAction(st,a),true)&&!solved){setFeedback('ok','Сделано за тебя. '+narrate(a.why));renderAll();}
 };
 $('btn-reset').onclick=()=>{closeMore();if(lesson)return lesson.placement?startPlacement():lesson.review?startReview():startLesson(lesson.i,false);loadTask(st.given);setFeedback('','Чертёж очищен, задача та же.');renderPanel();};
 $('btn-answer').onclick=()=>{closeMore();revealed=true;solved=true;expected=null;setFeedback('','');renderAll();};
 $('btn-next').onclick=()=>{
   if(lesson){if(lesson.i<0)return goLearn();const n=lesson.i+1;if(n<LESSONS.length)startLesson(n);else goLearn();}
-  else if(ownTask){location.hash='solve';}
+  else if(ownTask){ownTask=null;customSolid=null;location.hash='solve';}
   else newTask();
   if(document.activeElement)document.activeElement.blur();
 };
@@ -1111,24 +1112,58 @@ function renderLearn(){
 // ---------- «Разбор»: своя задача, решение по шагам ----------
 let walk=null; // {solid, given, acts, k, solvable, turned}
 let customSolid=null,ownTask=null; // ownTask: the walkthrough the student now builds alone // a solid with the task's own letters, for «реши сам» after a walkthrough
+const stepsWord=n=>n%10===1&&n%100!==11?'шаг':n%10>=2&&n%10<=4&&(n%100<10||n%100>=20)?'шага':'шагов';
+const formKind=()=>form.kind?form.kind.replace(/^./,c=>c.toUpperCase()):SOLID_WORD[form.solid];
 const SOLID_WORD={cube:'Куб',prism:'Призма',pyr4:'Пирамида',tetra:'Тетраэдр'};
 // the solver's hints talk to someone who builds; in a walkthrough the site builds, so drop «нажми…»
 const narrate=t=>String(t||'').split(/(?<=[.!?])\s+/).filter(x=>!/^Нажми/.test(x)).join(' ').replace(/:\s*нажми на него\.?/i,'.');
+// a walkthrough step is replayed with the point/line names it had when the solver found it
+function runWalkAct(s,a){if(a.ni!=null){s.nameIdx=a.ni;s.parIdx=a.pi;}return runAction(s,a);}
 function walkActions(st0){
-  const s=cloneState(st0),acts=[];
+  // pass 1: the solver as it goes, remembering what every step made and what it used
+  const s=cloneState(st0),log=[];
   for(let n=0;n<60;n++){
     const a=nextAction(s);if(!a)return null;
     if(a.type==='done')break;
-    if(!runAction(s,a).ok)return null;acts.push(a);
+    const rec={a,ni:s.nameIdx,pi:s.parIdx,np:s.points.length,nl:s.lines.length,ext:[...s.ext]};
+    if(!runAction(s,a).ok)return null;
+    rec.newP=s.points.slice(rec.np).map((q,i)=>rec.np+i);rec.newL=s.lines.slice(rec.nl).map((l,i)=>rec.nl+i);
+    rec.newE=s.ext.filter(e=>!rec.ext.includes(e));
+    log.push(rec);
   }
   if(!isSolved(s))return null;
+  // pass 2 (backwards): keep only the steps the section really depends on — an auxiliary point
+  // nobody uses later is just noise for a student
+  const needP=new Set(s.truth.map(t=>findPoint(s,t))),needL=new Set(),needE=new Set();
+  const keep=log.map(()=>false);
+  for(let k=log.length-1;k>=0;k--){
+    const r=log[k],a=r.a;
+    if(!(r.newP.some(i=>needP.has(i))||r.newL.some(i=>needL.has(i))||r.newE.some(e=>needE.has(e))))continue;
+    keep[k]=true;
+    if(a.type==='line'){needP.add(a.args[0]);needP.add(a.args[1]);}
+    if(a.type==='par'){needP.add(a.args[0]);needL.add(a.args[1]);}
+    if(a.type==='cross')for(const li of a.args){needL.add(li);const l=s.lines[li];if(l.kind==='edge')needE.add(l.edge);}
+  }
+  // pass 3: replay the kept steps on a fresh drawing; indices change, so map them by geometry
+  const t=cloneState(st0),acts=[];
+  const mapP=i=>findPoint(t,s.points[i].p),mapL=i=>{const l=s.lines[i];return findLine(t,l.p,add(l.p,l.d));};
+  for(let k=0;k<log.length;k++){
+    if(!keep[k])continue;
+    const r=log[k],a=r.a;
+    const args=a.type==='line'?[mapP(a.args[0]),mapP(a.args[1])]:a.type==='par'?[mapP(a.args[0]),mapL(a.args[1])]:a.type==='cross'?a.args.map(mapL):a.args.map(mapL);
+    if(args.some(x=>x<0))return log.map(r=>Object.assign(r.a,{ni:r.ni,pi:r.pi})); // safety: fall back to the full list
+    const b={...a,args,ni:r.ni,pi:r.pi,hl:{points:a.hl.points.map(mapP).filter(x=>x>=0),lines:a.hl.lines.map(mapL).filter(x=>x>=0)}};
+    if(!runWalkAct(t,b).ok)return log.map(r=>Object.assign(r.a,{ni:r.ni,pi:r.pi}));
+    acts.push(b);
+  }
   // the sides of the section that are not drawn yet
-  const T=s.truth.map(t=>findPoint(s,t));
+  const T=t.truth.map(p=>findPoint(t,p));
   T.forEach((i,k)=>{
-    const j=T[(k+1)%T.length],P=s.points[i].p,Q=s.points[j].p;
-    if(findLine(s,P,Q)>=0)return;
-    const a={type:'line',args:[i,j],goal:'Соедини соседние вершины сечения',why:`Точки ${fmt(s.points[i].name)} и ${fmt(s.points[j].name)} лежат в одной грани — отрезок между ними является стороной сечения.`,hl:{points:[i,j],lines:[]}};
-    if(runAction(s,a).ok)acts.push(a);
+    const j=T[(k+1)%T.length],P=t.points[i].p,Q=t.points[j].p;
+    if(findLine(t,P,Q)>=0)return;
+    const f=t.solid.faces.find(f=>insideFace(f,P)&&insideFace(f,Q));
+    const a={type:'line',args:[i,j],goal:'Соедини соседние вершины сечения',why:`Точки ${fmt(t.points[i].name)} и ${fmt(t.points[j].name)} лежат в одной грани${f?' '+fmt(f.names.join('')):''} — отрезок ${fmt(t.points[i].name)}${fmt(t.points[j].name)} является стороной сечения.`,hl:{points:[i,j],lines:[]}};
+    if(runAction(t,a).ok)acts.push(a);
   });
   return acts;
 }
@@ -1146,12 +1181,14 @@ function walkGo(k,animate){
   const n=walk.solvable?walk.acts.length:0;
   walk.k=walk.solvable?Math.max(0,Math.min(n,k)):-1;
   st=newState(walk.solid,walk.given);
+  if(walk.fitRad==null){const t=newState(walk.solid,walk.given);(walk.acts||[]).forEach(a=>runWalkAct(t,a));walk.fitRad=Math.max(...t.points.map(q=>len(sub(q.p,t.solid.center))));}
+  st.fitRad=walk.fitRad;
   sel=null;undo=[];expected=null;revealed=false;hover=null;hoverCross=null;
   const upto=Math.max(0,walk.k);
-  for(let i=0;i<upto-1;i++)runAction(st,walk.acts[i]);
+  for(let i=0;i<upto-1;i++)runWalkAct(st,walk.acts[i]);
   if(upto>0){
     const np=st.points.length,nl=st.lines.length,ext=[...st.ext],a=walk.acts[upto-1];
-    runAction(st,a);
+    runWalkAct(st,a);
     if(animate&&MOTION){const now=performance.now();st.points.slice(np).forEach(q=>q.born=now);st.lines.slice(nl).forEach(l=>l.born=now);st.ext.filter(e=>!ext.includes(e)).forEach(e=>extBorn[e]=now);}
     hintHL={points:[...a.hl.points,...st.points.slice(np).map((q,i)=>np+i)],lines:[...a.hl.lines,...st.lines.slice(nl).map((l,i)=>nl+i)]};
   }else hintHL=null;
@@ -1177,7 +1214,7 @@ function renderWalkPanel(){
   const poly=polyTitle();
   let goal,text;
   if(k===-1){goal=`Сечение — ${poly}`;text='Этот случай пока не умею объяснить по шагам — показан готовый ответ. Попробуй построить сам: подсказки будут на каждом шаге, где они есть.';}
-  else if(k===0){goal=`Плоскость проходит через точки ${st.given.map(g=>fmt(g.name)).join(', ')}`;text=`Нажимай «Дальше» — построение будет появляться по одному шагу. Фигуру можно крутить.${walk.turned?' Фигура повёрнута другой гранью вниз: так построение видно лучше, буквы те же.':''}`;}
+  else if(k===0){goal=`Плоскость проходит через точки ${st.given.map(g=>fmt(g.name)).join(', ')}`;text=`Нажми «Начать разбор» — построение будет появляться по одному шагу, с объяснением. Фигуру можно крутить.${walk.turned?' Фигура повёрнута другой гранью вниз: так построение видно лучше, буквы те же.':''}`;}
   else if(last){goal=`Сечение — ${poly}`;text=narrate(a.why)+' Все вершины найдены, сечение построено.';}
   else{goal=a.goal;text=narrate(a.why);}
   $('goal-text').textContent=goal;
@@ -1185,7 +1222,7 @@ function renderWalkPanel(){
   $('stepper-wrap').hidden=!walk.solvable;
   if(walk.solvable)$('stepper').innerHTML=Array.from({length:n},(_,i)=>`<i class="${i<k?'on':i===k?'now':''}"></i>`).join('');
   $('done').hidden=!last;
-  if(last){$('done-title').textContent=poly.replace(/^./,c=>c.toUpperCase());$('done-text').textContent=walk.solvable?`Построено за ${n} шагов. Теперь попробуй сам — та же задача, с подсказками.`:'Попробуй построить это сечение сам.';}
+  if(last){$('done-title').textContent=poly.replace(/^./,c=>c.toUpperCase());$('done-text').textContent=walk.solvable?`Построено за ${n} ${stepsWord(n)}. Теперь попробуй сам — та же задача, с подсказками.`:'Попробуй построить это сечение сам.';}
   $('log').innerHTML=st.log.map(s=>`<li>${esc(s)}</li>`).join('');
   $('log-wrap').hidden=!st.log.length;
 }
@@ -1207,29 +1244,34 @@ $('btn-wedit').onclick=()=>{location.hash='solve';};
 let form={solid:'cube',labels:['A','B','C','D','A1','B1','C1','D1'],points:[
   {name:'K',kind:'edge',a:'A',b:'A1',p:1,q:1},{name:'L',kind:'edge',a:'B',b:'C',p:1,q:2},{name:'M',kind:'edge',a:'C1',b:'D1',p:1,q:1}]};
 let formIssues=[];
+const dropIssues=name=>{formIssues=formIssues.filter(t=>!new RegExp(`(^|[^A-Z])${name}([^A-Z0-9]|$)`).test(t));};
 const solidDefLabels=k=>Object.keys(SOLID_DEFS[k].V);
 function formSolid(){return relabeledSolid(form.solid,form.labels);}
-function fixPoint(p,S){
+// a point that doesn't fit the figure (unknown, or the figure was changed) goes to a free edge
+// and is marked «?» — never silently onto the same edge as another point
+function fixPoint(p,S,used){
   const E=S.edges,F=S.faces,names=Object.keys(S.V);
-  if(p.kind==='edge'&&!E.some(e=>(e.a===p.a&&e.b===p.b)||(e.a===p.b&&e.b===p.a))){p.a=E[0].a;p.b=E[0].b;}
-  if(p.kind==='center'&&!(p.face&&F.some(f=>f.names.length===p.face.length&&p.face.every(n=>f.names.includes(n)))))p.face=F[0].names.slice();
-  if(p.kind==='vertex'&&!names.includes(p.name))p.name=names[0];
-  if(p.kind==='unknown'){p.kind='edge';p.a=E[0].a;p.b=E[0].b;p.p=1;p.q=1;}
+  const freeEdge=()=>E.find(e=>!used.has(e.a+'|'+e.b))||E[0];
+  if(p.kind==='unknown'||(p.kind==='edge'&&!E.some(e=>(e.a===p.a&&e.b===p.b)||(e.a===p.b&&e.b===p.a)))){const e=freeEdge();p.kind='edge';p.a=e.a;p.b=e.b;p.p=1;p.q=1;p.unsure=true;}
+  if(p.kind==='center'&&!(p.face&&F.some(f=>f.names.length===p.face.length&&p.face.every(n=>f.names.includes(n))))){p.face=F[0].names.slice();p.unsure=true;}
+  if(p.kind==='vertex'&&!names.includes(p.name)){p.name=names.find(n=>!used.has(n))||names[0];p.unsure=true;}
   if(!(p.p>0))p.p=1;if(!(p.q>0))p.q=1;
+  used.add(p.kind==='edge'?[p.a,p.b].join('|'):p.kind==='vertex'?p.name:'f'+p.face.join(''));
+  if(p.kind==='edge')used.add([p.b,p.a].join('|'));
 }
 function renderForm(){
   const S=formSolid();
   $('sf-solid').value=form.solid;
   if(document.activeElement!==$('sf-labels'))$('sf-labels').value=labelsToText(form.solid,form.labels);
-  form.points.forEach(p=>fixPoint(p,S));
-  const edgeOpts=p=>S.edges.map(e=>{const v=e.a+'|'+e.b,sel=(p.a===e.a&&p.b===e.b)||(p.a===e.b&&p.b===e.a);return `<option value="${v}"${sel?' selected':''}>${fmt(e.a+e.b)}</option>`;}).join('');
+  {const used=new Set();form.points.forEach(p=>fixPoint(p,S,used));}
+  const edgeOpts=p=>S.edges.map(e=>{const [a,b]=/\d$/.test(e.a)&&!/\d$/.test(e.b)?[e.b,e.a]:[e.a,e.b];const v=a+'|'+b,sel=(p.a===e.a&&p.b===e.b)||(p.a===e.b&&p.b===e.a);return `<option value="${v}"${sel?' selected':''}>${fmt(a+b)}</option>`;}).join('');
   const faceOpts=p=>S.faces.map((f,i)=>{const sel=p.face&&f.names.length===p.face.length&&p.face.every(n=>f.names.includes(n));return `<option value="${i}"${sel?' selected':''}>${fmt(f.names.join(''))}</option>`;}).join('');
   const vertOpts=p=>Object.keys(S.V).map(n=>`<option${n===p.name?' selected':''}>${n}</option>`).join('');
   $('sf-points').innerHTML=form.points.map((p,i)=>{
     const kind=`<select data-i="${i}" data-f="kind" aria-label="Где лежит точка"><option value="edge"${p.kind==='edge'?' selected':''}>на ребре</option><option value="center"${p.kind==='center'?' selected':''}>центр грани</option><option value="vertex"${p.kind==='vertex'?' selected':''}>вершина</option></select>`;
     const name=p.kind==='vertex'?`<select class="sf-name" data-i="${i}" data-f="vname" aria-label="Вершина">${vertOpts(p)}</select>`:`<input class="sf-name" data-i="${i}" data-f="name" value="${esc(p.name)}" maxlength="3" aria-label="Имя точки">`;
     const where=p.kind==='edge'?`<select data-i="${i}" data-f="edge" aria-label="Ребро">${edgeOpts(p)}</select>`:p.kind==='center'?`<select data-i="${i}" data-f="face" aria-label="Грань">${faceOpts(p)}</select>`:'<span></span>';
-    const ratio=p.kind==='edge'?`<div class="sf-ratio"><span class="math">${fmt(p.a)}${esc(p.name)} : ${esc(p.name)}${fmt(p.b)}</span> = <input type="number" min="0.1" step="any" inputmode="decimal" data-i="${i}" data-f="p" value="${p.p}" aria-label="Первая часть"> : <input type="number" min="0.1" step="any" inputmode="decimal" data-i="${i}" data-f="q" value="${p.q}" aria-label="Вторая часть"><button class="btn ghost sf-swap" data-i="${i}" data-f="swap" title="Считать от другого конца ребра">⇄ от ${fmt(p.b)}</button></div>`:'';
+    const ratio=p.kind==='edge'?`<div class="sf-ratio"><span class="math">${fmt(p.a)}${fmt(p.name)} : ${fmt(p.name)}${fmt(p.b)}</span> = <input type="number" min="0.1" step="any" inputmode="decimal" data-i="${i}" data-f="p" value="${p.p}" aria-label="Первая часть"> : <input type="number" min="0.1" step="any" inputmode="decimal" data-i="${i}" data-f="q" value="${p.q}" aria-label="Вторая часть">${p.p!==p.q?`<button class="btn ghost sf-swap" data-i="${i}" data-f="swap" title="Если в условии отношение считается от другого конца">Поменять ${p.p} : ${p.q} → ${p.q} : ${p.p}</button>`:''}</div>`:'';
     return `<div class="sf-pt">${name}${kind}${where}${ratio}</div>`;
   }).join('');
   $('sf-issues').innerHTML=formIssues.map(t=>`<li>${esc(t)}</li>`).join('');
@@ -1264,14 +1306,17 @@ $('sf-points').addEventListener('change',e=>{
   if(f==='vname')p.name=el.value;
   if(f==='edge'){[p.a,p.b]=el.value.split('|');}
   if(f==='face')p.face=S.faces[+el.value].names.slice();
+  p.unsure=false;dropIssues(p.name);
   if(f==='name'||f==='p'||f==='q')return renderForm();
-  formIssues=[];renderForm();
+  renderForm();
 });
 $('sf-points').addEventListener('click',e=>{
   const b=e.target.closest('[data-f="swap"]');if(!b)return;
-  const p=form.points[+b.dataset.i];[p.a,p.b]=[p.b,p.a];[p.p,p.q]=[p.q,p.p];renderForm();
+  const p=form.points[+b.dataset.i];[p.p,p.q]=[p.q,p.p];p.unsure=false;dropIssues(p.name);renderForm();
 });
-$('sf-solid').onchange=e=>{form.solid=e.target.value;form.labels=solidDefLabels(form.solid);formIssues=[];renderForm();};
+$('sf-solid').onchange=e=>{form.solid=e.target.value;form.labels=solidDefLabels(form.solid);form.kind=null;formIssues=[];renderForm();
+  const moved=form.points.filter(p=>p.unsure).map(p=>p.name);
+  if(moved.length){formIssues=[`На этой фигуре нет прежних рёбер для ${moved.join(', ')} — поставил наугад, укажи заново.`];renderForm();}};
 $('sf-labels').onchange=e=>{
   const L=textToLabels(form.solid,e.target.value.trim());
   const want=solidDefLabels(form.solid).length;
@@ -1283,33 +1328,42 @@ $('sf-labels').onchange=e=>{
 function setFormOpen(open){$('sf-body').hidden=!open;$('sf-toggle').setAttribute('aria-expanded',open);if(open)renderForm();}
 $('sf-toggle').onclick=()=>setFormOpen($('sf-body').hidden);
 function pointSummary(p){
-  if(p.kind==='vertex')return `${p.name} — вершина`;
+  if(p.unsure)return `${fmt(p.name)} — ?`;
+  if(p.kind==='vertex')return `${fmt(p.name)} — вершина`;
   if(p.kind==='center')return `${fmt(p.name)} — центр грани ${fmt(p.face.join(''))}`;
   if(p.kind==='edge')return p.p===p.q?`${fmt(p.name)} — середина ${fmt(p.a+p.b)}`:`${fmt(p.name)} ∈ ${fmt(p.a+p.b)}, ${p.p} : ${p.q}`;
   return `${p.name} — ?`;
 }
 function renderSummary(){
-  $('sf-summary').textContent=`${SOLID_WORD[form.solid]} ${fmt(labelsToText(form.solid,form.labels))} · ${form.points.map(pointSummary).join(' · ')}`;
+  $('sf-summary').textContent=`${formKind()} ${fmt(labelsToText(form.solid,form.labels))} · ${form.points.map(pointSummary).join(' · ')}`;
 }
 function tryStart(){
   const names=form.points.map(p=>p.name);
   if(names.some(n=>!/^[A-Z]\d?$/.test(n))){formIssues=['Имя точки — одна латинская буква, можно с цифрой (K, M1).'];setFormOpen(true);return false;}
   const b=buildTask({solid:form.solid,labels:form.labels,points:form.points});
   if(b.error){formIssues=[b.error];setFormOpen(true);return false;}
-  b.title=SOLID_DEFS[form.solid].title.split(' ').slice(0,-1).join(' ')+' '+labelsToText(form.solid,form.labels);
+  b.title=formKind()+' '+labelsToText(form.solid,form.labels);
   formIssues=[];startWalk(b);return true;
 }
 $('solve-read').onclick=()=>{
   const raw=$('solve-text').value.trim();
   if(!raw){setSolveStatus('Вставь или сфотографируй условие — или введи задачу вручную ниже.',true);setFormOpen(true);return;}
   const r=parseTask(raw);
-  if(r.solid){form.solid=r.solid;form.labels=r.labels;}
-  if(r.points.length===3)form.points=r.points.map(p=>({...p}));
+  const isSection=/сечени|плоскост/i.test(r.text||raw);
+  if(!r.solid||(!isSection&&r.points.length<3)){
+    setSolveStatus(`Это не похоже на задачу на построение сечения${r.solid?'':': не нашёл куб, призму, пирамиду или тетраэдр'}. Сайт разбирает только сечения многогранников. Проверь текст — или введи задачу вручную в «Проверить и поправить».`,true);
+    setFormOpen(false);return;
+  }
+  form.solid=r.solid;form.labels=r.labels;form.kind=r.kind||null;
+  // missing points become «?» on free edges — the previous task's points must never stay
+  const pts=r.points.slice(0,3).map(p=>({...p}));
+  for(const c of 'KLMNPQ')if(pts.length<3&&!pts.some(p=>p.name===c)&&!r.labels.includes(c))pts.push({name:c,kind:'unknown'});
+  form.points=pts;
   formIssues=[...r.issues,...(r.soft||[])];
-  renderSummary();
-  const sure=r.solid&&r.points.length===3&&!r.issues.length;
+  renderForm();
+  if(new Set(r.points.map(p=>p.name)).size<r.points.length)formIssues.unshift('Две точки распознались с одним именем — проверь имена.');
+  const sure=r.solid&&r.points.length===3&&!r.issues.length&&new Set(r.points.map(p=>p.name)).size===3;
   if(sure){setSolveStatus('');if(tryStart())return;}
-  if(!r.solid){setSolveStatus('Это не похоже на задачу на сечение: не нашёл куб, призму, пирамиду или тетраэдр. Проверь текст — или введи задачу вручную в «Проверить и поправить».',true);return;}
   setSolveStatus(r.points.length===3?'Почти понял — проверь отмеченное ниже и нажми «Разобрать по шагам».':'Не нашёл все три точки — укажи их ниже.',r.points.length!==3);
   setFormOpen(true);
   $('sf-toggle').scrollIntoView({behavior:MOTION?'smooth':'auto',block:'start'});
@@ -1322,7 +1376,7 @@ function setSolveStatus(t,err){const s=$('solve-status');s.textContent=t;s.class
 const loadScript=src=>new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error('load'));document.head.appendChild(s);});
 const CROP_ALL={x:0,y:0,w:1,h:1};
 let crop={...CROP_ALL};
-function drawCropBox(){const b=$('crop-box');b.style.left=crop.x*100+'%';b.style.top=crop.y*100+'%';b.style.width=crop.w*100+'%';b.style.height=crop.h*100+'%';}
+function drawCropBox(){const b=$('crop-box');requestAnimationFrame(()=>b.classList.toggle('thin',b.getBoundingClientRect().height<70));b.style.left=crop.x*100+'%';b.style.top=crop.y*100+'%';b.style.width=crop.w*100+'%';b.style.height=crop.h*100+'%';}
 {
   // one finger: the frame (move, corners, sides; a new frame outside it — or the photo itself when zoomed in);
   // two fingers: pinch to zoom and move the photo; double tap / wheel: zoom
@@ -1414,7 +1468,7 @@ async function getWorker(){
   if(!ocrWorker){
     setSolveStatus('Готовлюсь читать…');
     ocrWorker=await Tesseract.createWorker('rus+eng',1,{logger:m=>{if(m.status==='recognizing text')setSolveStatus(`${ocrPhase} ${Math.round(m.progress*100)}%`);}});
-    await ocrWorker.setParameters({preserve_interword_spaces:'1'});
+    await ocrWorker.setParameters({preserve_interword_spaces:'1',thresholding_method:'2'});
   }
   return ocrWorker;
 }
@@ -1427,6 +1481,7 @@ async function readPart(c0,maxSide){
 async function runOcr(auto){
   if(ocrBusy)return;
   ocrBusy=true;['crop-go','crop-all','solve-photo-btn'].forEach(id=>$(id).disabled=true);
+  setSolveStatus(auto?'Ищу условие на фото…':'Читаю выделенное…');
   try{
     let text,noSection=false;
     if(auto){
@@ -1438,7 +1493,7 @@ async function runOcr(auto){
       crop=t.box;drawCropBox();
       text=t.text;
       // 2) small part of a big photo: read it again enlarged, it is noticeably more accurate
-      if(crop.w*crop.h<.6){ocrPhase='Читаю условие…';const again=joinLines((await readPart(crop,3200)).filter(l=>!/^[*•]/.test(l.text)));if(again.length>=text.length*.7)text=again;}
+      if(crop.w*crop.h<.6){ocrPhase='Читаю условие…';text=secondReading(t,await readPart(crop,3200)).text;}
       if(!t.found)noSection=true;
       if(t.many>1)setSolveStatus('На фото несколько заданий — взял выделенное. Нужно другое? Передвинь рамку и нажми «Распознать выделенное».');
     }else{
@@ -1469,7 +1524,7 @@ $('crop-go').onclick=()=>runOcr(false);
 $('crop-all').onclick=()=>{crop={...CROP_ALL};drawCropBox();runOcr(true);};
 $('crop-cancel').onclick=()=>{$('crop-wrap').hidden=true;setSolveStatus('');};
 function goSolve(){
-  walk=null;ownTask=null;customSolid=null;lesson=null;$('lcard').hidden=true;
+  lesson=null;$('lcard').hidden=true;
   showView('solve');renderForm();
 }
 
@@ -1510,7 +1565,8 @@ function route(){
 $('tab-learn').onclick=()=>{location.hash='learn';};
 $('tab-train').onclick=goPractice;
 $('tab-theory').onclick=()=>{location.hash='theory';};
-$('tab-solve').onclick=()=>{location.hash='solve';};
+// the tab returns to an unfinished walkthrough or own attempt instead of throwing it away
+$('tab-solve').onclick=()=>{location.hash=walk?'solve-run':ownTask?'solve-try':'solve';};
 window.addEventListener('hashchange',route);
 const ex=$('btn-example');if(ex)ex.onclick=()=>{goPractice();loadPreset('theory');};
 

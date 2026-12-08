@@ -1,0 +1,14 @@
+{
+  "name": "ocr-bench",
+  "private": true,
+  "description": "Offline benchmark of photo recognition (js/ocr.js) on synthetic textbook photos",
+  "scripts": {
+    "gen": "python gen.py",
+    "bench": "node run.js"
+  },
+  "type": "commonjs",
+  "dependencies": {
+    "sharp": "^0.35.6",
+    "tesseract.js": "5.1.1"
+  }
+}

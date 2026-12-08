@@ -662,3 +662,11 @@ html{touch-action:manipulation}
 .crop-box b[data-h="w"],.crop-box b[data-h="e"]{height:calc(34px*var(--inv));width:calc(5px*var(--inv));margin-top:calc(-17px*var(--inv))}
 .crop-box b[data-h="n"]{top:calc(-3px*var(--inv))}.crop-box b[data-h="s"]{bottom:calc(-3px*var(--inv))}
 .crop-box b[data-h="w"]{left:calc(-3px*var(--inv))}.crop-box b[data-h="e"]{right:calc(-3px*var(--inv))}
+/* thin frame (one line of text): side bars hidden, the middle moves the frame */
+.crop-box.thin b[data-h="n"],.crop-box.thin b[data-h="s"]{display:none}
+/* phone: room for two-three lines of explanation without an inner scrollbar */
+@media (max-width:600px){.goal-main{height:138px}.goalbar.walking .goal-main{height:196px}}
+/* thin frame (one line of text): side bars hidden, the middle moves the frame */
+.crop-box.thin b[data-h="n"],.crop-box.thin b[data-h="s"]{display:none}
+/* phone: room for two-three lines of explanation without an inner scrollbar */
+@media (max-width:600px){.goal-main{height:138px}.goalbar.walking .goal-main{height:196px}}
