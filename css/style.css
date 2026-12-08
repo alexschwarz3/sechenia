@@ -1,37 +1,35 @@
 /*
 VOICE: спокойный наставник-чертёжник, говорит на «ты», коротко и точно
-IDEA: чертёжный лист — днём ватман (белая бумага, тушь, красный карандаш), ночью синька (инженерный синий лист, белые линии)
+IDEA: тетрадь в клетку — тёплая бумага, графитовый текст, красная ручка для сечения; ночью тёплый графит. Как можно проще.
 PICTURE: живой чертёж в рамке со штампом, как в тетради по черчению; построения прорисовываются линия за линией
 COLOUR and TYPE: тушь для текста и рёбер, синие чернила для данных точек, зелёный для построенного, красный карандаш для сечения;
   Jura (чертёжный шрифт) для заголовков и подписей, IBM Plex Sans для текста, PT Serif курсивом для обозначений
 LAYOUT: лист с рамкой слева, справа узкая колонка шага; прямые углы, тонкие линии, штамп в углу листа
 */
 :root{
-  /* ватман */
-  --bg:#eceef0; --paper:#ffffff; --grid:#e4e8ec; --panel:#ffffff; --border:#cfd5dc; --rule:#161c24;
-  --ink:#161c24; --muted:#5d6672; --hidden:#9aa2ac;
-  --given:#1846c7; --built:#0b8a5e; --line:#3d5fd8; --section:#e0352b; --section-fill:rgba(224,53,43,.14);
-  --hint:#d88a00; --ok:#0b8a5e; --ok-bg:#e4f4ec; --err:#cc2f22; --err-bg:#fbe7e4; --warn-bg:#fdf2dc;
-  --accent:#e0352b; --accent-ink:#ffffff; --chip:#eff1f3; --solid:#161c24; --solid-ink:#ffffff;
-  --f-display:'Jura','IBM Plex Sans',system-ui,sans-serif;
-  --f-body:'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --bg:#f6f2e9; --paper:#fffdf8; --grid:#ebe4d4; --panel:#fffdf8; --border:#e3dac8; --rule:#d3c9b4;
+  --ink:#2a2723; --muted:#776f63; --hidden:#b2aa9a;
+  --given:#1f6b52; --built:#b46f12; --line:#8b8276; --section:#d8402f; --section-fill:rgba(216,64,47,.14);
+  --hint:#b46f12; --ok:#1f6b52; --ok-bg:#e5f1ea; --err:#c23a2a; --err-bg:#fbe9e5; --warn-bg:#fbf1dc;
+  --accent:#d8402f; --accent-ink:#ffffff; --chip:#efe9dc; --solid:#2a2723; --solid-ink:#fffdf8;
+  --f-display:'Golos Text',system-ui,sans-serif;
+  --f-body:'Golos Text',system-ui,-apple-system,'Segoe UI',sans-serif;
   --f-math:'PT Serif',Georgia,'Times New Roman',serif;
-  --r:4px;
+  --r:8px;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  /* синька */
-  --bg:#0a2350; --paper:#0f2f69; --grid:#22498f; --panel:#0e2b60; --border:#2f5aa6; --rule:#cfe0ff;
-  --ink:#f1f6ff; --muted:#a9bfe6; --hidden:#6f8fcc;
-  --given:#ffd34d; --built:#7cf2c0; --line:#9cd2ff; --section:#ff8f5e; --section-fill:rgba(255,143,94,.22);
-  --hint:#ffd34d; --ok:#7cf2c0; --ok-bg:#0f4a5c; --err:#ff8f7f; --err-bg:#4b2252; --warn-bg:#3a3a1c;
-  --accent:#ffd34d; --accent-ink:#0a2350; --chip:#143a7c; --solid:#f1f6ff; --solid-ink:#0a2350; color-scheme:dark;
+  --bg:#1c1b19; --paper:#232220; --grid:#2f2d29; --panel:#232220; --border:#3a3733; --rule:#4a4640;
+  --ink:#eeeae2; --muted:#a39d92; --hidden:#6f6a62;
+  --given:#6fd3a8; --built:#e8b64c; --line:#b7b0a4; --section:#ff7a5c; --section-fill:rgba(255,122,92,.2);
+  --hint:#e8b64c; --ok:#6fd3a8; --ok-bg:#1f3a2e; --err:#ff8a75; --err-bg:#45231d; --warn-bg:#3d3220;
+  --accent:#ff7a5c; --accent-ink:#1c1b19; --chip:#2e2c29; --solid:#eeeae2; --solid-ink:#1c1b19; color-scheme:dark;
 }}
 :root[data-theme="dark"]{
-  --bg:#0a2350; --paper:#0f2f69; --grid:#22498f; --panel:#0e2b60; --border:#2f5aa6; --rule:#cfe0ff;
-  --ink:#f1f6ff; --muted:#a9bfe6; --hidden:#6f8fcc;
-  --given:#ffd34d; --built:#7cf2c0; --line:#9cd2ff; --section:#ff8f5e; --section-fill:rgba(255,143,94,.22);
-  --hint:#ffd34d; --ok:#7cf2c0; --ok-bg:#0f4a5c; --err:#ff8f7f; --err-bg:#4b2252; --warn-bg:#3a3a1c;
-  --accent:#ffd34d; --accent-ink:#0a2350; --chip:#143a7c; --solid:#f1f6ff; --solid-ink:#0a2350; color-scheme:dark;
+  --bg:#1c1b19; --paper:#232220; --grid:#2f2d29; --panel:#232220; --border:#3a3733; --rule:#4a4640;
+  --ink:#eeeae2; --muted:#a39d92; --hidden:#6f6a62;
+  --given:#6fd3a8; --built:#e8b64c; --line:#b7b0a4; --section:#ff7a5c; --section-fill:rgba(255,122,92,.2);
+  --hint:#e8b64c; --ok:#6fd3a8; --ok-bg:#1f3a2e; --err:#ff8a75; --err-bg:#45231d; --warn-bg:#3d3220;
+  --accent:#ff7a5c; --accent-ink:#1c1b19; --chip:#2e2c29; --solid:#eeeae2; --solid-ink:#1c1b19; color-scheme:dark;
 }
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -516,3 +514,59 @@ body{font-size:15.5px;letter-spacing:.005em}
 .lesson-row{animation:none}
 .lr-num .ic-check,.topic-num .ic-check{stroke:currentColor}
 [data-caret]::after{display:inline-block;vertical-align:middle;flex:none}
+
+/* =====================================================================
+   v4 · тетрадь в клетку: как можно проще — тонкие линии, мягкие углы,
+   без капса, штампов, жёстких теней и лишних рамок
+   ===================================================================== */
+body{font-size:15.5px;letter-spacing:0}
+.logo{font-family:var(--f-body);font-weight:600;font-size:19px;letter-spacing:0;text-transform:none}
+.logo::before{content:none}
+.seg{border:1px solid var(--border);border-radius:var(--r);background:var(--chip);padding:2px;gap:2px}
+.seg button{font-family:var(--f-body);font-weight:500;letter-spacing:0;border-radius:6px;color:var(--muted)}
+.seg button+button{border-left:0}
+.seg button[aria-pressed="true"]{background:var(--panel);color:var(--ink);box-shadow:0 0 0 1px var(--border)}
+.btn{border:1px solid var(--border);border-radius:var(--r)}
+.btn:hover{border-color:var(--muted)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-family:var(--f-body);font-weight:600;letter-spacing:0}
+.btn.primary:hover{transform:none;box-shadow:none;filter:brightness(.95)}
+.chip,.choice-btn,.lesson-row,.topic,.method-steps li,.panel,.set-row{border-width:1px}
+.menu,.more-menu,.choice-list{border:1px solid var(--border);box-shadow:0 8px 24px rgba(40,30,10,.1)}
+.menu,.panel,.card,.ring-card,.review-box,.after,.lesson-row,.method-steps li,.hero,.choice-list,.tour-card,.set-row,.more-menu,.slide-inner,.hero-pic,.choice-btn{border-radius:var(--r)}
+.sheet{border:1px solid var(--border);border-radius:var(--r);box-shadow:none}
+.goalbar{border-bottom:1px solid var(--border)}
+.goal-step,.eyebrow,.topic-kicker,.hero-kicker,.slide-kicker,.tour-count,.settings h3,.menu h3,.hero-facts small{font-family:var(--f-body);font-weight:500;letter-spacing:0;text-transform:none;font-size:13px;color:var(--muted)}
+.goal-text,.solid-title,.tour-title,.slide-title,.done h2,.sec-title,.topic-title,.ring-num,.set-head h2,.learn-mod,.hero-title{font-family:var(--f-body);font-weight:600;letter-spacing:-.01em}
+.stepper i,.topic-bar,.topic-bar i,.progress,.progress i{border-radius:2px}
+.stamp,.sheet-foot{display:none!important}
+.slide-inner{border:1px solid var(--border)}
+.hero{border:0;box-shadow:none;background:transparent;padding-left:0;padding-right:0}
+.hero-pic{border:1px solid var(--border)}
+.hero-facts{display:block;border:0;margin:0 0 18px;max-width:none;color:var(--muted);font-size:14px}
+.hero-facts span{display:inline;padding:0;border:0}
+.hero-facts span+span::before{content:" · "}
+.hero-facts small,.hero-facts b{display:inline;font:inherit;color:inherit}
+.hero-facts small{display:none}
+.ring-card,.review-box,.after{border:1px solid var(--border);box-shadow:none}
+.ruler{height:6px;border:0;padding:0;background:var(--chip);border-radius:3px;overflow:hidden;display:block}
+.ruler i,.ruler span{display:none}
+.ruler b{display:block;height:100%;background:var(--section);border-radius:3px}
+.method-steps{border:1px solid var(--border);border-radius:var(--r)}
+.method-steps li{border:0;border-right:1px solid var(--border)}
+.method-steps li::before{border:1px solid var(--border);border-radius:50%}
+@media (max-width:760px){.method-steps li:nth-child(-n+2){border-bottom:1px solid var(--border)}}
+.topics{border-top:1px solid var(--border)}
+.topic{border:0;border-bottom:1px solid var(--border);border-radius:0}
+.topic-num{border:1px solid var(--border);border-radius:50%;width:36px;height:36px;font-size:15px}
+.topic.is-done .topic-num{background:var(--ok-bg);color:var(--ok);border-color:var(--ok-bg)}
+.topic.is-current .topic-num{background:var(--section);border-color:var(--section);color:#fff}
+.lesson-row.is-next{border-color:var(--section);box-shadow:none}
+.topic.is-current{box-shadow:none}
+.lr-num,.lesson-num{border-radius:50%}
+.chip-s{border-radius:4px}
+.help-btn{border:1px dashed var(--border)}
+.help-ico{border-radius:50%;background:var(--chip);color:var(--ink)}
+.goal-fb.hint{border-left:2px solid var(--hint)}
+.stamp-ok{font-family:var(--f-body);letter-spacing:.04em;font-size:18px;border-width:2px;text-transform:none}
+@media (max-width:420px){.top{gap:8px}.seg button{padding:6px 9px;font-size:13.5px}.logo{font-size:17px}}
+@media (max-width:420px){.top .spacer{flex:1 1 0;width:0;min-width:0}.top{padding-left:12px;padding-right:12px}.seg button{padding:6px 8px;font-size:13px}#btn-settings{width:38px;min-width:38px;height:38px;padding:0}}

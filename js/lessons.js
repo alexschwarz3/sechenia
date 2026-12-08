@@ -16,7 +16,7 @@
 // Шаг с given или gen начинает новую задачу.
 
 // ---------- иллюстрации для слайдов (цвета из темы сайта) ----------
-const SV=(body,h=180)=>`<svg viewBox="0 0 320 ${h}" role="img" font-family="PT Serif, Georgia, serif" font-style="italic" font-size="14"><defs><pattern id="htc" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="7" stroke="var(--section)" stroke-width="1.3"/></pattern></defs>${body}</svg>`;
+const SV=(body,h=180)=>`<svg viewBox="0 0 320 ${h}" role="img" font-family="PT Serif, Georgia, serif" font-style="italic" font-size="14"><defs><pattern id="htc" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="8" fill="var(--section-fill)"/></pattern></defs>${body}</svg>`;
 const T=(x,y,s,c='var(--ink)')=>`<text x="${x}" y="${y}" fill="${c}" font-weight="700">${s}</text>`;
 const CUBE=`<g fill="none" stroke="var(--ink)" stroke-width="1.6"><path d="M90 150h110v-90H90zM90 60l40-30h110l-40 30M200 150l40-30V30"/></g><g fill="none" stroke="var(--hidden)" stroke-width="1.3" stroke-dasharray="5 4"><path d="M90 150l40-30h110M130 120V30"/></g>`;
 const PICS={

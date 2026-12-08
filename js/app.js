@@ -468,7 +468,7 @@ function drawNow(){
   if(showSec){
     const e=MOTION?ease((now-secBorn)/DUR_SEC):1;if(e<1)animating=true;
     // a section is hatched at 45°, as on a technical drawing
-    ctx.globalAlpha=e;poly(st.truth,C.sfill,null,0);poly(st.truth,hatch(C.section),null,0);ctx.globalAlpha=1;
+    ctx.globalAlpha=e;poly(st.truth,C.sfill,null,0);ctx.globalAlpha=1;
     // the outline is traced around the polygon
     const T=st.truth,n=T.length,lens=T.map((p,k)=>len(sub(T[(k+1)%n],p))),tot=lens.reduce((a,b)=>a+b,0);
     let left=tot*e;ctx.strokeStyle=C.section;ctx.lineWidth=2.6;ctx.beginPath();ctx.moveTo(...P(T[0]));
@@ -1047,11 +1047,12 @@ function renderLearn(){
   const total=LESSONS.length,pct=Math.round(100*done.length/total),mins=LESSONS.reduce((m,l)=>m+lessonMinutes(l),0);
   $('hero-pic').innerHTML=PICS.section;
   // course facts as a drawing title block
-  $('hero-facts').innerHTML=[['Тем',LEVELS.length],['Уроков',total],['Часов',String(Math.round(mins/60*2)/2).replace('.',',')],['Цена','бесплатно']].map(([k,v])=>`<span><small>${k}</small><b>${v}</b></span>`).join('');
+  const hrs=String(Math.round(mins/60*2)/2).replace('.',',');
+  $('hero-facts').innerHTML=[`${LEVELS.length} тем`,`${total} уроков`,`около ${hrs} ч`,'бесплатно'].map(t=>`<span>${t}</span>`).join('');
   $('learn-progress').textContent=`${pct}% курса · ${done.length} из ${total}`;
   $('learn-next').textContent=next<0?'Курс пройден — переходи к практике':`Дальше: урок ${next+1}. ${LESSONS[next].title}`;
   // progress as a ruler: one tick per lesson, every fifth one longer
-  $('ruler').innerHTML=LESSONS.map((_,i)=>`<i class="${done.includes(i)?'on':''}${(i+1)%5===0?' long':''}"></i>`).join('')+'<span>0</span><span>'+total+'</span>';
+  $('ruler').innerHTML=`<b style="width:${pct}%"></b>`;
   const fresh=!done.length;
   $('learn-cta').textContent=fresh?'Начать с нуля':next<0?'К практике':`Продолжить: урок ${next+1}`;
   $('learn-cta').onclick=()=>fresh?startLesson(0):next<0?goPractice():startLesson(next);
