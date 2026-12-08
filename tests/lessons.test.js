@@ -54,5 +54,12 @@ LESSONS.forEach((l,i)=>{
   console.log(`${i+1}. [тема ${l.level+1}] ${l.title}: ${l.steps.length} шагов`);
 });
 run(PLACEMENT,'Входной тест');
+// банк Практики: каждая задача строится и решается до конца 
+{const {BANK}=require('../js/bank.js');let bad=0;
+  BANK.forEach((r,i)=>{const S=C.SOLIDS[r[0]];if(!S){bad++;return fail('банк '+i,'нет фигуры '+r[0]);}
+    const given=r[3].split(' ').map((s,k)=>s[0]==='v'?{vertex:s.slice(1),name:s.slice(1)}:s[0]==='f'?(([f,u,v])=>({face:+f,uv:[u,v].map(x=>eval(x)),name:'KLM'[k]}))(s.slice(1).split(':')):(([e,t])=>({edge:+e,t:t.split('/').map(Number),name:'KLM'[k]}))(s.slice(1).split(':')));
+    const st=C.newState(S,given);if(!st||!solveAll(st)){bad++;fail('банк '+i,r.join(' / '));}
+    if(!(r[1]>=1&&r[1]<=7))fail('банк '+i,'ступень вне 1–7');});
+  console.log(`Банк Практики: ${BANK.length} задач, ${new Set(BANK.map(r=>r[0])).size} фигур${bad?', ошибок '+bad:''}`);}
 console.log(fails?`\nОшибок: ${fails}`:`\nВсё в порядке: ${LESSONS.length} уроков, ${LESSONS.reduce((s,l)=>s+l.steps.length,0)} шагов`);
 process.exit(fails?1:0);

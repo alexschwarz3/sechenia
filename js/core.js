@@ -23,6 +23,40 @@ const SOLID_DEFS={
     V:{A:[-1.35,-1,0.95],B:[1.35,-1,0.95],C:[-0.4,-1,-1.35],S:[0,1.5,0]},
     F:[['A','B','C'],['S','A','B'],['S','B','C'],['S','C','A']]}
 };
+// новые фигуры: вершины основания по кругу, грань 0 — нижнее основание (на это опирается внутреннее проектирование)
+const NAMES6=['A','B','C','D','E','F'];
+// правильный n-угольник в плоскости y: ребро AB спереди (z>0), обход против часовой при взгляде сверху
+const ngon=(n,R,y,rot=0)=>Array.from({length:n},(_,k)=>{const t=Math.PI*(2*k-1)/n+rot;return [+(R*Math.sin(t)).toFixed(4),y,+(R*Math.cos(t)).toFixed(4)];});
+function prismDef(title,base,h,shift=[0,0]){
+  const n=base.length,N=NAMES6.slice(0,n),V={};
+  base.forEach((p,k)=>{V[N[k]]=[p[0],-h/2,p[2]];V[N[k]+'1']=[+(p[0]+shift[0]).toFixed(4),h/2,+(p[2]+shift[1]).toFixed(4)];});
+  return {type:'prism',title,V,F:[N,N.map(x=>x+'1'),...N.map((x,k)=>[x,N[(k+1)%n],N[(k+1)%n]+'1',x+'1'])]};
+}
+function pyrDef(title,base,apex){
+  const n=base.length,N=NAMES6.slice(0,n),V={};base.forEach((p,k)=>V[N[k]]=p);V.S=apex;
+  return {type:'pyramid',title,V,F:[N,...N.map((x,k)=>['S',x,N[(k+1)%n]])]};
+}
+const box=(a,b)=>[[-a,0,b],[a,0,b],[a,0,-b],[-a,0,-b]];
+Object.assign(SOLID_DEFS,{
+  box:prismDef('Прямоугольный параллелепипед ABCDA1B1C1D1',box(1.5,0.85),1.7),
+  slant:prismDef('Наклонный параллелепипед ABCDA1B1C1D1',box(1.15,0.8),1.9,[0.7,-0.45]),
+  prism4:prismDef('Правильная четырёхугольная призма ABCDA1B1C1D1',box(0.85,0.85),2.6),
+  trap:prismDef('Прямая призма ABCDA1B1C1D1',[[-1.45,0,0.85],[1.45,0,0.85],[0.75,0,-0.85],[-0.75,0,-0.85]],1.7),
+  prism5:prismDef('Правильная пятиугольная призма ABCDEA1B1C1D1E1',ngon(5,1.25,0),1.9),
+  prism6:prismDef('Правильная шестиугольная призма ABCDEFA1B1C1D1E1F1',ngon(6,1.3,0),1.8),
+  pyr3:pyrDef('Правильная треугольная пирамида SABC',ngon(3,1.45,-1,Math.PI/6),[0,1.5,0]), // C сзади слева, чтобы на рисунке не наезжала на B
+  pyr5:pyrDef('Правильная пятиугольная пирамида SABCDE',ngon(5,1.35,-1),[0,1.5,0]),
+  pyr6:pyrDef('Правильная шестиугольная пирамида SABCDEF',ngon(6,1.4,-1),[0,1.5,0]),
+  pyrSA:pyrDef('Пирамида SABCD, SA ⊥ (ABC)',box(1.1,1.1).map(p=>[p[0],-1,p[2]]),[-1.1,1.4,1.1]),
+  frustum:(()=>{const N=['A','B','C','D'],V={};box(1.3,1.3).forEach((p,k)=>{V[N[k]]=[p[0],-1,p[2]];V[N[k]+'1']=[p[0]*0.5,1,p[2]*0.5];});
+    return {type:'frustum',title:'Усечённая пирамида ABCDA1B1C1D1',V,F:[N,N.map(x=>x+'1'),...N.map((x,k)=>[x,N[(k+1)%4],N[(k+1)%4]+'1',x+'1'])]};})()
+});
+Object.assign(SOLID_DEFS.cube,{type:'prism'});Object.assign(SOLID_DEFS.prism,{type:'prism'});
+Object.assign(SOLID_DEFS.pyr4,{type:'pyramid'});Object.assign(SOLID_DEFS.tetra,{type:'pyramid'});
+// короткие названия фигур для интерфейса
+const SOLID_NAMES={cube:'Куб',prism:'Треугольная призма',pyr4:'Пирамида',tetra:'Тетраэдр',box:'Параллелепипед',slant:'Наклонный параллелепипед',
+  prism4:'Четырёхугольная призма',trap:'Призма с трапецией',prism5:'Пятиугольная призма',prism6:'Шестиугольная призма',
+  pyr3:'Правильная треугольная пирамида',pyr5:'Пятиугольная пирамида',pyr6:'Шестиугольная пирамида',pyrSA:'Пирамида с ребром ⊥ основанию',frustum:'Усечённая пирамида'};
 
 function buildSolid(key,def=SOLID_DEFS[key],canon){
   const V=def.V, names=Object.keys(V);
@@ -304,7 +338,9 @@ function nextAction(st){
 // points, a parallel or an intersection of two coplanar lines — all available to the student.
 function interLines(p1,d1,p2,d2){const r=lineInter({p:p1,d:norm(d1)},{p:p2,d:norm(d2)});return r.type==='point'?r.p:null;}
 function innerProjection(st){
-  const S=st.solid,V=S.V,base=S.faces[0],pyr=S.key==='pyr4'||S.key==='tetra';
+  const S=st.solid,V=S.V,base=S.faces[0],kind=(SOLID_DEFS[S.key]||{}).type;
+  if(kind!=='prism'&&kind!=='pyramid')return null; // у усечённой пирамиды нет ни вершины S, ни параллельных боковых рёбер
+  const pyr=kind==='pyramid';
   // roles by the original letters, so that a solid with the task's own letters works the same
   const R=k=>(S.canon&&S.canon[k])||k,AP=V[R('S')];
   const top=new Set(Object.keys(SOLID_DEFS[S.key].V).filter(k=>k.endsWith('1')).map(R));
@@ -468,11 +504,11 @@ function remainingSteps(st){
 }
 const isSolved=st=>st.truth.every(t=>findPoint(st,t)>=0);
 const sharedPlanes=(st,P,Q)=>st.solid.faces.filter(f=>inFacePlane(f,P)&&inFacePlane(f,Q));
-const POLY_NAMES=['','','','треугольник','четырёхугольник','пятиугольник','шестиугольник'];
+const POLY_NAMES=['','','','треугольник','четырёхугольник','пятиугольник','шестиугольник','семиугольник','восьмиугольник'];
 const sectionName=st=>{
   const n=st.truth.map(t=>{const i=findPoint(st,t);return i>=0?fmt(st.points[i].name):'?';});
   // start from the first point of the task, so it reads «KLMN…» rather than «XKTL…»
   const g=st.given.map(x=>fmt(x.name)),k=n.findIndex(x=>x===g[0]);
   return (k>0?[...n.slice(k),...n.slice(0,k)]:n).join('');
 };
-if(typeof module!=='undefined')module.exports={cloneState,insideFace,add,fmt,symmetries,relabeledSolid,buildSolid,faceGiven,givenOf,makeSkillTask,edgeGiven,extendEdge,SOLIDS,SOLID_DEFS,PRESETS,newState,nextAction,runAction,makeTask,solveProfile,levelOf,remainingSteps,isSolved,addLine,addCross,addPar,findPoint,findLine,lineInter,sectionName};
+if(typeof module!=='undefined')module.exports={SOLID_NAMES,cloneState,insideFace,add,fmt,symmetries,relabeledSolid,buildSolid,faceGiven,givenOf,makeSkillTask,edgeGiven,extendEdge,SOLIDS,SOLID_DEFS,PRESETS,newState,nextAction,runAction,makeTask,solveProfile,levelOf,remainingSteps,isSolved,addLine,addCross,addPar,findPoint,findLine,lineInter,sectionName};

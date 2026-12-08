@@ -192,8 +192,11 @@ function bankDecode(r){
   return r[3].split(' ').map(s=>{
     if(s[0]==='v')return {vertex:s.slice(1),name:s.slice(1)};
     const name='KLM'[k++];
-    if(s[0]==='f'){const [f,u,v]=s.slice(1).split(':').map(Number);return {face:f,uv:[u,v],name};}
-    const [e,t]=s.slice(1).split(':'),[a,b]=t.split('/').map(Number);return {edge:+e,t:[a,b],name};
+    if(s[0]==='f'){const q=x=>{const [a,b]=x.split('/').map(Number);return a/b;},[f,u,v]=s.slice(1).split(':');return {face:+f,uv:[q(u),q(v)],name};}
+    const [e,t]=s.slice(1).split(':'),[a,b]=t.split('/').map(Number),E=SOLIDS[r[0]].edges[+e];
+    // ребро называем как в учебнике: от вершины S, иначе по алфавиту (AB, а не BA; CC₁, а не C₁C)
+    const swap=E.b==='S'||E.a!=='S'&&E.b<E.a;
+    return {edge:+e,t:[a,b],name,from:swap?E.b:E.a,to:swap?E.a:E.b,r:swap?[b-a,b]:[a,b]};
   });
 }
 // следующая задача: из нерешённых, ближе к началу ступени (там решения короче), но не всегда одна и та же
@@ -454,7 +457,7 @@ function renderPanel(){
   // the current goal and the answer to the last action sit right above the drawing
   $('goal-step').textContent=(presetTitle?presetTitle+' · ':bankCur?'Ступень '+stage+' · ':'')+(solved?(revealed?'Ответ':'Готово'):guide?`Шаг ${Math.min(stepsDone+1,totalSteps)} из ${totalSteps}`:'Свободный режим');
   $('cond').innerHTML=$('givens').innerHTML;
-  $('stamp-title').textContent={cube:'Куб',prism:'Призма',pyr4:'Пирамида',tetra:'Тетраэдр'}[solidKey]+' '+fmt(SOLID_DEFS[solidKey].title.split(' ').slice(-1)[0]);$('stamp-kind').textContent=bankCur?'Ступень '+stage:'Задача';
+  $('stamp-title').textContent=SOLID_NAMES[solidKey]+' '+fmt(SOLID_DEFS[solidKey].title.split(' ').filter(w=>/^[A-Z]/.test(w)).pop()||'');$('stamp-kind').textContent=bankCur?'Ступень '+stage:'Задача';
   $('task-plane').innerHTML=`Построй сечение плоскостью <span class="math">${esc(st.given.map(g=>fmt(g.name)).join(''))}</span>.`;$('stamp-sheet').textContent=solved?'готово':`шаг ${Math.min(stepsDone+1,totalSteps)}/${totalSteps}`;
   $('goal-text').textContent=solved?(revealed?'Ответ показан':'Сечение построено!')
     :guide?(expected?expected.goal:'Попробуй вспомогательную прямую или посмотри ответ'):'Построй сечение плоскостью KLM';
@@ -1404,7 +1407,7 @@ function renderLearn(){
   // quick entries
   $('tile-photo').onclick=()=>{location.hash='solve';};
   const dd=store.get('sech-daily-done','')===dayKey(),dt=dailyTask();
-  $('daily-sub').textContent=dd?'Решена. Новая — завтра':`${({cube:'Куб',prism:'Призма',pyr4:'Пирамида',tetra:'Тетраэдр'})[dt.key]} · ${dt.lv>1?'посложнее':'средняя'}`;
+  $('daily-sub').textContent=dd?'Решена. Новая — завтра':`${SOLID_NAMES[dt.key]} · ${dt.lv>1?'посложнее':'средняя'}`;
   $('tile-daily').classList.toggle('is-done',dd);
   $('tile-daily').onclick=startDaily;
   // the goal: ring, text, week
@@ -1491,7 +1494,7 @@ let walk=null; // {solid, given, acts, k, solvable, turned}
 let customSolid=null,ownTask=null; // ownTask: the walkthrough the student now builds alone // a solid with the task's own letters, for «реши сам» after a walkthrough
 const stepsWord=n=>n%10===1&&n%100!==11?'шаг':n%10>=2&&n%10<=4&&(n%100<10||n%100>=20)?'шага':'шагов';
 const formKind=()=>form.kind?form.kind.replace(/^./,c=>c.toUpperCase()):SOLID_WORD[form.solid];
-const SOLID_WORD={cube:'Куб',prism:'Призма',pyr4:'Пирамида',tetra:'Тетраэдр'};
+const SOLID_WORD=SOLID_NAMES;
 // the solver's hints talk to someone who builds; in a walkthrough the site builds, so drop «нажми…»
 const narrate=t=>String(t||'').split(/(?<=[.!?])\s+/).filter(x=>!/^Нажми/.test(x)).join(' ').replace(/:\s*нажми на него\.?/i,'.');
 // a walkthrough step is replayed with the point/line names it had when the solver found it

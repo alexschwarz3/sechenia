@@ -5,8 +5,9 @@ const C=require('../js/core.js');
 
 const TS=[[1,4],[1,3],[1,2],[2,3],[3,4]];
 const UV=[1/4,1/3,1/2,2/3];
-const PER=80;           // сколько задач на (фигуру, ступень) — максимум
-const SOLIDS=['cube','prism','pyr4','tetra'];
+const PER=80;
+const FAR=4.2;          // самая далёкая точка построения от центра фигуры (размер фигуры ~1.5–2)           // сколько задач на (фигуру, ступень) — максимум
+const SOLIDS=Object.keys(C.SOLIDS);
 
 // Ступени: каждая — новый приём, поэтому граница понятна ученику
 const STAGE=p=>{
@@ -25,10 +26,18 @@ function weights(S,g){
   if(g.face!=null){const f=S.faces[g.face],n=f.names,[u,v]=g.uv;return {[n[0]]:1-u-v,[n[1]]:u,[n[n.length-1]]:v};}
   const e=S.edges[g.edge],t=g.t[0]/g.t[1];return {[e.a]:1-t,[e.b]:t};
 }
+// только настоящие симметрии фигуры: перестановка должна сохранять все расстояния между вершинами
+// (у параллелепипеда длинное ребро не равно короткому — задачи на них разные)
+const GS={};
+function geoSym(key){
+  if(GS[key])return GS[key];
+  const S=C.SOLIDS[key],n=Object.keys(S.V),P=n.map(x=>S.V[x]),d=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
+  return GS[key]=C.symmetries(key).filter(pm=>P.every((a,i)=>P.every((b,j)=>Math.abs(d(a,b)-d(P[pm[i]],P[pm[j]]))<1e-6)));
+}
 function canonKey(key,S,given){
   const names=Object.keys(S.V),W=given.map(g=>weights(S,g));
   let best=null;
-  for(const perm of C.symmetries(key)){
+  for(const perm of geoSym(key)){
     const pts=W.map(w=>Object.entries(w).filter(([,x])=>x>1e-9).map(([v,x])=>names[perm[names.indexOf(v)]]+':'+x.toFixed(4)).sort().join(',')).sort().join(' ');
     if(best===null||pts<best)best=pts;
   }
@@ -39,7 +48,11 @@ function profile(S,given){
   const p={steps:0,tr:0,par:0,inner:0,n:st.truth.length,face:given.some(g=>g.face!=null)?1:0};
   for(let k=0;k<70;k++){
     const a=C.nextAction(st);if(!a)return null;
-    if(a.type==='done')return p;
+    if(a.type==='done'){
+      // вспомогательные точки слишком далеко — чертёж пришлось бы сильно уменьшать, на телефоне не разглядеть
+      p.far=Math.max(...st.points.map(q=>Math.hypot(...q.p)));
+      return p.far>FAR?null:p;
+    }
     p.steps++;if(a.type==='par')p.par++;if(a.trace)p.tr++;if(a.inner)p.inner++;
     if(!C.runAction(st,a).ok)return null;
   }
@@ -47,6 +60,7 @@ function profile(S,given){
 }
 // псевдослучайность с зерном — банк один и тот же при каждой сборке
 let seed=20261209;const rnd=()=>(seed=(seed*1103515245+12345)%2147483648)/2147483648;
+const frac=x=>({0.25:'1/4',[1/3]:'1/3',0.5:'1/2',[2/3]:'2/3'})[x]; // доли в грани — точно, без округления
 const pick=a=>a[Math.floor(rnd()*a.length)];
 
 const out=[],stats={};
@@ -81,7 +95,7 @@ for(const key of SOLIDS){
     const take=[];const step=Math.max(1,arr.length/PER);
     for(let i=0;i<arr.length&&take.length<PER;i+=step)take.push(arr[Math.floor(i)]);
     stats[key][s]=`${take.length}/${arr.length}`;
-    take.forEach(({given,p})=>out.push([key,+s,p.steps,given.map(g=>g.vertex!=null?'v'+g.vertex:g.face!=null?`f${g.face}:${+g.uv[0].toFixed(4)}:${+g.uv[1].toFixed(4)}`:`e${g.edge}:${g.t[0]}/${g.t[1]}`).join(' ')]));
+    take.forEach(({given,p})=>out.push([key,+s,p.steps,given.map(g=>g.vertex!=null?'v'+g.vertex:g.face!=null?`f${g.face}:${frac(g.uv[0])}:${frac(g.uv[1])}`:`e${g.edge}:${g.t[0]}/${g.t[1]}`).join(' ')]));
   }
 }
 console.log('Ступени (взято/всего различных):');console.table(stats);
