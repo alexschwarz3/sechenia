@@ -1250,6 +1250,7 @@ function renderPreview(S){
   Object.entries(S.V).forEach(([n,v])=>{const a=P(v),d0=sub(P(add(v,mul(sub(v,c),.3))),a),dl=Math.hypot(d0[0],d0[1])||1,d=[d0[0]/dl*13,d0[1]/dl*13];out+=`<text x="${(a[0]+d[0]).toFixed(1)}" y="${(a[1]+d[1]+4).toFixed(1)}" text-anchor="middle" font-family="PT Serif, Georgia, serif" font-style="italic" font-size="13" fill="var(--ink)">${n.replace(/1/g,'₁')}</text>`;});
   form.points.forEach(p=>{const q=pointPos(S,p);if(!q)return;const a=P(q);out+=`<circle cx="${a[0].toFixed(1)}" cy="${a[1].toFixed(1)}" r="4.5" fill="var(--given)"/><text x="${(a[0]+7).toFixed(1)}" y="${(a[1]-6).toFixed(1)}" font-family="PT Serif, Georgia, serif" font-style="italic" font-weight="700" font-size="14" fill="var(--given)">${esc(p.name).replace(/1/g,'₁')}</text>`;});
   $('sf-preview').innerHTML=`<svg viewBox="0 0 320 210" role="img" aria-label="Фигура с точками">${out}</svg>`;
+  renderSummary();
 }
 $('sf-points').addEventListener('input',e=>{
   const el=e.target,i=+el.dataset.i,f=el.dataset.f,p=form.points[i];if(!p)return;
@@ -1278,25 +1279,41 @@ $('sf-labels').onchange=e=>{
   else formIssues=[`Нужно ${want} разных вершин подряд, например ${labelsToText(form.solid,solidDefLabels(form.solid))}.`];
   renderForm();
 };
+// the check is folded into one line; it opens by itself only when the site is unsure
+function setFormOpen(open){$('sf-body').hidden=!open;$('sf-toggle').setAttribute('aria-expanded',open);if(open)renderForm();}
+$('sf-toggle').onclick=()=>setFormOpen($('sf-body').hidden);
+function pointSummary(p){
+  if(p.kind==='vertex')return `${p.name} — вершина`;
+  if(p.kind==='center')return `${fmt(p.name)} — центр грани ${fmt(p.face.join(''))}`;
+  if(p.kind==='edge')return p.p===p.q?`${fmt(p.name)} — середина ${fmt(p.a+p.b)}`:`${fmt(p.name)} ∈ ${fmt(p.a+p.b)}, ${p.p} : ${p.q}`;
+  return `${p.name} — ?`;
+}
+function renderSummary(){
+  $('sf-summary').textContent=`${SOLID_WORD[form.solid]} ${fmt(labelsToText(form.solid,form.labels))} · ${form.points.map(pointSummary).join(' · ')}`;
+}
+function tryStart(){
+  const names=form.points.map(p=>p.name);
+  if(names.some(n=>!/^[A-Z]\d?$/.test(n))){formIssues=['Имя точки — одна латинская буква, можно с цифрой (K, M1).'];setFormOpen(true);return false;}
+  const b=buildTask({solid:form.solid,labels:form.labels,points:form.points});
+  if(b.error){formIssues=[b.error];setFormOpen(true);return false;}
+  b.title=SOLID_DEFS[form.solid].title.split(' ').slice(0,-1).join(' ')+' '+labelsToText(form.solid,form.labels);
+  formIssues=[];startWalk(b);return true;
+}
 $('solve-read').onclick=()=>{
   const raw=$('solve-text').value.trim();
-  if(!raw){setSolveStatus('Вставь или сфотографируй условие.',true);return;}
+  if(!raw){setSolveStatus('Вставь или сфотографируй условие — или введи задачу вручную ниже.',true);setFormOpen(true);return;}
   const r=parseTask(raw);
   if(r.solid){form.solid=r.solid;form.labels=r.labels;}
   if(r.points.length===3)form.points=r.points.map(p=>({...p}));
   formIssues=r.issues;
-  setSolveStatus(r.solid&&r.points.length===3?(r.issues.length?'Прочитал, но кое-что надо проверить — смотри ниже.':'Прочитал. Проверь фигуру и точки и нажми «Разобрать по шагам».'):'Не получилось прочитать условие целиком — укажи фигуру и точки вручную.',!r.solid);
-  renderForm();
-  if(window.matchMedia('(max-width:860px)').matches)$('sf-solid').closest('.solve-card').scrollIntoView({behavior:MOTION?'smooth':'auto',block:'start'});
+  renderSummary();
+  const sure=r.solid&&r.points.length===3&&!r.issues.length;
+  if(sure){setSolveStatus('');if(tryStart())return;}
+  setSolveStatus(r.solid&&r.points.length===3?'Почти понял — проверь отмеченное ниже и нажми «Разобрать по шагам».':'Не получилось прочитать условие целиком — укажи фигуру и точки ниже.',!(r.solid&&r.points.length===3));
+  setFormOpen(true);
+  $('sf-toggle').scrollIntoView({behavior:MOTION?'smooth':'auto',block:'start'});
 };
-$('sf-go').onclick=()=>{
-  const names=form.points.map(p=>p.name);
-  if(names.some(n=>!/^[A-Z]\d?$/.test(n))){formIssues=['Имя точки — одна латинская буква, можно с цифрой (K, M1).'];return renderForm();}
-  const b=buildTask({solid:form.solid,labels:form.labels,points:form.points});
-  if(b.error){formIssues=[b.error];return renderForm();}
-  b.title=SOLID_DEFS[form.solid].title.split(' ').slice(0,-1).join(' ')+' '+labelsToText(form.solid,form.labels);
-  formIssues=[];startWalk(b);
-};
+$('sf-go').onclick=()=>tryStart();
 function setSolveStatus(t,err){const s=$('solve-status');s.textContent=t;s.classList.toggle('err',!!err);}
 // photo → text, right in the browser (Tesseract.js, loaded on first use)
 const loadScript=src=>new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error('load'));document.head.appendChild(s);});

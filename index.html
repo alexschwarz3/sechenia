@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600&family=PT+Serif:ital,wght@1,400;1,700&display=swap">
-<link rel="stylesheet" href="css/style.css?v=43">
+<link rel="stylesheet" href="css/style.css?v=44">
 </head>
 <body>
 <header class="top">
@@ -219,19 +219,22 @@
   </div>
   <div class="solve-grid">
     <div class="solve-card">
-      <h2>1. Условие</h2>
+      <h2>Условие</h2>
       <textarea id="solve-text" rows="6" spellcheck="false" placeholder="Например: В кубе ABCDA1B1C1D1 точка K — середина ребра AA1, точка L лежит на ребре BC, BL : LC = 1 : 2, M — середина C1D1. Постройте сечение плоскостью KLM."></textarea>
       <div class="solve-row">
         <button class="btn" id="solve-photo-btn"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Фото условия</button>
         <input type="file" id="solve-photo" accept="image/*" hidden>
-        <button class="btn primary" id="solve-read">Прочитать условие</button>
+        <button class="btn primary" id="solve-read" data-arrow>Разобрать по шагам</button>
       </div>
       <p class="solve-status" id="solve-status" aria-live="polite"></p>
       <img class="solve-img" id="solve-img" alt="Фото условия" hidden>
       <p class="solve-note">Фото никуда не отправляется: текст распознаётся прямо в браузере. Лучше всего читается печатный текст, снятый ровно и при хорошем свете.</p>
     </div>
-    <div class="solve-card">
-      <h2>2. Проверь, что понял сайт</h2>
+    <div class="solve-card sf-card">
+      <button class="sf-toggle" id="sf-toggle" aria-expanded="false" aria-controls="sf-body" data-caret>
+        <span><b>Проверить и поправить</b><small id="sf-summary">Если сайт понял условие не так — или чтобы ввести задачу вручную</small></span>
+      </button>
+      <div class="sf-body" id="sf-body" hidden>
       <div class="sf-top">
         <label class="sf-field"><span>Фигура</span>
           <select id="sf-solid">
@@ -246,6 +249,7 @@
       <div class="sf-points" id="sf-points"></div>
       <ul class="sf-issues" id="sf-issues"></ul>
       <button class="btn primary sf-go" id="sf-go" data-arrow>Разобрать по шагам</button>
+      </div>
     </div>
   </div>
 </section>
@@ -316,9 +320,9 @@
 </section>
 </main>
 
-<script src="js/lessons.js?v=43"></script>
-<script src="js/core.js?v=43"></script>
-<script src="js/parse.js?v=43"></script>
-<script src="js/app.js?v=43"></script>
+<script src="js/lessons.js?v=44"></script>
+<script src="js/core.js?v=44"></script>
+<script src="js/parse.js?v=44"></script>
+<script src="js/app.js?v=44"></script>
 </body>
 </html>

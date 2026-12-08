@@ -614,3 +614,14 @@ html{touch-action:manipulation}
 .goalbar.walking .goal-fb.tip{color:var(--ink)}
 .goalbar.walking .more-wrap{display:none}
 @media (max-width:600px){.goalbar.walking .goal-main{height:150px}}
+/* the check folds into one line */
+.solve-grid{grid-template-columns:minmax(0,1fr);max-width:760px}
+.sf-card{padding:0;gap:0}
+.sf-toggle{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;text-align:left;background:none;border:0;padding:14px 16px;cursor:pointer;min-height:56px}
+.sf-toggle span{display:flex;flex-direction:column;gap:2px;min-width:0}
+.sf-toggle b{font-weight:600;font-size:15px}
+.sf-toggle small{color:var(--muted);font-size:13.5px;line-height:1.4}
+.sf-toggle::after{flex:none}
+.sf-body{display:flex;flex-direction:column;gap:12px;padding:0 16px 16px;border-top:1px solid var(--border);padding-top:14px}
+.sf-body[hidden]{display:none}
+.solve-head{max-width:760px}
