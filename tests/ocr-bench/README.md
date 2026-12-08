@@ -65,11 +65,12 @@ Results (dev / holdout, e2e of 25 · points of 69 · char accuracy):
 
 | | dev | holdout |
 |---|---|---|
-| Tesseract alone (run.js) | 6 · 20 · 74.6% | 8 · 28 · 78.6% |
+| Tesseract alone (run.js) | 6 · 20 · 74.6% → 78.1% | 8 · 28 → 32 · 78.6% → 88.7% |
 | Paddle alone, plain decoding | 8 · 37 · 83.1% | 13 · 48 · 88.1% |
 | Paddle alone, constrained | 12 · 42 · 84.1% | 17 · 57 · 89.0% |
 | Tesseract finds, Paddle reads, plain | 8 · 30 · 75.7% | 14 · 46 · 80.5% |
-| **Tesseract finds, Paddle reads, constrained (the site)** | **14 · 46 · 76.6%** | **17 · 54 · 81.3%** |
+| Tesseract finds, Paddle reads, constrained (before 2026-12) | 14 · 46 · 76.6% | 17 · 54 · 81.3% |
+| **the same with two-column and lost-index fixes (the site)** | **17 · 53 · 81.6%** | **18 · 61 · 89.9%** |
 
 Tried and dropped: int8 models (3–4 times smaller, 15–20 % faster, but e2e 14→6 dev), squeezed strips,
 detection at 960 px, test-time augmentation (`--tta`), a margin around the frame (`--pad`), Paddle on the

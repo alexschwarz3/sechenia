@@ -2447,15 +2447,17 @@ function photoPart(img,c0,maxSide){
   const g=c.getContext('2d');g.imageSmoothingQuality='high';g.filter='grayscale(1) contrast(1.4) brightness(1.05)';
   g.drawImage(img,sx,sy,sw,sh,0,0,c.width,c.height);return c;
 }
-let ocrWorker=null,ocrBusy=false;
-async function getWorker(){
-  if(!window.Tesseract){setSolveStatus('Загружаю распознавание текста — только в первый раз, несколько мегабайт…');await loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js');}
-  if(!ocrWorker){
-    setSolveStatus('Готовлюсь читать…');
-    ocrWorker=await Tesseract.createWorker('rus+eng',1,{logger:m=>{if(m.status==='recognizing text')setSolveStatus(`${ocrPhase} ${Math.round(m.progress*100)}%`);}});
-    await ocrWorker.setParameters({preserve_interword_spaces:'1',thresholding_method:'2'});
-  }
-  return ocrWorker;
+let ocrWorkerP=null,ocrBusy=false;
+// quiet: started in advance (the «Сфоткать» button), while the person takes the photo
+function getWorker(quiet){
+  if(!ocrWorkerP)ocrWorkerP=(async()=>{
+    if(!window.Tesseract){if(!quiet)setSolveStatus('Загружаю распознавание текста — только в первый раз, несколько мегабайт…');await loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js');}
+    if(!quiet)setSolveStatus('Готовлюсь читать…');
+    const w=await Tesseract.createWorker('rus+eng',1,{logger:m=>{if(m.status==='recognizing text')setSolveStatus(`${ocrPhase} ${Math.round(m.progress*100)}%`);}});
+    await w.setParameters({preserve_interword_spaces:'1',thresholding_method:'2'});
+    return w;
+  })().catch(e=>{ocrWorkerP=null;throw e;});
+  return ocrWorkerP;
 }
 let ocrPhase='Читаю текст…';
 async function readPart(c0,maxSide){
@@ -2522,11 +2524,13 @@ async function runOcr(auto){
     const many=/несколько заданий/.test($('solve-status').textContent);
     if(!many)setSolveStatus('Текст распознан.');
     $('solve-read').click();
-  }catch(err){ocrWorker=null;setSolveStatus('Не получилось распознать фото. Проверь интернет (нужен в первый раз) или впиши условие руками.',true);}
+  }catch(err){ocrWorkerP=null;setSolveStatus('Не получилось распознать фото. Проверь интернет (нужен в первый раз) или впиши условие руками.',true);}
   finally{ocrBusy=false;['crop-go','crop-all','solve-photo-btn','solve-gallery-btn'].forEach(id=>$(id).disabled=false);$('crop-wrap').classList.remove('scanning');$('sv-prog').hidden=true;}
 }
-$('solve-photo-btn').onclick=()=>$('solve-photo').click();
-$('solve-gallery-btn').onclick=()=>$('solve-gallery').click();
+// the first photo: Tesseract and Paddle download and get ready while the camera or the gallery is open
+const ocrPreload=()=>{getWorker(true).catch(()=>{});paddleReady().catch(()=>{});};
+$('solve-photo-btn').onclick=()=>{$('solve-photo').click();ocrPreload();};
+$('solve-gallery-btn').onclick=()=>{$('solve-gallery').click();ocrPreload();};
 // on a computer there is no camera to point: one button picks a file
 if(matchMedia('(pointer:fine)').matches){$('solve-photo-btn').textContent='Выбрать фото';$('solve-gallery-btn').hidden=true;document.querySelector('#sv-drop b').textContent='Загрузи фото задачи';}
 $('solve-photo').onchange=$('solve-gallery').onchange=async e=>{
