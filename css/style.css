@@ -650,7 +650,7 @@ html{touch-action:manipulation}
 .crop-box b[data-h="w"]{left:-3px}.crop-box b[data-h="e"]{right:-3px}
 /* zooming the photo: the inner layer is scaled, the frame keeps its thickness */
 .crop-inner{position:relative;transform-origin:0 0;--inv:1}
-.crop-stage.zoomed{cursor:grab}
+.crop-stage.zoomed{cursor:crosshair}
 .crop-box{border-width:calc(2px*var(--inv));box-shadow:0 0 0 9999px rgba(0,0,0,.45)}
 .crop-box i{width:calc(22px*var(--inv));height:calc(22px*var(--inv));border-width:calc(3px*var(--inv))}
 .crop-box i[data-h="nw"],.crop-box i[data-h="sw"]{left:calc(-4px*var(--inv))}

@@ -1327,7 +1327,7 @@ function drawCropBox(){const b=$('crop-box');b.style.left=crop.x*100+'%';b.style
   // one finger: the frame (move, corners, sides; a new frame outside it — or the photo itself when zoomed in);
   // two fingers: pinch to zoom and move the photo; double tap / wheel: zoom
   const stage=$('crop-stage'),inner=$('crop-inner');
-  let drag=null,pinch=null,z={s:1,x:0,y:0},lastTap=0;
+  let drag=null,pinch=null,z={s:1,x:0,y:0},lastTap=null;
   const ptrs=new Map();
   const applyZoom=()=>{
     const W=stage.clientWidth,H=stage.clientHeight;
@@ -1351,12 +1351,11 @@ function drawCropBox(){const b=$('crop-box');b.style.left=crop.x*100+'%';b.style
       return;
     }
     if(ptrs.size>2)return;
-    const now=performance.now(),[lx,ly]=local(e);
-    if(now-lastTap<300){lastTap=0;if(z.s>1.01)window.resetCropZoom();else zoomAt(lx,ly,2.5);drag=null;return;}
-    lastTap=now;
-    const [fx,fy]=at(e),h=e.target.dataset&&e.target.dataset.h;
-    const inside=fx>crop.x&&fx<crop.x+crop.w&&fy>crop.y&&fy<crop.y+crop.h;
-    drag={h:h||(inside?'move':(z.s>1.01?'pan':'new')),fx,fy,lx,ly,c:{...crop},c0:{...crop},zx:z.x,zy:z.y,moved:false};
+    const [lx,ly]=local(e),[fx,fy]=at(e),h=e.target.dataset&&e.target.dataset.h;
+    // one finger always selects: a handle resizes, inside moves, anywhere else draws a new frame.
+    // A frame over the whole photo cannot be moved, so dragging inside it draws a new one too.
+    const inside=fx>crop.x&&fx<crop.x+crop.w&&fy>crop.y&&fy<crop.y+crop.h,full=crop.w>.95&&crop.h>.95;
+    drag={h:h||(inside&&!full?'move':'new'),fx,fy,lx,ly,t:performance.now(),c:{...crop},c0:{...crop},moved:false};
     stage.classList.add('dragging');
   });
   stage.addEventListener('pointermove',e=>{
@@ -1370,8 +1369,7 @@ function drawCropBox(){const b=$('crop-box');b.style.left=crop.x*100+'%';b.style
     if(!drag)return;
     const [lx,ly]=local(e);
     if(!drag.moved&&Math.hypot(lx-drag.lx,ly-drag.ly)<8)return;
-    drag.moved=true;lastTap=0;
-    if(drag.h==='pan'){z.x=drag.zx+lx-drag.lx;z.y=drag.zy+ly-drag.ly;applyZoom();return;}
+    drag.moved=true;lastTap=null;
     const [fx,fy]=at(e);
     if(drag.h==='new'){drag.c={x:drag.fx,y:drag.fy,w:0,h:0};drag.h='se';}
     const c=drag.c,dx=fx-drag.fx,dy=fy-drag.fy,MIN=.02;
@@ -1388,7 +1386,16 @@ function drawCropBox(){const b=$('crop-box');b.style.left=crop.x*100+'%';b.style
   const end=e=>{
     ptrs.delete(e.pointerId);
     if(ptrs.size<2)pinch=null;
-    if(ptrs.size===0){if(drag&&drag.moved&&drag.h!=='pan')$('crop-go').hidden=false;drag=null;stage.classList.remove('dragging');}
+    if(ptrs.size===0){
+      // a double tap = two short taps without moving, close to each other: zoom in there or back
+      if(drag&&!drag.moved&&performance.now()-drag.t<300){
+        const now=performance.now();
+        if(lastTap&&now-lastTap.t<350&&Math.hypot(drag.lx-lastTap.x,drag.ly-lastTap.y)<30){lastTap=null;if(z.s>1.01)window.resetCropZoom();else zoomAt(drag.lx,drag.ly,2.5);}
+        else lastTap={t:now,x:drag.lx,y:drag.ly};
+      }
+      if(drag&&drag.moved)$('crop-go').hidden=false;
+      drag=null;stage.classList.remove('dragging');
+    }
   };
   stage.addEventListener('pointerup',end);stage.addEventListener('pointercancel',end);
   stage.addEventListener('wheel',e=>{e.preventDefault();const [lx,ly]=local(e);zoomAt(lx,ly,e.deltaY<0?1.2:1/1.2);},{passive:false});
