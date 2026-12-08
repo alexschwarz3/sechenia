@@ -107,7 +107,7 @@ function pickSectionTask(t){
   const parts=t.replace(/(^|[.!?]\s+|\n\s*)(\d{1,3}\s*[.)]\s*)(?=[А-ЯA-Z])/g,'$1\u0001$2').split('\u0001').filter(s=>s.trim());
   const withSolid=parts.filter(s=>detectSolid(s));
   if(withSolid.length<2)return {text:t,many:false};
-  return {text:withSolid.find(s=>/сечени/i.test(s))||withSolid[0],many:true};
+  return {text:withSolid.find(s=>/(?<!пере)сечени/i.test(s))||withSolid[0],many:true};
 }
 
 const NUM='(\\d+(?:[.,]\\d+)?)';
@@ -259,6 +259,10 @@ function parseTask(raw){
     const n=names(m[1]),e=pairs(m[2]);if(n.length===e.length)n.forEach((x,k)=>{const ed=edgeOf(e[k]);if(ed)onEdge[x]=ed;});
   }
 
+  // edges first: «на рёбрах DB, DC и BC отметьте (соответственно) точки M, N и K»
+  for(const m of t.matchAll(new RegExp(`[Нн]а\\s+(?:ребрах|сторонах)\\s+${listOf(PAIR,1,2)}[^.;]{0,40}?точк[а-я]*\\s+${listOf(NAME,1,2)}`,'g'))){
+    const e=pairs(m[1]),n=names(m[2]);if(n.length===e.length)n.forEach((x,k)=>{const ed=edgeOf(e[k]);if(ed&&!onEdge[x])onEdge[x]=ed;});
+  }
   const resolve=X=>{
     if(V.has(X))return {name:X,kind:'vertex'};
     if(enumMid[X])return {name:X,kind:'edge',a:enumMid[X][0],b:enumMid[X][1],p:1,q:1};
@@ -319,7 +323,7 @@ function parseTask(raw){
       return {name:X,kind:'edge',a:e[0],b:e[1],p:1,q:1,guess:true};
     }
     // inside a face: «K лежит в грани ABC» — exact spot unknown, put it at the centre
-    m=t.match(new RegExp(`${N}[^.;,A-Z]{0,20}?(?:грани|плоскости)\\s+((?:[A-Z]\\d?){3,4})(?![A-Z0-9])`));
+    m=t.match(new RegExp(`${N}(?:(?!\\sи\\s)[^.;,A-Z]){0,20}?(?:грани|плоскости)\\s+((?:[A-Z]\\d?){3,4})(?![A-Z0-9])`));
     if(m){const f=faceOf(m[1]);if(f){issues.push(`Точное место ${X} в грани не нашёл — поставил в центр грани. Проверь.`);return {name:X,kind:'center',face:f,guess:true};}}
     issues.push(`Не понял, где лежит точка ${X}. Укажи её вручную.`);
     return {name:X,kind:'unknown'};

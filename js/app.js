@@ -1349,8 +1349,13 @@ $('solve-read').onclick=()=>{
   const raw=$('solve-text').value.trim();
   if(!raw){setSolveStatus('Вставь или сфотографируй условие — или введи задачу вручную ниже.',true);setFormOpen(true);return;}
   const r=parseTask(raw);
-  const isSection=/сечени|плоскост/i.test(r.text||raw);
-  if(!r.solid||(!isSection&&r.points.length<3)){
+  // «пересечения» is not «сечения»: a task on the point where a line meets a plane is a different task
+  const tx=r.text||raw,isSection=/(?<!пере)сечени/i.test(tx)||(/плоскост/i.test(tx)&&/через/i.test(tx));
+  if(r.solid&&!isSection&&/пересечени/i.test(tx)){
+    setSolveStatus('Это задача на точку пересечения прямой с плоскостью, а не на сечение — такие сайт пока не разбирает. Такую точку строят так же, как след в сечении: найди в плоскости грани прямую, которая лежит в одной плоскости с данной, и отметь их пересечение. Если на странице есть задача на сечение — обведи её рамкой.',true);
+    setFormOpen(false);return;
+  }
+  if(!r.solid||!isSection){
     setSolveStatus(`Это не похоже на задачу на построение сечения${r.solid?'':': не нашёл куб, призму, пирамиду или тетраэдр'}. Сайт разбирает только сечения многогранников. Проверь текст — или введи задачу вручную в «Проверить и поправить».`,true);
     setFormOpen(false);return;
   }

@@ -5,6 +5,11 @@
 const {parseTask,buildTask}=require('../js/parse.js');
 const mid=(a,b)=>[a,b,1,1];
 const cases=[
+ // edges named before the points
+ ['Изобразите тетраэдр DABC и на рёбрах DA, DC и BC отметьте соответственно точки M, N и K. Постройте сечение тетраэдра плоскостью MNK.',
+  'tetra',{M:['D','A',1,1],N:['D','C',1,1],K:['B','C',1,1]}],
+ ['На рёбрах AB, BC и CC1 куба ABCDA1B1C1D1 взяты точки K, L и M. Постройте сечение плоскостью KLM.',
+  'cube',{K:['A','B',1,1],L:['B','C',1,1],M:['C','C1',1,1]}],
  ['26. В параллелепипеде ABCDA1B1C1D1 точки P, Q, К — середины рёбер AB, CC1 и A1D1. Постройте сечение параллелепипеда плоскостью РОК.',
   'cube',{P:['A','B',1,1],Q:['C','C1',1,1],K:['A1','D1',1,1]}],
  // photo misreads: N read as M (defined twice), Latin «Ha» for «на», «куб» in the nominative
