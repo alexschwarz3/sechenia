@@ -6,7 +6,7 @@ const store={get(k,d){try{const v=localStorage.getItem(k);return v===null?d:v;}c
 
 const ICON_ARROW='<svg class="ic ic-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M14 7l5 5-5 5"/></svg>';
 const ICON_CHECK='<svg class="ic ic-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"/></svg>';
-const LINE_R=4.5,VIEW0={yaw:-0.55,pitch:0.36};
+const LINE_R=4.5,VIEW0={yaw:0,pitch:0};
 let solidKey=store.get('sech-solid','cube'),level=+store.get('sech-level','1'),presetKey='',presetTitle='';
 let mode=store.get('sech-mode','guide');
 let st=null,sel=null,undo=[],stepsDone=0,totalSteps=0,expected=null,hintHL=null,solved=false,revealed=false;
@@ -368,6 +368,8 @@ function renderLessonPanel(){
 function renderAll(){
   const g=$('goal-text'),before=g.textContent;
   renderPanel();
+  // the step bar above the drawing repeats the panel's stepper
+  $('pbar').innerHTML=$('stepper-wrap').hidden?'':$('stepper').innerHTML;
   if(MOTION&&g.textContent!==before){g.classList.remove('anim-rise');void g.offsetWidth;g.classList.add('anim-rise');}
   draw();
 }
@@ -380,7 +382,7 @@ function rot(p){
 }
 const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 let COL=null;
-const colors=()=>COL||(COL={ink:css('--ink'),hidden:css('--hidden'),given:css('--given'),built:css('--built'),line:css('--line'),section:css('--section'),sfill:css('--section-fill'),hint:css('--hint'),paper:css('--paper'),muted:css('--muted'),accent:css('--accent'),grid:css('--grid')});
+const colors=()=>COL||(COL={ink:css('--ink'),hidden:css('--hidden'),given:css('--given'),built:css('--built'),line:css('--line'),section:css('--section'),sfill:css('--section-fill'),hint:css('--hint'),paper:css('--paper'),muted:css('--muted'),accent:css('--accent'),grid:css('--grid'),face:css('--face')||css('--ink')});
 const themeChanged=()=>{COL=null;hatchCache={};draw();};
 function drawLabel(text,x,y,color,bg){
   const m=text.match(/^([^\d′]+)(\d*)(′*)$/)||[0,text,'',''];
@@ -431,7 +433,7 @@ function drawNow(){
   // so the drawing does not jump or resize while it is being turned.
   // 1.75·r: a bounding sphere is loose, a solid's outline never spans its full diameter.
   // the answer panel of a question covers the bottom of the sheet: keep the figure above it
-  const chp=$('goal-choices'),chH=chp.hidden?0:chp.offsetHeight+16;
+  const chp=$('goal-choices'),chH=chp.hidden||getComputedStyle(chp).position==='static'?0:chp.offsetHeight+16;
   const narrow=W<600,padX=narrow?14:36,padTop=narrow?18:26,padBot=Math.max(narrow?18:44,chH);
   const box=Math.min(W-2*padX,H-padTop-padBot);
   const rad=Math.max(...Object.values(S.V).map(v=>len(sub(v,S.center))));
@@ -457,17 +459,35 @@ function drawNow(){
     if(moving)draw();
   }
   const sc=fitSc*zoom;
-  const c0=rot(S.center),mx=c0[0],my=c0[1],cyS=fitCy;
-  const P=p=>{const r=rot(p);return [W/2+(r[0]-mx)*sc,cyS-(r[1]-my)*sc];};
+  // the textbook projection (фронтальная диметрия): the front face is drawn true, depth goes up and
+  // to the right at 45° and is halved. It is parallel, so parallel edges stay parallel.
+  const OB=0.5*Math.SQRT1_2,ob=r=>[r[0]-OB*r[2],r[1]-OB*r[2]];
+  const c0=ob(rot(S.center)),mx=c0[0],my=c0[1],cyS=fitCy;
+  const P=p=>{const r=ob(rot(p));return [W/2+(r[0]-mx)*sc,cyS-(r[1]-my)*sc];};
   const seg=(a,b)=>{ctx.beginPath();ctx.moveTo(...P(a));ctx.lineTo(...P(b));ctx.stroke();};
   const poly=(pts,fill,stroke,lw)=>{ctx.beginPath();pts.forEach((p,i)=>{const q=P(p);i?ctx.lineTo(...q):ctx.moveTo(...q);});ctx.closePath();if(fill){ctx.fillStyle=fill;ctx.fill();}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=lw;ctx.stroke();}};
-  const faceVis=S.faces.map(f=>rot(f.n)[2]>0);
+  const faceVis=S.faces.map(f=>{const n=rot(f.n);return n[0]*OB+n[1]*OB+n[2]>0;});
   const edgeVis=S.edges.map(e=>e.faces.some(fi=>faceVis[fi]));
   ctx.lineCap='round';
-  ctx.globalAlpha=.35;S.faces.forEach((f,fi)=>{if(faceVis[fi])poly(f.pts,C.grid);});ctx.globalAlpha=1;
-  ctx.setLineDash([6,5]);ctx.strokeStyle=C.hidden;ctx.lineWidth=1.3;
+  // a soft shadow under the solid: it stands on something
+  {const pv=Object.values(S.V).map(P),xs=pv.map(q=>q[0]),ys=pv.map(q=>q[1]);
+   const x0=Math.min(...xs),x1=Math.max(...xs),yb=Math.max(...ys),rx=(x1-x0)*0.45,ry=Math.max(6,rx*0.12);
+   const g=ctx.createRadialGradient((x0+x1)/2,yb+ry*0.9,0,(x0+x1)/2,yb+ry*0.9,rx);g.addColorStop(0,'rgba(0,0,0,.13)');g.addColorStop(1,'rgba(0,0,0,0)');
+   ctx.save();ctx.translate((x0+x1)/2,yb+ry*0.9);ctx.scale(1,ry/rx);ctx.translate(-(x0+x1)/2,-(yb+ry*0.9));
+   ctx.fillStyle=g;ctx.beginPath();ctx.arc((x0+x1)/2,yb+ry*0.9,rx,0,Math.PI*2);ctx.fill();ctx.restore();}
+  // glass faces: every face lit by its own angle to the light, far faces first. The back ones show
+  // through faintly, the front ones lie over the hidden edges like tinted glass.
+  const LIGHT=[-0.45,0.62,0.64];
+  const faceOrder=S.faces.map((f,fi)=>({fi,z:f.pts.reduce((a,q)=>a+rot(q)[2],0)/f.pts.length})).sort((a,b)=>a.z-b.z);
+  const shade=fi=>{const n=rot(S.faces[fi].n);return Math.max(0,n[0]*LIGHT[0]+n[1]*LIGHT[1]+n[2]*LIGHT[2]);};
+  ctx.fillStyle=C.face;
+  for(const {fi} of faceOrder)if(!faceVis[fi]){ctx.globalAlpha=0.035;poly(S.faces[fi].pts,C.face);}
+  ctx.globalAlpha=1;
+  ctx.setLineDash([5,5]);ctx.strokeStyle=C.hidden;ctx.lineWidth=1.2;
   S.edges.forEach((e,i)=>{if(!edgeVis[i])seg(S.V[e.a],S.V[e.b]);});
   ctx.setLineDash([]);
+  for(const {fi} of faceOrder)if(faceVis[fi]){ctx.globalAlpha=0.04+0.2*(1-shade(fi));poly(S.faces[fi].pts,C.face);}
+  ctx.globalAlpha=1;
   // in lessons that are not about the section itself (rotating, single lines) nothing is filled
   const secLesson=isSectionLesson();
   const showSec=lesson?!!lesson.secDone&&isSolved(st):(solved||revealed);
@@ -699,6 +719,7 @@ $('btn-next').onclick=()=>{
   if(document.activeElement)document.activeElement.blur();
 };
 $('btn-exit').onclick=()=>{closeMore();goLearn();};
+$('btn-x').onclick=()=>{closeMore();goLearn();};
 $('btn-demo').onclick=()=>{
   const x=curStep();if(!x||x.type!=='demo'||!expected)return;
   const a=expected;
@@ -1537,6 +1558,9 @@ function goSolve(){
 }
 
 // ---------- views: Обучение / Практика / Разбор / Теория ----------
+// the drawing takes exactly the screen left between the header and the tabs
+const setTopH=()=>document.documentElement.style.setProperty('--toph',document.querySelector('.top').offsetHeight+'px');
+addEventListener('resize',setTopH);
 function showView(v){
   $('view-learn').hidden=v!=='learn';$('view-train').hidden=v!=='train';$('view-theory').hidden=v!=='theory';$('view-solve').hidden=v!=='solve';
   const tab=v==='train'?(lesson?'learn':walk||ownTask?'solve':'train'):v;
@@ -1545,6 +1569,10 @@ function showView(v){
   const practice=v==='train'&&!lesson&&!walk&&!ownTask;
   $('mode-seg').hidden=$('btn-menu').hidden=!practice;
   $('btn-exit').hidden=!lesson;$('btn-answer').hidden=!!lesson||!!walk;
+  // a lesson takes the whole screen: no header, no tabs — only the drawing, the step and a way out
+  document.body.classList.toggle('focus',v==='train'&&!!lesson);
+  document.body.classList.toggle('in-train',v==='train');
+  setTopH();
   if(v==='learn')renderLearn();
   window.scrollTo(0,0);
   if(v==='train')requestAnimationFrame(draw);
