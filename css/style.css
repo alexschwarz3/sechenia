@@ -570,3 +570,7 @@ body{font-size:15.5px;letter-spacing:0}
 .stamp-ok{font-family:var(--f-body);letter-spacing:.04em;font-size:18px;border-width:2px;text-transform:none}
 @media (max-width:420px){.top{gap:8px}.seg button{padding:6px 9px;font-size:13.5px}.logo{font-size:17px}}
 @media (max-width:420px){.top .spacer{flex:1 1 0;width:0;min-width:0}.top{padding-left:12px;padding-right:12px}.seg button{padding:6px 8px;font-size:13px}#btn-settings{width:38px;min-width:38px;height:38px;padding:0}}
+/* no double-tap zoom on taps (pinch still works); the task menu sits above the drawing's overlays */
+html{touch-action:manipulation}
+.top{z-index:50}
+.menu{z-index:60}
