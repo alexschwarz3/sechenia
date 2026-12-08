@@ -11,6 +11,11 @@ let st=null,sel=null,undo=[],stepsDone=0,totalSteps=0,expected=null,hintHL=null,
 let yaw=VIEW0.yaw,pitch=VIEW0.pitch,zoom=1,hover=null,mouse=null;
 let screenLines=[],screenPts=[],hoverCross=null,screenCands=[],cands=[];
 let fitSc=null,fitCy=0,fitW=0,fitH=0,fitAnim=false;
+// construction animations: lines draw themselves, points pop, the section fills in
+const MOTION=!window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const DUR_LINE=420,DUR_PT=320,DUR_SEC=650;
+let extBorn={},secShown=false,secBorn=0;
+const ease=t=>1-Math.pow(1-Math.min(1,Math.max(0,t)),3);
 let labels={},labAnim=false; // remembered label spots per point
 let solvedCount=+store.get('sech-solved','0')||0;
 // user settings (gear in the header); defaults keep the learning-first behaviour
@@ -33,7 +38,7 @@ const lessonsDone=()=>Object.keys(prog).filter(i=>prog[i].done||prog[i].tested).
 function loadTask(given){
   st=newState(SOLIDS[solidKey],given);
   sel=null;undo=[];stepsDone=0;hintHL=null;solved=false;revealed=false;
-  yaw=VIEW0.yaw;pitch=VIEW0.pitch;zoom=1;fitSc=null;labels={};
+  yaw=VIEW0.yaw;pitch=VIEW0.pitch;zoom=1;fitSc=null;labels={};extBorn={};secShown=false;
   setFeedback('',mode==='guide'?'':'Строй сечение сам. Когда найдёшь все вершины, оно закрасится.');
   recompute();renderAll();
 }
@@ -97,6 +102,8 @@ function build(fn,byMe){
   const res=fn();
   if(!res.ok){setFeedback('err',res.msg);renderAll();return false;}
   undo.push(snap);hintHL=null;hover=null;hoverCross=null;
+  {const now=performance.now();st.points.slice(snap.np).forEach(q=>q.born=now);st.lines.slice(snap.nl).forEach(l=>l.born=now);
+   st.ext.filter(e=>!snap.ext.includes(e)).forEach(e=>extBorn[e]=now);}
   const newPts=st.points.slice(snap.np),newLines=st.lines.slice(snap.nl);
   const useful=newPts.some(q=>onPlane(st,q.p))||newLines.some(l=>onPlane(st,l.p)&&onPlane(st,add(l.p,l.d)));
   if(byMe){stepsDone++;setFeedback('ok','Сделано за тебя. '+res.msg);}
@@ -247,6 +254,7 @@ function renderPanel(){
   // the current goal and the answer to the last action sit right above the drawing
   $('goal-step').textContent=(presetTitle?presetTitle+' · ':'')+(solved?(revealed?'Ответ':'Готово'):guide?`Шаг ${Math.min(stepsDone+1,totalSteps)} из ${totalSteps}`:'Свободный режим');
   $('cond').innerHTML=$('givens').innerHTML;
+  $('stamp-title').textContent={cube:'Куб',prism:'Призма',pyr4:'Пирамида',tetra:'Тетраэдр'}[solidKey]+' '+fmt(SOLID_DEFS[solidKey].title.split(' ').slice(-1)[0]);$('stamp-kind').textContent='Задача';$('stamp-sheet').textContent=solved?'готово':`шаг ${Math.min(stepsDone+1,totalSteps)}/${totalSteps}`;
   $('goal-text').textContent=solved?(revealed?'Ответ показан':'Сечение построено!')
     :guide?(expected?expected.goal:'Попробуй вспомогательную прямую или посмотри ответ'):'Построй сечение плоскостью KLM';
   // with nothing to report, the space says how to do the current step
@@ -275,6 +283,7 @@ function renderLessonPanel(){
   $('givens').innerHTML=hideG?'':st.given.map(g=>`<span class="math"><b>${g.name}</b> ${esc(ratioText(g))}</span>`).join('');
   $('task-plane').hidden=hideG;
   $('cond').innerHTML=$('givens').innerHTML;$('btn-cond').hidden=hideG||(x&&x.type==='choice');
+  $('stamp-title').textContent=kind==='lesson'?`Урок ${lesson.i+1}`:d.title;$('stamp-kind').textContent='Лист';$('stamp-sheet').textContent=`${Math.min(lesson.step+1,n)}/${n}`;
   $('stepper-wrap').hidden=false;
   // a guided "build the section" step counts the solver's steps, everything else counts the lesson's own
   const guided=x&&x.type==='solve'&&!x.free;
@@ -338,7 +347,12 @@ function renderLessonPanel(){
   $('log').innerHTML=st.log.map(t=>`<li>${esc(t)}</li>`).join('');
   $('log-wrap').hidden=!st.log.length;
 }
-function renderAll(){renderPanel();draw();}
+function renderAll(){
+  const g=$('goal-text'),before=g.textContent;
+  renderPanel();
+  if(MOTION&&g.textContent!==before){g.classList.remove('anim-rise');void g.offsetWidth;g.classList.add('anim-rise');}
+  draw();
+}
 
 // ---------- drawing ----------
 function rot(p){
@@ -438,7 +452,18 @@ function drawNow(){
   // in lessons that are not about the section itself (rotating, single lines) nothing is filled
   const secLesson=isSectionLesson();
   const showSec=lesson?!!lesson.secDone&&isSolved(st):(solved||revealed);
-  if(showSec)poly(st.truth,C.sfill,C.section,2.4);
+  const now=performance.now();let animating=false;
+  if(showSec&&!secShown){secShown=true;secBorn=now;}
+  if(!showSec)secShown=false;
+  if(showSec){
+    const e=MOTION?ease((now-secBorn)/DUR_SEC):1;if(e<1)animating=true;
+    ctx.globalAlpha=e;poly(st.truth,C.sfill,null,0);ctx.globalAlpha=1;
+    // the outline is traced around the polygon
+    const T=st.truth,n=T.length,lens=T.map((p,k)=>len(sub(T[(k+1)%n],p))),tot=lens.reduce((a,b)=>a+b,0);
+    let left=tot*e;ctx.strokeStyle=C.section;ctx.lineWidth=2.6;ctx.beginPath();ctx.moveTo(...P(T[0]));
+    for(let k=0;k<n&&left>0;k++){const f=Math.min(1,left/lens[k]);ctx.lineTo(...P(add(T[k],mul(sub(T[(k+1)%n],T[k]),f))));left-=lens[k];}
+    ctx.stroke();
+  }
   screenLines=[];
   const ranges=st.lines.map(lineRange);
   const isSel=(t,i)=>sel&&sel.t===t&&sel.i===i;
@@ -451,15 +476,21 @@ function drawNow(){
     if(l.kind==='edge'){
       const A=l.p,B=add(l.p,mul(l.d,l.L));
       ctx.setLineDash([6,4]);ctx.strokeStyle=emph||C.muted;ctx.lineWidth=1.5+wide;
-      if(tmin<-EPS)seg(a,A);
-      if(tmax>l.L+EPS)seg(B,b);
+      // a fresh extension grows out of the edge's end
+      const ee=MOTION&&extBorn[l.edge]?ease((now-extBorn[l.edge])/DUR_LINE):1;if(ee<1)animating=true;
+      if(tmin<-EPS)seg(add(l.p,mul(l.d,tmin*ee)),A);
+      if(tmax>l.L+EPS)seg(B,add(l.p,mul(l.d,l.L+(tmax-l.L)*ee)));
       ctx.setLineDash(edgeVis[l.edge]?[]:[6,5]);
       ctx.strokeStyle=emph||(edgeVis[l.edge]?C.ink:C.hidden);ctx.lineWidth=(edgeVis[l.edge]?1.7:1.3)+wide+(emph?1.3:0);
       seg(A,B);ctx.setLineDash([]);
     }else{
       ctx.strokeStyle=emph||C.line;ctx.lineWidth=1.4+wide+(emph?1:0);
       if(l.kind==='par')ctx.setLineDash([10,4,2,4]);
-      seg(a,b);ctx.setLineDash([]);
+      // a new line is drawn outward from its first point, like a pencil stroke
+      const e=MOTION&&l.born?ease((now-l.born)/DUR_LINE):1;
+      if(e<1){animating=true;const span=Math.max(-tmin,tmax);seg(add(l.p,mul(l.d,Math.max(tmin,-span*e))),add(l.p,mul(l.d,Math.min(tmax,span*e))));}
+      else seg(a,b);
+      ctx.setLineDash([]);
     }
     screenLines.push({i,a:P(a),b:P(b)});
   });
@@ -498,7 +529,11 @@ function drawNow(){
     if(hid)return;
     let col=q.kind==='vertex'?C.ink:q.kind==='given'?C.given:C.built;
     if(truthIdx.has(i))col=C.section;
-    ctx.beginPath();ctx.arc(s[0],s[1],(q.kind==='vertex'?2.8:5)+(isHover('p',i)?1.6:0),0,Math.PI*2);ctx.fillStyle=col;ctx.fill();
+    // a new point pops in with a short overshoot and a fading ring
+    const pe=MOTION&&q.born?Math.min(1,(now-q.born)/DUR_PT):1;if(pe<1)animating=true;
+    const pop=pe<1?(pe<0.6?pe/0.6*1.35:1.35-(pe-0.6)/0.4*0.35):1;
+    ctx.beginPath();ctx.arc(s[0],s[1],((q.kind==='vertex'?2.8:5)+(isHover('p',i)?1.6:0))*pop,0,Math.PI*2);ctx.fillStyle=col;ctx.fill();
+    if(pe<1){ctx.beginPath();ctx.arc(s[0],s[1],6+pe*14,0,Math.PI*2);ctx.strokeStyle=col;ctx.globalAlpha=1-pe;ctx.lineWidth=2;ctx.stroke();ctx.globalAlpha=1;}
     if(isSel('p',i)||isHint('p',i)){ctx.beginPath();ctx.arc(s[0],s[1],11,0,Math.PI*2);ctx.strokeStyle=isSel('p',i)?C.accent:C.hint;ctx.lineWidth=2.4;ctx.stroke();}
   });
   if(revealed)st.truth.forEach(t=>{if(findPoint(st,t)<0){const s=P(t);ctx.beginPath();ctx.arc(s[0],s[1],5,0,Math.PI*2);ctx.fillStyle=C.section;ctx.fill();}});
@@ -532,13 +567,13 @@ function drawNow(){
     const col=q.kind==='vertex'?C.ink:q.kind==='given'?C.given:C.built;
     drawLabel(q.name,pos.x,pos.y,truthIdx.has(i)?C.section:col,C.paper);
   }
-  if(labMoving)draw();
+  if(labMoving||animating)draw();
   if(mouse&&(hoverCross||(hover&&hover.t==='l'))){
     let txt;
     if(hoverCross)txt=`${lname(st.lines[hoverCross.pair[0]])} и ${lname(st.lines[hoverCross.pair[1]])} — нажми, чтобы отметить пересечение`;
     else{const l=st.lines[hover.i];txt=sel?`${l.kind==='edge'?'ребро':'прямая'} ${lname(l)} — проведём параллельную`
       :l.kind==='edge'?`ребро ${lname(l)} — нажми, чтобы ${st.ext.includes(l.edge)?'убрать продолжение':'продлить'}`:`прямая ${lname(l)}`;}
-    ctx.font='500 13px "Golos Text", system-ui, sans-serif';
+    ctx.font='500 13px "IBM Plex Sans", system-ui, sans-serif';
     const w=ctx.measureText(txt).width;
     let x=mouse.x+14,y=mouse.y-14;if(x+w+12>W)x=W-w-12;if(y<20)y=mouse.y+28;
     ctx.fillStyle=C.paper;ctx.strokeStyle=C.muted;ctx.lineWidth=1;
@@ -732,7 +767,7 @@ const TOUR=[
   {title:'Пересечение — новая точка',text:'Нажми туда, где две линии пересекаются, и там появится точка. Если линии лежат в разных плоскостях и только кажутся пересекающимися, тренажёр объяснит, почему точки нет.',
    svg:`<svg viewBox="0 0 240 150"><path d="M40 120L205 27" stroke="var(--line)" stroke-width="2.5" fill="none"/><path d="M70 40L105 59" stroke="var(--ink)" stroke-width="2.5"/><path d="M105 59L200 110" stroke="var(--muted)" stroke-width="2" stroke-dasharray="6 5" fill="none"/><circle class="t-tap" cx="127" cy="71" r="12" fill="none" stroke="var(--accent)" stroke-width="2.5"/><circle class="t-pop" cx="127" cy="71" r="6" fill="var(--built)"/>${SVGL(136,64,'X','var(--built)')}</svg>`},
   {title:'Шаг за шагом',text:'Над чертежом всегда написано, что сделать сейчас. Застрял — «Подсказка», ошибся — «Отменить». Когда найдёшь все вершины, сечение закрасится.',
-   svg:`<svg viewBox="0 0 240 150" font-family="Golos Text, system-ui, sans-serif"><rect x="20" y="22" width="200" height="106" rx="12" fill="var(--panel)" stroke="var(--border)"/><text x="34" y="44" font-size="10" fill="var(--muted)">Шаг 2 из 6</text><text x="34" y="62" font-size="13" font-weight="600" fill="var(--ink)">Продли ребро из плоскости</text><text x="34" y="78" font-size="13" font-weight="600" fill="var(--ink)">прямой сечения</text><rect x="34" y="94" width="80" height="24" rx="7" fill="none" stroke="var(--hint)" stroke-width="2"/><text x="47" y="110" font-size="11" fill="var(--ink)">Подсказка</text><rect x="122" y="94" width="78" height="24" rx="7" fill="none" stroke="var(--border)"/><text x="137" y="110" font-size="11" fill="var(--ink)">Отменить</text><circle class="t-tap" cx="74" cy="106" r="14" fill="none" stroke="var(--accent)" stroke-width="2.5"/></svg>`}
+   svg:`<svg viewBox="0 0 240 150" font-family="IBM Plex Sans, system-ui, sans-serif"><rect x="20" y="22" width="200" height="106" rx="12" fill="var(--panel)" stroke="var(--border)"/><text x="34" y="44" font-size="10" fill="var(--muted)">Шаг 2 из 6</text><text x="34" y="62" font-size="13" font-weight="600" fill="var(--ink)">Продли ребро из плоскости</text><text x="34" y="78" font-size="13" font-weight="600" fill="var(--ink)">прямой сечения</text><rect x="34" y="94" width="80" height="24" rx="7" fill="none" stroke="var(--hint)" stroke-width="2"/><text x="47" y="110" font-size="11" fill="var(--ink)">Подсказка</text><rect x="122" y="94" width="78" height="24" rx="7" fill="none" stroke="var(--border)"/><text x="137" y="110" font-size="11" fill="var(--ink)">Отменить</text><circle class="t-tap" cx="74" cy="106" r="14" fill="none" stroke="var(--accent)" stroke-width="2.5"/></svg>`}
 ];
 let tourStep=-1,tourRaf=0;
 const reduceMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -911,7 +946,7 @@ function finishQuiz(){
   if(passed)markDone(i);
   const weak=[...new Set(lesson.results.filter(r=>!r.ok).map(r=>r.level))].map(lv=>`«${LEVELS[lv].title}»`);
   renderAll();
-  setTimeout(()=>{if(!lesson||lesson.i!==i)return;showCard({count:`Тест: ${ok} из ${n}`,
+  setTimeout(()=>{if(!lesson||lesson.i!==i)return;showCard({stamp:passed?'Зачтено':'',count:`Тест: ${ok} из ${n}`,
     title:passed?'Тест сдан!':'Тест не сдан',
     paras:[passed?(ok===n?'Без единой ошибки.':`Для зачёта нужно ${need} из ${n}.`)+(weak.length?` Стоит повторить: ${weak.join(', ')}.`:''):`Для зачёта нужно ${need} из ${n}. Повтори ${weak.length>1?'темы':'тему'} ${weak.join(', ')} и попробуй снова — вопросы будут другие.`],
     go:passed?(i<LESSONS.length-1?'Следующий урок':'К практике'):'Пройти заново',
@@ -972,6 +1007,7 @@ function showLessonEnd(){
   if(!lesson||!lesson.finished||lesson.i<0)return;
   const last=lesson.i===LESSONS.length-1,lv=LESSONS[lesson.i].level,nextLv=last?null:LESSONS[lesson.i+1].level;
   showCard({
+    stamp:'Зачтено',
     count:`Урок ${lesson.i+1} пройден`,title:nextLv!=null&&nextLv>lv?`Уровень «${LEVELS[lv].title}» пройден!`:'Готово!',paras:[lesson.def.outro],
     go:last?'К практике':'Следующий урок',
     onGo:()=>{if(last)goPractice();else startLesson(lesson.i+1);},
@@ -981,6 +1017,8 @@ function showLessonEnd(){
 // one dialog card for intros, endings and test results
 let cardGo=null;
 function showCard(o){
+  const old=$('lcard').querySelector('.stamp-ok');if(old)old.remove();
+  if(o.stamp){const sp=document.createElement('div');sp.className='stamp-ok';sp.textContent=o.stamp;$('lcard').querySelector('.tour-card').appendChild(sp);}
   $('lcard-count').textContent=o.count;
   $('lcard-title').textContent=o.title;
   $('lcard-text').innerHTML=o.paras.map(t=>`<p>${esc(t)}</p>`).join('');

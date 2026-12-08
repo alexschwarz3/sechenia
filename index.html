@@ -8,12 +8,12 @@
 <meta name="description" content="Тренажёр по построению сечений многогранников: куб, призма, пирамида, тетраэдр. Режим по шагам, подсказки и метод следов.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Golos+Text:wght@400;500;600&family=PT+Serif:ital,wght@1,400;1,700&display=swap">
-<link rel="stylesheet" href="css/style.css?v=28">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jura:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=PT+Serif:ital,wght@1,400;1,700&display=swap">
+<link rel="stylesheet" href="css/style.css?v=30">
 </head>
 <body>
 <header class="top">
-  <p class="logo">Сечения<span>.</span></p>
+  <p class="logo">Сечения</p>
   <div class="seg" role="group" aria-label="Раздел">
     <button id="tab-learn" aria-pressed="false">Обучение</button>
     <button id="tab-train" aria-pressed="true">Практика</button>
@@ -156,6 +156,7 @@
       <button class="btn" id="btn-view" aria-label="Вернуть вид" title="Вернуть вид (0)">⟲</button>
     </div>
     <div class="sheet-foot">Тяни, чтобы вращать · колесо или два пальца — масштаб</div>
+    <div class="stamp" aria-hidden="true"><span>Сечения</span><b id="stamp-title"></b><span id="stamp-kind">Лист</span><b id="stamp-sheet"></b></div>
     <div class="tour" id="lcard" hidden role="dialog" aria-modal="true" aria-labelledby="lcard-title">
       <div class="tour-card lcard">
         <p class="tour-count" id="lcard-count"></p>
@@ -274,8 +275,8 @@
 </section>
 </main>
 
-<script src="js/lessons.js?v=28"></script>
-<script src="js/core.js?v=28"></script>
-<script src="js/app.js?v=28"></script>
+<script src="js/lessons.js?v=30"></script>
+<script src="js/core.js?v=30"></script>
+<script src="js/app.js?v=30"></script>
 </body>
 </html>
