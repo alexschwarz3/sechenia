@@ -191,6 +191,7 @@ function onTap(hit,x,y,touch){
 
 // ---------- panel ----------
 function ratioText(g){
+  if(g.face!=null)return `— внутри грани ${fmt(SOLIDS[solidKey].faces[g.face].names.join(''))}`;
   const e=SOLIDS[solidKey].edges[g.edge];
   const [a,b,[p,q]]=g.from?[g.from,g.to,g.r]:[e.a,e.b,g.t];
   return `∈ ${fmt(a)}${fmt(b)}, ${fmt(a)}${g.name} : ${g.name}${fmt(b)} = ${p} : ${q-p}`;
@@ -248,7 +249,7 @@ function renderLessonPanel(){
   const guided=x&&x.type==='solve'&&!x.free;
   const cnt=guided?totalSteps:n,cur=guided?stepsDone:lesson.step;
   $('stepper').innerHTML=Array.from({length:cnt},(_,k)=>`<i class="${k<cur||lesson.finished?'on':k===cur?'now':''}"></i>`).join('');
-  const where=kind==='test'?'Входной тест · задание':kind==='review'?'Повторение · задача':`Урок ${lesson.i+1} · шаг`;
+  const where=kind==='test'?'Входной тест · задание':kind==='review'?'Повторение · задача':d.quiz?'Тест по теории · вопрос':`Урок ${lesson.i+1} · шаг`;
   $('goal-step').textContent=lesson.finished?(kind==='lesson'?`Урок ${lesson.i+1} пройден`:'Готово'):`${where} ${Math.min(cur+1,cnt)} из ${cnt}`;
   $('goal-text').textContent=lesson.finished?'Готово!':lesson.pending?'Сейчас будет новая задача…':x&&x.type==='theory'?x.title:guided?(expected?expected.goal:x.text):x.text;
   let tip='';
@@ -269,9 +270,18 @@ function renderLessonPanel(){
   if(x&&x.type==='choice'){
     ch.hidden=false;
     const why=fb.kind==='err'?`<p class="choice-why">${esc(fb.text)}</p>`:'';
-    ch.innerHTML=why+x.options.map((o,k)=>`<button class="choice-btn" data-k="${k}"${(lesson.tried||[]).includes(k)?' disabled':''}>${esc(o.t)}</button>`).join('');
+    const ans=lesson.answered;
+    ch.innerHTML=why+x.options.map((o,k)=>{
+      const cls=ans?(k===x.correct?' is-right':k===ans.k?' is-wrong':' is-other'):'';
+      return `<button class="choice-btn${cls}" data-k="${k}"${ans||(lesson.tried||[]).includes(k)?' disabled':''}>${esc(o.t)}</button>`;}).join('');
     if(why)f.textContent='';
     ch.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>handleChoice(+b.dataset.k));
+  }else if(x&&x.type==='number'&&!lesson.pending){
+    ch.hidden=false;
+    if(!ch.querySelector('form')){
+      ch.innerHTML=`<form class="num-form" autocomplete="off"><label for="num-in">${esc(x.label||'Ответ')}</label><input id="num-in" inputmode="text" placeholder="например, 4,5√3 или 7.79"><button class="btn primary" type="submit">Проверить</button><p class="num-help">Можно писать дробь 9/2, корень √3 или 9√3/2, десятичную дробь.</p></form>`;
+      ch.querySelector('form').onsubmit=e=>{e.preventDefault();checkNumber(ch.querySelector('input').value);};
+    }
   }else{ch.hidden=true;ch.innerHTML='';}
   const busy=!lesson.finished&&!lesson.pending;
   const watching=x&&x.type==='demo';
@@ -280,7 +290,8 @@ function renderLessonPanel(){
   $('btn-undo').hidden=!busy||!x||x.type==='choice'||watching||reading;
   $('btn-continue').hidden=!(busy&&reading);
   // on a question the buttons row keeps its place but is not shown
-  $('goal-actions').classList.toggle('idle',!!(busy&&x&&x.type==='choice'));
+  $('goal-actions').classList.toggle('idle',!!(busy&&x&&x.type==='choice'&&!lesson.answered));
+  if(lesson.def.quiz&&lesson.answered&&busy)$('btn-continue').hidden=false;
   $('btn-demo').hidden=!(busy&&x&&x.type==='demo');
   $('btn-skip').hidden=!(busy&&kind==='test');
   $('btn-step').hidden=kind==='test';
@@ -577,6 +588,31 @@ $('btn-demo').onclick=()=>{
   const a=expected;
   if(build(()=>runAction(st,a),true)&&curStep()===x){setFeedback('hint',a.why);renderAll();}
 };
+// ---------- numeric answers (task 14: area of a section) ----------
+// accepts 4,5√3 · 9√3/2 · 7.79 · 3*sqrt(2) · 18^(1/2)
+function parseAnswer(raw){
+  let e=String(raw).trim().toLowerCase().replace(/,/g,'.').replace(/\s+/g,'').replace(/×|·/g,'*').replace(/:/g,'/');
+  if(!e||!/^[0-9.+\-*/()√^sqrt]+$/.test(e))return NaN;
+  e=e.replace(/sqrt/g,'√').replace(/√\(/g,'Math.sqrt(').replace(/√([0-9.]+)/g,'Math.sqrt($1)');
+  e=e.replace(/([0-9.)])(Math)/g,'$1*$2').replace(/\)\(/g,')*(').replace(/\^/g,'**');
+  try{const v=Function('"use strict";return ('+e+')')();return typeof v==='number'&&isFinite(v)?v:NaN;}catch(err){return NaN;}
+}
+// exact values the steps can ask about; the model cube has edge 2, a lesson states its own edge length
+function sectionValue(kind,edge){
+  const k=edge/2,T=st.truth,n=T.length;
+  if(kind==='area'){let c=[0,0,0];for(let i=0;i<n;i++)c=add(c,cross(T[i],T[(i+1)%n]));return len(c)/2*k*k;}
+  if(kind==='perimeter'){let p=0;for(let i=0;i<n;i++)p+=len(sub(T[i],T[(i+1)%n]));return p*k;}
+  if(kind==='sides')return n;
+  return NaN;
+}
+function checkNumber(raw){
+  const x=curStep();if(!x||x.type!=='number')return;
+  const v=parseAnswer(raw),want=x.value!=null?x.value:sectionValue(x.ask,x.edge||2);
+  if(isNaN(v)){setFeedback('err','Не получилось прочитать ответ. Пиши, например: 4,5√3, 9√3/2 или 7,79.');return renderAll();}
+  if(Math.abs(v-want)<=Math.max(0.015*Math.abs(want),0.01)){lessonCheck('number');return;}
+  stepHelp=true;(lesson.tried=lesson.tried||[]).push(v);
+  setFeedback('err',`Не сходится: ${String(Math.round(v*1000)/1000).replace('.',',')}. ${x.hint||'Проверь длины сторон и формулу площади.'}`);renderAll();
+}
 // theory slide: covers the drawing below the goal bar
 function renderSlide(x){
   const el=$('slide');
@@ -591,7 +627,7 @@ function renderSlide(x){
   el.scrollTop=0;
 }
 $('slide-next').onclick=()=>lessonCheck('continue');
-$('btn-continue').onclick=()=>lessonCheck('continue');
+$('btn-continue').onclick=()=>{if(lesson&&lesson.def.quiz&&lesson.answered)return advanceStep(true);lessonCheck('continue');};
 $('btn-skip').onclick=()=>{if(lesson&&lesson.placement&&!lesson.finished)advanceStep(false);};
 $('btn-cond').onclick=()=>{const c=$('cond');c.hidden=!c.hidden;$('btn-cond').setAttribute('aria-expanded',!c.hidden);$('btn-cond').textContent=c.hidden?'Условие ▾':'Условие ▴';};
 document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{mode=b.dataset.mode;store.set('sech-mode',mode);setFeedback('',mode==='guide'?'Режим по шагам: на каждом шаге — одна подсказка-цель.':'Свободный режим: строй как хочешь, проверка автоматическая.');renderAll();});
@@ -684,6 +720,7 @@ function stepDone(x,ev,data){
     case 'edge':return ev==='edge'&&data.includes(x.name);
     case 'choice':return ev==='choice'&&data===x.correct;
     case 'theory':case 'look':return ev==='continue';
+    case 'number':return ev==='number';
     case 'par':{const P=st.points[ptIdx(x.through)].p;return findLine(st,P,add(P,lineOf(x.to).d))>=0;}
     case 'reject':return ev==='reject';
     case 'skew':return ev==='skew';
@@ -712,7 +749,7 @@ function enterStep(){
   if(x.given||x.gen){
     let solid=x.solid||lesson.def.solid,given;
     if(x.gen){const t=makeSkillTask(x.gen);if(t){solid=t.solid;given=t.given;}}
-    if(!given)given=(x.given||lesson.def.given).map(([a,b,t,n])=>edgeGiven(SOLIDS[solid],a,b,t,n));
+    if(!given)given=(x.given||lesson.def.given).map(g=>givenOf(SOLIDS[solid],g));
     solidKey=solid;loadTask(given);lesson.secDone=false;
   }
   hintHL=(x.type==='choice'||x.type==='look')?resolveHL(x.hl):null;
@@ -727,6 +764,8 @@ function lessonCheck(ev,data){
 function advanceStep(passed){
   const x=curStep();
   if(lesson.placement)lesson.results.push({level:x.level,ok:passed&&!stepHelp});
+  if(lesson.def.quiz)lesson.results.push({level:x.level,ok:!!(lesson.answered&&lesson.answered.ok)});
+  lesson.answered=null;
   if(lesson.review&&x.reviewOf!=null){scheduleReview(x.reviewOf,passed&&!stepHelp);lesson.results.push(passed&&!stepHelp);}
   if(SECTION_STEPS.includes(x.type)&&passed)lesson.secDone=true;
   hintHL=null;sel=null;
@@ -743,6 +782,7 @@ function advanceStep(passed){
 function finishLesson(){
   lesson.finished=true;solved=true;expected=null;
   if(lesson.placement)return finishPlacement();
+  if(lesson.def.quiz)return finishQuiz();
   if(lesson.review){
     const ok=lesson.results.filter(Boolean).length,n=lesson.results.length,tok=lesson;
     renderAll();
@@ -769,14 +809,36 @@ function scheduleReview(i,ok){
 const dueReviews=()=>LESSONS.map((l,i)=>i).filter(i=>LESSONS[i].review&&prog[i]&&prog[i].due!=null&&prog[i].due<=Date.now());
 function beginRun(run,given,hash){
   lesson=run;solidKey=run.def.solid;presetKey='';presetTitle='';
-  loadTask(given.map(([a,b,t,n])=>edgeGiven(SOLIDS[run.def.solid],a,b,t,n)));
+  loadTask(given.map(g=>givenOf(SOLIDS[run.def.solid],g)));
   setFeedback('','');enterStep();
   if(location.hash!==hash)history.replaceState(null,'',hash);
   showView('train');renderAll();
 }
+// a theory test draws fresh questions from the topic banks and shuffles the answers every time
+function buildQuiz(def){
+  const pool=[];
+  for(const lv of def.quiz.levels)(QUIZ[lv]||[]).forEach(q=>pool.push({...q,level:lv}));
+  for(let i=pool.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]];}
+  return pool.slice(0,def.quiz.count).map(q=>{
+    const order=q.options.map((_,k)=>k).sort(()=>Math.random()-0.5);
+    return {type:'choice',level:q.level,text:q.text,hl:q.hl,explain:q.explain,options:order.map(k=>q.options[k]),correct:order.indexOf(q.correct)};
+  });
+}
+function finishQuiz(){
+  const n=lesson.results.length,ok=lesson.results.filter(r=>r.ok).length,need=Math.ceil(n*lesson.def.quiz.pass),passed=ok>=need,i=lesson.i;
+  if(passed)markDone(i);
+  const weak=[...new Set(lesson.results.filter(r=>!r.ok).map(r=>r.level))].map(lv=>`«${LEVELS[lv].title}»`);
+  renderAll();
+  setTimeout(()=>{if(!lesson||lesson.i!==i)return;showCard({count:`Тест: ${ok} из ${n}`,
+    title:passed?'Тест сдан!':'Тест не сдан',
+    paras:[passed?(ok===n?'Без единой ошибки.':`Для зачёта нужно ${need} из ${n}.`)+(weak.length?` Стоит повторить: ${weak.join(', ')}.`:''):`Для зачёта нужно ${need} из ${n}. Повтори ${weak.length>1?'темы':'тему'} ${weak.join(', ')} и попробуй снова — вопросы будут другие.`],
+    go:passed?(i<LESSONS.length-1?'Следующий урок':'К практике'):'Пройти заново',
+    onGo:()=>passed?(i<LESSONS.length-1?startLesson(i+1):goPractice()):startLesson(i,false),
+    alt:'К урокам',onAlt:goLearn});},600);
+}
 function startLesson(i,withIntro=true){
-  const def=LESSONS[i];
-  beginRun({i,def,step:0,finished:false,secDone:false},def.given,'#lesson-'+(i+1));
+  const base=LESSONS[i],def=base.quiz?{...base,steps:buildQuiz(base)}:base;
+  beginRun({i,def,step:0,finished:false,secDone:false,results:[]},def.given,'#lesson-'+(i+1));
   if(withIntro)showCard({
     count:`Уровень ${def.level} · ${LEVELS[def.level].title} · урок ${i+1} из ${LESSONS.length}`,title:def.title,paras:def.intro,
     go:'Начать урок',alt:'К урокам',onAlt:goLearn
@@ -813,6 +875,13 @@ function startReview(){
 function handleChoice(k){
   const x=curStep();if(!x||x.type!=='choice')return;
   if(lesson.placement)return advanceStep(k===x.correct);
+  if(lesson.def.quiz){
+    if(lesson.answered)return;
+    const ok=k===x.correct;lesson.answered={k,ok};
+    const right=x.options[x.correct].t,why=(ok?x.options[x.correct].why:x.options[k].why)||x.explain||'';
+    setFeedback(ok?'ok':'err',ok?`Верно. ${why}`.trim():`Неверно. Правильный ответ: «${right}». ${why}`.trim());
+    return renderAll();
+  }
   if(k===x.correct)return advanceStep(true);
   (lesson.tried=lesson.tried||[]).push(k);stepHelp=true;
   setFeedback('err',(x.options[k].why||'Не совсем.')+' Попробуй ещё раз.');renderAll();

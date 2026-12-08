@@ -327,3 +327,15 @@ details.help ul{margin:8px 0 0;padding-left:18px;display:flex;flex-direction:col
 .chip-s.next{color:var(--accent-ink);background:var(--accent)}
 .after{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:18px}
 .after p{margin:0;color:var(--muted);max-width:60ch}
+
+/* quiz answers */
+.choice-btn.is-right{border-color:var(--ok);background:var(--ok-bg);color:var(--ok);opacity:1;text-decoration:none}
+.choice-btn.is-wrong{border-color:var(--err);background:var(--err-bg);color:var(--err);opacity:1}
+/* numeric answer */
+.num-form{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
+.num-form label{grid-column:1/-1;font-weight:600;font-size:14px}
+.num-form input{font:16px var(--f-body);padding:11px 12px;border:1.5px solid var(--border);border-radius:10px;background:var(--panel);color:var(--ink);min-width:0}
+.num-form input:focus{outline:2px solid var(--accent);outline-offset:1px}
+.num-form .btn{min-height:46px}
+.num-help{grid-column:1/-1;margin:0;color:var(--muted);font-size:12.5px}
+.choice-btn.is-other{text-decoration:none;opacity:.5}

@@ -1,15 +1,15 @@
 // Прогон курса без браузера: каждый сценарный шаг выполним, каждое построение решается.
 // Запуск: node tests/lessons.test.js
 const C=require('../js/core.js');
-const {LESSONS,LEVELS,PLACEMENT,PICS}=require('../js/lessons.js');
+const {LESSONS,LEVELS,PLACEMENT,PICS,QUIZ}=require('../js/lessons.js');
 let fails=0;
 const fail=(l,msg)=>{fails++;console.log('  ✗',l,msg);};
 const edgeOk=(S,n)=>S.edges.some(e=>e.a+e.b===n||e.b+e.a===n);
-function load(solidKey,given){const S=C.SOLIDS[solidKey];return C.newState(S,given.map(g=>C.edgeGiven(S,...g)));}
+function load(solidKey,given){const S=C.SOLIDS[solidKey];return C.newState(S,given.map(g=>C.givenOf(S,g)));}
 const ptIdx=(st,n)=>st.points.findIndex(q=>q.name===n);
 const edgeIdx=(st,n)=>st.lines.findIndex(l=>l.kind==='edge'&&(()=>{const e=st.solid.edges[l.edge];return e.a+e.b===n||e.b+e.a===n;})());
 const lineIdx=(st,spec)=>typeof spec==='string'?edgeIdx(st,spec):C.findLine(st,st.points[ptIdx(st,spec[0])].p,st.points[ptIdx(st,spec[1])].p);
-function solveAll(st){for(let n=0;n<40;n++){const a=C.nextAction(st);if(!a)return false;if(a.type==='done')return true;if(!C.runAction(st,a).ok)return false;}return false;}
+function solveAll(st){for(let n=0;n<70;n++){const a=C.nextAction(st);if(!a)return false;if(a.type==='done')return true;if(!C.runAction(st,a).ok)return false;}return false;}
 function sides(st){
   const n=st.truth.length;
   for(let k=0;k<n;k++){const a=C.findPoint(st,st.truth[k]),b=C.findPoint(st,st.truth[(k+1)%n]);
@@ -39,11 +39,17 @@ function run(def,name){
       case 'par':{const j=lineIdx(st,x.to);if(j<0){fail(where,'нет прямой '+x.to);break;}const r=C.addPar(st,ptIdx(st,x.through),j);if(!r.ok)fail(where,r.msg);break;}
       case 'sides':if(!sides(st))fail(where,'стороны сечения не проводятся');break;
       case 'solve':case 'demo':if(!solveAll(st))fail(where,'решатель не достроил сечение');break;
+      case 'number':{const T=st.truth,n=T.length,k=(x.edge||2)/2;let c=[0,0,0];const cr=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+        for(let i=0;i<n;i++){const v=cr(T[i],T[(i+1)%n]);c=[c[0]+v[0],c[1]+v[1],c[2]+v[2]];}
+        const area=Math.hypot(...c)/2*k*k;console.log(`     ${name}: площадь при ребре ${x.edge} = ${area.toFixed(3)}`);break;}
     }
   });
 }
+// theory question banks
+for(const lv in QUIZ)QUIZ[lv].forEach((q,k)=>{if(!(q.correct>=0&&q.correct<q.options.length))fail(`вопрос ${lv}.${k}`,'неверный индекс');if(new Set(q.options.map(o=>o.t)).size!==q.options.length)fail(`вопрос ${lv}.${k}`,'повтор варианта');});
 LESSONS.forEach((l,i)=>{
   if(!LEVELS[l.level])fail(l.title,'нет темы '+l.level);
+  if(l.quiz){if(l.quiz.levels.some(v=>!QUIZ[v]||QUIZ[v].length<l.quiz.count&&l.quiz.levels.length===1))fail(l.title,'мало вопросов');console.log(`${i+1}. [тема ${l.level+1}] ${l.title}: тест, ${l.quiz.count} вопросов`);return;}
   run(l,`${i+1}. ${l.title}`);
   console.log(`${i+1}. [тема ${l.level+1}] ${l.title}: ${l.steps.length} шагов`);
 });

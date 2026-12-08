@@ -84,7 +84,10 @@ function newState(solid,given){
     const A=solid.V[e.a],B=solid.V[e.b];
     st.lines.push({kind:'edge',name:e.a+e.b,p:A,d:norm(sub(B,A)),L:len(sub(B,A)),edge:i});
   });
+  // a given point lies on an edge ({edge, t}) or inside a face ({face, uv}: P = P0 + u·(P1−P0) + v·(Pn−P0))
   const gp=given.map(g=>{
+    if(g.face!=null){const f=solid.faces[g.face],P0=f.pts[0];
+      return add(P0,add(mul(sub(f.pts[1],P0),g.uv[0]),mul(sub(f.pts[f.pts.length-1],P0),g.uv[1])));}
     const e=solid.edges[g.edge],A=solid.V[e.a],B=solid.V[e.b];
     return add(A,mul(sub(B,A),g.t[0]/g.t[1]));
   });
@@ -239,7 +242,87 @@ function nextAction(st){
       return {type:'ext',goal:'Продли ребро из плоскости прямой сечения',args:[best.ei],why:`Прямая ${X} лежит в плоскости грани ${F}. В этой же плоскости лежит ребро ${E}, и они не параллельны, но встречаются за пределами грани. Продли ребро ${E}: нажми на него.`,hl:{points:[],lines:[best.li,best.ei]}};
     return {type:'cross',trace:true,goal:'Найди, где продолжение ребра встречает прямую',args:[best.li,best.ei],why:`Продолжение ребра ${E} и прямая ${X} лежат в одной плоскости ${F}, значит, пересекаются. Нажми туда, где они встречаются. Эта точка лежит и в плоскости грани ${faceName(best.G)}, через неё можно перейти в соседнюю грань.`,hl:{points:[],lines:[best.li,best.ei]}};
   }
+  return innerProjection(st);
+}
+
+// ---------- method of inner projection: used only when rules and traces give nothing ----------
+// Section points are projected onto the base (from the apex S of a pyramid, along the lateral edges
+// of a prism). In the base the projections give an auxiliary point O′; lifted back, it gives O on PQ,
+// and the line RO meets the lateral edge at the wanted vertex T. Every move is a line through two
+// points, a parallel or an intersection of two coplanar lines — all available to the student.
+function interLines(p1,d1,p2,d2){const r=lineInter({p:p1,d:norm(d1)},{p:p2,d:norm(d2)});return r.type==='point'?r.p:null;}
+function innerProjection(st){
+  const S=st.solid,V=S.V,base=S.faces[0],pyr='S' in V;
+  const lateral=S.faces.filter((f,fi)=>fi>0&&(pyr||(f.names.some(n=>n.endsWith('1'))&&f.names.some(n=>!n.endsWith('1')))));
+  const latEdge=pyr?-1:st.lines.findIndex(l=>l.kind==='edge'&&len(cross(l.d,norm(sub(V.A1,V.A))))<EPS);
+  const latDir=pyr?null:norm(sub(V.A1,V.A));
+  const inBase=p=>inFacePlane(base,p);
+  const latFace=p=>lateral.find(f=>inFacePlane(f,p));
+  const projDir=p=>pyr?sub(p,V.S):latDir;
+  const baseEdgeOf=f=>{for(let k=0;k<f.names.length;k++){const a=f.names[k],b=f.names[(k+1)%f.names.length];if(inBase(V[a])&&inBase(V[b]))return [a,b];}return null;};
+  const proj=p=>{if(inBase(p))return p;const f=latFace(p);if(!f)return null;const be=baseEdgeOf(f);return be?interLines(p,projDir(p),V[be[0]],sub(V[be[1]],V[be[0]])):null;};
+  const far=p=>!p||len(p)>9;
+  const alpha=st.points.map((q,i)=>i).filter(i=>{const p=st.points[i].p;return onPlane(st,p)&&(inBase(p)||latFace(p))&&!(pyr&&len(sub(p,V.S))<EPS);}).slice(0,7);
+  // lateral edges that should carry a section vertex which is not built yet
+  const targets=[];
+  S.edges.forEach((e,ei)=>{
+    const A=V[e.a],B=V[e.b],bA=inBase(A),bB=inBase(B);if(bA===bB)return;
+    const X=bA?A:B,Y=bA?B:A,Xn=bA?e.a:e.b;
+    for(const t of st.truth)if(findPoint(st,t)<0&&len(cross(sub(t,X),sub(Y,X)))<1e-6)targets.push({t,X,Y,Xn,ei});
+  });
+  for(const tg of targets)for(const P of alpha)for(const Q of alpha)for(const R of alpha){
+    if(P>=Q||R===P||R===Q)continue;
+    const pP=st.points[P].p,pQ=st.points[Q].p,pR=st.points[R].p;
+    const P1=proj(pP),Q1=proj(pQ),R1=proj(pR);
+    if(far(P1)||far(Q1)||far(R1)||len(sub(P1,Q1))<1e-4||len(sub(R1,tg.X))<1e-4)continue;
+    const O1=interLines(P1,sub(Q1,P1),tg.X,sub(R1,tg.X));if(far(O1))continue;
+    const O=pyr?interLines(V.S,sub(O1,V.S),pP,sub(pQ,pP)):interLines(O1,latDir,pP,sub(pQ,pP));if(far(O)||len(sub(O,pR))<1e-4)continue;
+    const T=interLines(pR,sub(O,pR),tg.X,sub(tg.Y,tg.X));if(!T||len(sub(T,tg.t))>1e-5)continue;
+    return innerStep(st,{pyr,latDir,latEdge,P,Q,R,P1,Q1,R1,O1,O,tg,baseEdgeOf,latFace,inBase});
+  }
   return null;
+}
+// the first construction of the chain that is not on the drawing yet
+function innerStep(st,c){
+  const V=st.solid.V,pt=p=>findPoint(st,p),nm=i=>pname(st,i);
+  const mk=(type,args,goal,why,lines,points)=>({type,inner:true,args,goal,why,hl:{lines:lines||[],points:points||[]}});
+  const lineIdx=(p,q)=>findLine(st,p,q);
+  // a line that projects point p onto the base: through the apex, or parallel to the lateral edges
+  const projLine=p=>c.pyr?lineIdx(V.S,p):findLine(st,p,add(p,c.latDir));
+  const needProjLine=(i,label)=>{
+    const p=st.points[i].p;
+    if(projLine(p)>=0)return null;
+    if(c.pyr)return mk('line',[pt(V.S),i],'Спроецируй точку на основание',`Проведи прямую S${nm(i)}. Она лежит в боковой грани вместе с ребром основания и пересечёт его — так получится проекция ${label} на основание.`,[],[pt(V.S),i]);
+    return mk('par',[i,c.latEdge],'Спроецируй точку на основание',`Через ${nm(i)} проведи прямую, параллельную боковым рёбрам. Она лежит в боковой грани и пересечёт ребро основания — это проекция ${label} на основание.`,[c.latEdge],[i]);
+  };
+  // the projection point: crossing of the projecting line with the base edge of the lateral face
+  const needProjPoint=(i,P1,label)=>{
+    if(pt(P1)>=0||c.inBase(st.points[i].p))return null;
+    const be=c.baseEdgeOf(c.latFace(st.points[i].p)),ei=st.lines.findIndex(l=>l.kind==='edge'&&onLine(l,V[be[0]])&&onLine(l,V[be[1]]));
+    const l=st.lines[ei],t=dot(sub(P1,l.p),l.d);
+    if((t<-EPS||t>l.L+EPS)&&!st.ext.includes(l.edge))return mk('ext',[ei],'Продли ребро основания',`Проекция ${label} попадает на продолжение ребра ${lname(l)}. Продли его.`,[ei]);
+    return mk('cross',[projLine(st.points[i].p),ei],'Отметь проекцию точки на основание',`Проектирующая прямая и ребро ${lname(l)} лежат в одной боковой грани. Их пересечение — проекция ${label}.`,[projLine(st.points[i].p),ei]);
+  };
+  for(const [i,P1] of [[c.P,c.P1],[c.Q,c.Q1],[c.R,c.R1]]){
+    if(c.inBase(st.points[i].p))continue;
+    const a=needProjLine(i,'точки '+nm(i))||needProjPoint(i,P1,'точки '+nm(i));if(a)return a;
+  }
+  const iP1=pt(c.P1),iQ1=pt(c.Q1),iR1=pt(c.R1),iX=pt(c.tg.X);
+  if(lineIdx(c.P1,c.Q1)<0)return mk('line',[iP1,iQ1],'Соедини проекции в основании',`Проекции ${nm(iP1)} и ${nm(iQ1)} лежат в плоскости основания — соедини их.`,[],[iP1,iQ1]);
+  if(lineIdx(c.tg.X,c.R1)<0)return mk('line',[iX,iR1],'Проведи вспомогательную прямую в основании',`Соедини ${nm(iX)} с проекцией ${nm(iR1)}. Плоскость, проходящая через эту прямую и боковое ребро, содержит и точку ${nm(c.R)} — в ней и найдём вершину.`,[],[iX,iR1]);
+  if(pt(c.O1)<0)return mk('cross',[lineIdx(c.P1,c.Q1),lineIdx(c.tg.X,c.R1)],'Найди вспомогательную точку в основании','Обе прямые лежат в плоскости основания — отметь их пересечение.',[lineIdx(c.P1,c.Q1),lineIdx(c.tg.X,c.R1)]);
+  const iO1=pt(c.O1);
+  if(projLine(c.O1)<0){
+    if(c.pyr)return mk('line',[pt(V.S),iO1],'Подними точку обратно',`Проведи прямую S${nm(iO1)}. Она лежит в одной плоскости с прямой ${nm(c.P)}${nm(c.Q)}.`,[],[pt(V.S),iO1]);
+    return mk('par',[iO1,c.latEdge],'Подними точку обратно',`Через ${nm(iO1)} проведи прямую, параллельную боковым рёбрам. Она лежит в одной плоскости с прямой ${nm(c.P)}${nm(c.Q)}.`,[c.latEdge],[iO1]);
+  }
+  const pq=st.points[c.P].p,qq=st.points[c.Q].p;
+  if(lineIdx(pq,qq)<0)return mk('line',[c.P,c.Q],'Проведи прямую через две точки сечения',`Прямая ${nm(c.P)}${nm(c.Q)} лежит в плоскости сечения (не обязательно в грани): через неё найдём точку сечения внутри фигуры.`,[],[c.P,c.Q]);
+  if(pt(c.O)<0)return mk('cross',[projLine(c.O1),lineIdx(pq,qq)],'Найди точку сечения внутри фигуры',`Поднятая прямая и ${nm(c.P)}${nm(c.Q)} лежат в одной плоскости — их пересечение лежит в плоскости сечения.`,[projLine(c.O1),lineIdx(pq,qq)]);
+  const iO=pt(c.O),rr=st.points[c.R].p;
+  if(lineIdx(rr,c.O)<0)return mk('line',[c.R,iO],'Проведи прямую к боковому ребру',`Прямая ${nm(c.R)}${nm(iO)} лежит в плоскости сечения и в одной плоскости с боковым ребром — она его пересечёт.`,[],[c.R,iO]);
+  const ei=c.tg.ei;
+  return mk('cross',[lineIdx(rr,c.O),ei],'Найди вершину сечения на боковом ребре',`Отметь, где ${nm(c.R)}${nm(iO)} пересекает ребро ${lname(st.lines[ei])}: это вершина сечения.`,[lineIdx(rr,c.O),ei]);
 }
 function extendEdge(st,li){
   const l=st.lines[li];
@@ -284,19 +367,35 @@ function makeTask(key,level,rnd=Math.random){
   return best&&best.given;
 }
 // a random task whose solution needs (need) and does not need (avoid) given techniques: 'par', 'ext'
+// a random point strictly inside face fi (for triangles u+v stays below 1)
+const UV=[1/4,1/3,1/2,2/3,3/4];
+function randFaceGiven(S,fi,name,rnd){
+  const tri=S.faces[fi].pts.length===3;let u,v;
+  do{u=UV[Math.floor(rnd()*5)];v=UV[Math.floor(rnd()*5)];}while(tri&&u+v>0.8);
+  return {face:fi,uv:[u,v],name};
+}
+// g.faces — how many of the three points lie inside faces (default 0)
 function makeSkillTask(g,rnd=Math.random){
-  for(let tries=0;tries<1500;tries++){
+  for(let tries=0;tries<2500;tries++){
     const key=g.solids[Math.floor(rnd()*g.solids.length)],S=SOLIDS[key];
     const ids=[];while(ids.length<3){const e=Math.floor(rnd()*S.edges.length);if(!ids.includes(e))ids.push(e);}
-    const given=ids.map((e,i)=>({edge:e,t:TS[Math.floor(rnd()*TS.length)],name:'KLM'[i]}));
+    const nf=g.faces||0,fids=[];while(fids.length<nf){const f=Math.floor(rnd()*S.faces.length);if(!fids.includes(f))fids.push(f);}
+    const given=ids.map((e,i)=>i<nf?randFaceGiven(S,fids[i],'KLM'[i],rnd):({edge:e,t:TS[Math.floor(rnd()*TS.length)],name:'KLM'[i]}));
     const st=newState(S,given);if(!st)continue;
     const types=[];let ok=false;
-    for(let n=0;n<40;n++){const a=nextAction(st);if(!a)break;if(a.type==='done'){ok=true;break;}types.push(a.type);if(!runAction(st,a).ok)break;}
+    for(let n=0;n<60;n++){const a=nextAction(st);if(!a)break;if(a.type==='done'){ok=true;break;}types.push(a.type);if(a.inner)types.push('inner');if(!runAction(st,a).ok)break;}
     if(!ok||types.length<2)continue;
     if(g.need.every(x=>types.includes(x))&&!(g.avoid||[]).some(x=>types.includes(x)))return {solid:key,given};
   }
   return null;
 }
+// a point inside a face, the face named by its vertices ('ABB1A1'): uv as in newState
+function faceGiven(solid,faceName,u,v,name){
+  const fi=solid.faces.findIndex(f=>f.names.join('')===faceName);
+  return {face:fi,uv:[u,v],name,faceName};
+}
+// a given from a lesson spec: [a, b, [p,q], name] on an edge or {f, u, v, n} inside a face
+const givenOf=(solid,g)=>Array.isArray(g)?edgeGiven(solid,...g):faceGiven(solid,g.f,g.u,g.v,g.n);
 function edgeGiven(solid,a,b,t,name){
   const E=solid.edges,i=E.findIndex(e=>(e.a===a&&e.b===b)||(e.a===b&&e.b===a));
   return {edge:i,t:E[i].a===a?t:[t[1]-t[0],t[1]],name,from:a,to:b,r:t};
@@ -309,11 +408,11 @@ const PRESETS={
 function cloneState(st){const s=structuredClone({...st,solid:null});s.solid=st.solid;return s;}
 function remainingSteps(st){
   const s=cloneState(st);
-  for(let n=0;n<40;n++){const a=nextAction(s);if(!a)return -1;if(a.type==='done')return n;const r=runAction(s,a);if(!r.ok)return -1;}
+  for(let n=0;n<60;n++){const a=nextAction(s);if(!a)return -1;if(a.type==='done')return n;const r=runAction(s,a);if(!r.ok)return -1;}
   return -1;
 }
 const isSolved=st=>st.truth.every(t=>findPoint(st,t)>=0);
 const sharedPlanes=(st,P,Q)=>st.solid.faces.filter(f=>inFacePlane(f,P)&&inFacePlane(f,Q));
 const POLY_NAMES=['','','','треугольник','четырёхугольник','пятиугольник','шестиугольник'];
 const sectionName=st=>st.truth.map(t=>{const i=findPoint(st,t);return i>=0?fmt(st.points[i].name):'?';}).join('');
-if(typeof module!=='undefined')module.exports={makeSkillTask,edgeGiven,extendEdge,SOLIDS,SOLID_DEFS,PRESETS,newState,nextAction,runAction,makeTask,solveProfile,levelOf,remainingSteps,isSolved,addLine,addCross,addPar,findPoint,findLine,lineInter,sectionName};
+if(typeof module!=='undefined')module.exports={faceGiven,givenOf,makeSkillTask,edgeGiven,extendEdge,SOLIDS,SOLID_DEFS,PRESETS,newState,nextAction,runAction,makeTask,solveProfile,levelOf,remainingSteps,isSolved,addLine,addCross,addPar,findPoint,findLine,lineInter,sectionName};
