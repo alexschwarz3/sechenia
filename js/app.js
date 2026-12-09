@@ -1362,7 +1362,7 @@ function startLesson(i,withIntro=true){
   const base=LESSONS[i],def=base.quiz?{...base,steps:buildQuiz(base)}:{...base,steps:base.steps.slice()};
   beginRun({i,def,step:0,finished:false,secDone:false,results:[]},def.given,'#lesson-'+(i+1));
   if(withIntro)showCard({
-    count:`Тема ${def.level+1} · ${LEVELS[def.level].title} · урок ${i+1} из ${LESSONS.length}`,title:def.title,paras:def.intro,
+    count:(()=>{const ids=LESSONS.map((l,j)=>j).filter(j=>LESSONS[j].level===def.level);return `Тема ${def.level+1} · ${LEVELS[def.level].title} · урок ${ids.indexOf(i)+1} из ${ids.length}`;})(),title:def.title,paras:def.intro,
     go:'Начать урок',alt:'К урокам',onAlt:goLearn
   });
 }
@@ -1491,7 +1491,7 @@ function renderLearn(){
   // quick entries
   $('tile-photo').onclick=()=>{location.hash='solve';};
   const dd=store.get('sech-daily-done','')===dayKey(),dt=dailyTask();
-  $('daily-sub').textContent=dd?'Решена. Новая — завтра':`${SOLID_NAMES[dt.key]} · ${dt.lv>1?'посложнее':'средняя'}`;
+  $('daily-sub').textContent=dd?'Решена. Новая — завтра':`${SOLID_NAMES[dt.key]} · ${dt.lv>1?'посложнее':'средняя'}`;
   $('tile-daily').classList.toggle('is-done',dd);
   $('tile-daily').onclick=startDaily;
   // the goal: ring, text, week
@@ -1565,7 +1565,7 @@ function renderLearn(){
       const status=q.done?'<span class="chip-s ok">пройден</span>':q.tested?'<span class="chip-s">зачтён по тесту</span>':isNext?'<span class="chip-s next">дальше</span>':'';
       html+=`<li><button class="lesson-row${q.done||q.tested?' is-done':''}${isNext?' is-next':''}" data-lesson="${i}">
         <span class="lr-num">${q.done||q.tested?ICON_CHECK:i+1}</span>
-        <span class="lr-main"><b>${esc(l.title)}</b><small>${esc(l.sub)} · ${l.steps.length} шагов · ≈ ${lessonMinutes(l)} мин</small></span>${status}</button></li>`;
+        <span class="lr-main"><b>${esc(l.title)}</b><small>${esc(l.sub)}${l.steps.length?` · ${l.steps.length} ${stepsWord(l.steps.length)}`:''} · ≈ ${lessonMinutes(l)} мин</small></span>${status}</button></li>`;
     }
     html+='</ol></div></details>';
   });
