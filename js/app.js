@@ -274,10 +274,16 @@ function recompute(){
 
 // ---------- building with feedback ----------
 let fb={kind:'',text:''};
-function setFeedback(kind,text){fb={kind,text};if(kind==='err'||kind==='warn')flash('err');else if(kind==='ok')flash('ok');}
+function setFeedback(kind,text){fb={kind,text};if(kind==='err'||kind==='warn')fxStart('err');else if(kind==='ok')fxStart('ok');}
+// feedback right where the student builds: a green tick pops at the new point or line,
+// a wrong line flashes red, shivers and melts away (nothing flashes over the whole drawing)
+let fx=null,lastTap=null,errSeg=null;
+function fxStart(k){const now=performance.now(),tap=lastTap&&now-lastTap.t<1500?lastTap:null;
+  fx={k,at:now,tap,seg:k==='err'?errSeg:null};errSeg=null;
+  if(k==='err'&&navigator.vibrate)try{navigator.vibrate(35);}catch(e){}
+  if(typeof draw==='function')draw();}
 // a short coloured flash over the drawing: green for a right step, red for a mistake
-function flash(k){const f=$('flash');if(!f||!MOTION)return;f.className='flash';void f.offsetWidth;f.className='flash '+k;
-  if(k==='err'&&navigator.vibrate)try{navigator.vibrate(35);}catch(e){}}
+function flash(){}
 // «по шагам»: the face we work in now is lit, the rest of the solid steps back
 let gfCache={e:null,fi:-1};
 function guideFace(){
@@ -326,10 +332,10 @@ function tryLine(i,j){
   const P=st.points[i],Q=st.points[j];
   if(strict()){
     for(const X of [P,Q]) if(!onPlane(st,X.p)){
-      setFeedback('err',`Точка ${fmt(X.name)} не лежит в плоскости сечения. Прямые строим через точки сечения: данные или уже найденные.`);return renderAll();
+      errSeg=[P.p,Q.p];setFeedback('err',`Точка ${fmt(X.name)} не лежит в плоскости сечения. Прямые строим через точки сечения: данные или уже найденные.`);return renderAll();
     }
     if(!sharedPlanes(st,P.p,Q.p).length){
-      setFeedback('err',`${fmt(P.name)} и ${fmt(Q.name)} не лежат в одной грани. Прямая ${fmt(P.name)}${fmt(Q.name)} прошла бы внутри фигуры, по граням её не провести.`);
+      errSeg=[P.p,Q.p];setFeedback('err',`${fmt(P.name)} и ${fmt(Q.name)} не лежат в одной грани. Прямая ${fmt(P.name)}${fmt(Q.name)} прошла бы внутри фигуры, по граням её не провести.`);
       if(lessonCheck('reject'))return;
       return renderAll();
     }
@@ -387,6 +393,7 @@ function toggleExt(li){
   setFeedback('',`Продолжение ребра ${lname(l)} убрано.`);recompute();renderAll();
 }
 function onTap(hit,x,y,touch){
+  lastTap={x,y,t:performance.now()};
   hover=null;hoverCross=null;
   if(walk)return; // a walkthrough is watched, not built
   // in a lesson, steps without construction do not build anything on the drawing
@@ -588,7 +595,7 @@ function rot(p){
 }
 const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 let COL=null;
-const colors=()=>COL||(COL={ink:css('--ink'),hidden:css('--hidden'),given:css('--given'),built:css('--built'),line:css('--line'),section:css('--section'),sfill:css('--section-fill'),hint:css('--hint'),paper:css('--paper'),muted:css('--muted'),accent:css('--accent'),grid:css('--grid'),face:css('--face')||css('--ink')});
+const colors=()=>COL||(COL={ink:css('--ink'),hidden:css('--hidden'),given:css('--given'),built:css('--built'),line:css('--line'),section:css('--section'),sfill:css('--section-fill'),hint:css('--hint'),paper:css('--paper'),muted:css('--muted'),accent:css('--accent'),err:css('--err'),ok:css('--ok'),grid:css('--grid'),face:css('--face')||css('--ink')});
 const themeChanged=()=>{COL=null;hatchCache={};draw();};
 function drawLabel(text,x,y,color,bg){
   const m=text.match(/^([^\d′]+)(\d*)(′*)$/)||[0,text,'',''];
@@ -884,6 +891,28 @@ function drawScene(){
   if(wf>=0&&expected.type==='cross'){
     const r=lineInter(st.lines[expected.args[0]],st.lines[expected.args[1]]);
     if(r.type==='point'){const s=P(r.p);ctx.beginPath();ctx.arc(s[0],s[1],9+6*pl,0,Math.PI*2);ctx.setLineDash([4,4]);ctx.strokeStyle=C.accent;ctx.lineWidth=2;ctx.globalAlpha=0.4+0.6*(1-pl);ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1;}}
+  if(fx&&scenePass!==3){const t=now-fx.at;
+    if(fx.k==='ok'&&t<1000){
+      let ax=null,ay=null;
+      if(fx.tap){ax=fx.tap.x;ay=fx.tap.y;}
+      else{const qi=st.points.map((q,i)=>i).filter(i=>st.points[i].born&&now-st.points[i].born<1500).pop();
+        if(qi!=null){const q=P(st.points[qi].p);ax=q[0];ay=q[1];}
+        else{const li=st.lines.map((l,i)=>i).filter(i=>st.lines[i].born&&now-st.lines[i].born<1500).pop();
+          if(li!=null&&screenLines[li]){const sl=screenLines[li];ax=(sl.a[0]+sl.b[0])/2;ay=(sl.a[1]+sl.b[1])/2;}}}
+      if(ax!=null){animating=true;const e=t/1000;
+        ctx.globalAlpha=Math.max(0,1-e*1.3);ctx.strokeStyle=C.ok;ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(ax,ay,8+e*24,0,Math.PI*2);ctx.stroke();
+        const k=e<.22?e/.22*1.18:e<.38?1.18-(e-.22)/.16*.18:1,by=ay-28-e*8;
+        ctx.globalAlpha=e<.7?1:Math.max(0,(1-e)/.3);
+        ctx.fillStyle=C.ok;ctx.beginPath();ctx.arc(ax,by,11*k,0,Math.PI*2);ctx.fill();
+        ctx.strokeStyle='#fff';ctx.lineWidth=2.4*k;ctx.lineCap='round';ctx.lineJoin='round';
+        ctx.beginPath();ctx.moveTo(ax-4.6*k,by+.2*k);ctx.lineTo(ax-1.2*k,by+3.6*k);ctx.lineTo(ax+5*k,by-3.4*k);ctx.stroke();ctx.globalAlpha=1;}
+    }
+    if(fx.k==='err'&&t<800&&(fx.seg||fx.tap)){animating=true;const e=t/800,sh=Math.sin(e*Math.PI*7)*5*(1-e);
+      ctx.globalAlpha=Math.max(0,1-e);ctx.strokeStyle=C.err;ctx.lineCap='round';
+      if(fx.seg){const a=P(fx.seg[0]),b=P(fx.seg[1]);ctx.lineWidth=3;ctx.setLineDash([]);ctx.beginPath();ctx.moveTo(a[0]+sh,a[1]);ctx.lineTo(b[0]+sh,b[1]);ctx.stroke();}
+      else{const x=fx.tap.x+sh,y=fx.tap.y,r=7;ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x-r,y-r);ctx.lineTo(x+r,y+r);ctx.moveTo(x+r,y-r);ctx.lineTo(x-r,y+r);ctx.stroke();}
+      ctx.globalAlpha=1;}
+  }
   if(revealed)st.truth.forEach(t=>{if(findPoint(st,t)<0){const s=P(t);ctx.beginPath();ctx.arc(s[0],s[1],5,0,Math.PI*2);ctx.fillStyle=C.section;ctx.fill();}});
   // labels: given and built points first, each tries several spots around its dot and takes the first free one
   const placed=[],rank={given:0,built:1,vertex:2};
