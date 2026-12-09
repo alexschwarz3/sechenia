@@ -1443,7 +1443,8 @@ $('lcard-go').onclick=()=>{$('lcard').hidden=true;if(cardGo)cardGo();};
 const lessonMinutes=l=>Math.max(3,Math.round(l.steps.reduce((m,x)=>m+(['theory','look','choice','vertex','edge','rotate','skew','reject'].includes(x.type)?0.8:['solve','demo'].includes(x.type)?3:1.5),0)));
 // the profile exam is in early June: the countdown is to June 1, said as «около»
 function examDays(){const n=new Date();let y=n.getFullYear();if(n>new Date(y,5,20))y++;return Math.ceil((new Date(y,5,1)-n)/DAY);}
-let goalOwnOpen=false;
+let goalOwnOpen=false,city=null;
+const nextLessonLevel=()=>{const d=lessonsDone(),n=LESSONS.findIndex((_,i)=>!d.includes(i));return n<0?-1:LESSONS[n].level;};
 function renderLearn(){
   {const ex=store.get('sech-aim','')==='exam',c=$('exam-card');c.hidden=!ex;
    if(ex){const d=examDays();$('exam-days').textContent=d>0?`До ЕГЭ около ${d} ${daysWord(d)}`:'ЕГЭ уже идёт — удачи!';
@@ -1460,15 +1461,19 @@ function renderLearn(){
   $('streak-pill').onclick=()=>$('goal-card').scrollIntoView({behavior:'smooth',block:'center'});
   // continue: the next lesson with its topic picture
   const nl=next<0?null:LESSONS[next],lv=nl?LEVELS[nl.level]:null;
-  // the topic's own solid with a red section at the topic's progress; it can be spun with a finger
-  {const k=nl?nl.level:LEVELS.length-1,tids=LESSONS.map((l,i)=>i).filter(i=>LESSONS[i].level===k),tdone=tids.filter(i=>done.includes(i)).length;
-   const tp=next<0?1:tdone/tids.length,key=SOLIDLOOK.themeSolid(k),sig=key+'|'+tp,hp=$('hero-pic');
-   if(hp.dataset.look!==sig){
-     const prev=hp.dataset.look&&hp.dataset.look.split('|')[0]===key?+hp.dataset.look.split('|')[1]:0;hp.dataset.look=sig;
-     const spun=store.get('sech-spun','')==='1',pc=Math.round(100*tp);
-     hp.innerHTML=`<div class="hero-lab"><b>${pc}%</b><span>${next<0?'курс пройден — фигура заполнена':`темы ${k+1} пройдено. С каждым уроком сечение поднимается выше`}</span>${spun?'':'<small class="hero-hint">потяни фигуру — она крутится</small>'}</div>`;
-     SOLIDLOOK.spin(hp,key,tp,{from:prev,onSpin:()=>{store.set('sech-spun','1');const h=hp.querySelector('.hero-hint');if(h)h.remove();}});
-   }}
+  // the city: one building per topic, the sky follows the device clock
+  {const hp=$('hero-pic');
+   if(!city){city=CITY.mount(hp,{onTap:k=>{
+     const ids=LESSONS.map((l,i)=>i).filter(i=>LESSONS[i].level===k),dn=ids.filter(i=>lessonsDone().includes(i)).length,cur=k===(nextLessonLevel());
+     showToast({ic:dn===ids.length?'check':'cube',t:`Тема ${k+1} · ${LEVELS[k].title}`,s:dn===ids.length?'Построено — тема пройдена':cur?`Строим: ${dn} из ${ids.length} уроков`:dn?`Начато: ${dn} из ${ids.length} уроков`:'Ещё не построено'});}});}
+   const built=LEVELS.map((_,k)=>!!topicDone(k)),k=nl?nl.level:-1;
+   const tids=k<0?[]:LESSONS.map((l,i)=>i).filter(i=>LESSONS[i].level===k),frac=tids.length?tids.filter(i=>done.includes(i)).length/tids.length:0;
+   city.update({built,cur:k,curFrac:frac});
+   // a topic finished since the last visit: its building grows in front of the student
+   const nb=built.filter(Boolean).length,seen=+store.get('sech-city-n','0');
+   if(nb>seen){const last=built.lastIndexOf(true);setTimeout(()=>city.grow(last),450);}
+   store.set('sech-city-n',nb);
+   hp.setAttribute('aria-label',`Город: построено ${nb} из ${LEVELS.length} зданий`);}
   if(fresh){
     $('cont-kicker').textContent=`Курс с нуля · ${LEVELS.length} тем · ${total} уроков · около ${hrs} ч · бесплатно`;
     $('cont-title').textContent='Сечения многогранников';

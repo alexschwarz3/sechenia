@@ -1,0 +1,136 @@
+// Город из многогранников на главной: каждая тема курса — здание.
+// Небо идёт по часам устройства (рассвет, день, закат, ночь), здания — по прогрессу.
+// Мелочи: новое здание вырастает, текущее строится по урокам, ночью горят окна
+// только в построенных домах, нажатие на здание рассказывает о теме.
+const CITY=(()=>{
+  // форма каждого здания: тип, ширина, высота (в условных единицах)
+  const SHAPES=[['box',30,46],['house',34,40],['tower',22,92],['pyr',34,46],['slab',40,64],['tetra',30,40],['tower',24,118],['house',30,54],['step',36,76],['pyr',28,58],['tower',20,100],['cyl',30,70],['box',36,52]];
+  // небо по часу: верх, середина, низ
+  const SKY=[[0,'#12102e','#241c63','#3d2a7a'],[4.8,'#12102e','#241c63','#3d2a7a'],[6.3,'#ffc59c','#ff9c8b','#ff7f98'],[8.5,'#4ea8f5','#7cc3fa','#b7defc'],[16.5,'#4ea8f5','#7cc3fa','#b7defc'],[18.6,'#ff9b45','#ff5f6d','#a8326e'],[20.4,'#3b2a8a','#5a3a9a','#b8557c'],[21.8,'#12102e','#241c63','#3d2a7a'],[24,'#12102e','#241c63','#3d2a7a']];
+  const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+  const mix=(a,b,t)=>a.map((v,i)=>Math.round(v+(b[i]-v)*t));
+  const rgb=(c,a=1)=>`rgba(${c[0]},${c[1]},${c[2]},${a})`;
+  function skyAt(h){
+    let i=0;while(i<SKY.length-2&&h>=SKY[i+1][0])i++;
+    const A=SKY[i],B=SKY[i+1],t=Math.max(0,Math.min(1,(h-A[0])/((B[0]-A[0])||1)));
+    const c=[1,2,3].map(k=>mix(hex(A[k]),hex(B[k]),t));
+    // how much night it is: stars, moon, lit windows
+    const night=h<4.8||h>=21.8?1:h<6.3?1-(h-4.8)/1.5:h>=20.4?(h-20.4)/1.4:0;
+    return {c,night};
+  }
+  const hourNow=()=>{const q=+new URLSearchParams(location.search).get('hour');if(q||q===0&&location.search.includes('hour='))return q;const d=new Date();return d.getHours()+d.getMinutes()/60;};
+  const ease=t=>t<0?0:t>1?1:1-Math.pow(1-t,3);
+  const easeBack=t=>{if(t<=0)return 0;if(t>=1)return 1;const c=1.5;return 1+(c+1)*Math.pow(t-1,3)+c*Math.pow(t-1,2);};
+  // a stable pseudo-random number for building i, window k
+  const rnd=(i,k)=>{const x=Math.sin(i*127.1+k*311.7)*43758.5453;return x-Math.floor(x);};
+
+  function mount(host,opt){
+    host.innerHTML='';
+    const cv=document.createElement('canvas');cv.className='city-cv';host.appendChild(cv);
+    const ctx=cv.getContext('2d');
+    const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let st={built:[],cur:-1,curFrac:0,grow:-1,growAt:0},boxes=[],raf=0,t0=performance.now(),visible=true,lastBg='';
+    const N=SHAPES.length;
+    function set(o){st={...st,...o};}
+    function size(){const d=Math.min(2,devicePixelRatio||1),W=cv.clientWidth,H=cv.clientHeight;if(cv.width!==Math.round(W*d)){cv.width=Math.round(W*d);cv.height=Math.round(H*d);}return {W,H,d};}
+    function draw(now){
+      raf=0;const {W,H,d}=size();if(!W)return;
+      const t=(now-t0)/1000,h=hourNow(),sky=skyAt(h),[c0,c1,c2]=sky.c,nt=sky.night;
+      ctx.setTransform(d,0,0,d,0,0);
+      const g=ctx.createLinearGradient(0,0,W*.3,H);g.addColorStop(0,rgb(c0));g.addColorStop(.6,rgb(c1));g.addColorStop(1,rgb(c2));
+      ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+      // the card below the picture continues the sky
+      const cb=mix(mix(c1,c2,.5),[20,20,40],.28),bg=`linear-gradient(180deg,${rgb(cb)} 0,${rgb(mix(cb,[0,0,0],.3))} 100%)`;
+      if(bg!==lastBg){lastBg=bg;const card=host.closest('.cont-card');if(card)card.style.background=bg;}
+      const G=H-30; // ground line
+      // stars twinkle, a shooting star now and then
+      if(nt>0){for(let i=0;i<48;i++){const x=rnd(i,1)*W,y=rnd(i,2)*(G-50),tw=reduce?1:.55+.45*Math.sin(t*(1+rnd(i,3)*2)+i);ctx.globalAlpha=nt*tw*(i%4?.55:.95);ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(x,y,i%9?.8:1.4,0,7);ctx.fill();}
+        const sp=(t%11)/1.1;if(!reduce&&sp<1){const x=W*(.15+.5*sp),y=20+30*sp;ctx.globalAlpha=nt*(1-sp);ctx.strokeStyle='#fff';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-26,y-12);ctx.stroke();}
+        ctx.globalAlpha=1;}
+      // the sun walks from left (morning) to right (evening); the moon at night
+      const day=(h-6)/13;
+      if(nt<1&&day>-.1&&day<1.1){const sx=W*(.1+.8*day),sy=G-30-Math.sin(Math.max(0,Math.min(1,day))*Math.PI)*(G-60),a=1-nt;
+        const sg=ctx.createRadialGradient(sx,sy,0,sx,sy,60);sg.addColorStop(0,`rgba(255,255,255,${.95*a})`);sg.addColorStop(.28,`rgba(255,248,225,${.7*a})`);sg.addColorStop(1,'rgba(255,255,255,0)');
+        ctx.fillStyle=sg;ctx.beginPath();ctx.arc(sx,sy,60,0,7);ctx.fill();}
+      if(nt>0){ctx.globalAlpha=nt;ctx.fillStyle='#fff6d6';ctx.beginPath();ctx.arc(W*.82,38,13,0,7);ctx.fill();ctx.fillStyle=rgb(c0);ctx.beginPath();ctx.arc(W*.82+6,34,11.5,0,7);ctx.fill();ctx.globalAlpha=1;}
+      // clouds drift by day
+      if(nt<1){for(let i=0;i<3;i++){const x=((i*170+(reduce?0:t)*(6+i*2.5))%(W+140))-70,y=26+i*24;ctx.fillStyle=`rgba(255,255,255,${(.5-i*.1)*(1-nt)})`;
+        for(const [dx,dy,r] of [[0,0,13],[15,-5,17],[32,0,12],[16,5,11]]){ctx.beginPath();ctx.arc(x+dx,y+dy,r,0,7);ctx.fill();}}}
+      // buildings
+      const DX=9,DY=-5,gap=3;let tot=0;for(const s of SHAPES)tot+=s[1]+DX+gap;
+      const k=Math.min((W-24)/tot,1.6),hk=Math.min(k*2.4,(G-46)/118);
+      let x=12+(W-24-tot*k)/2;boxes=[];
+      let animating=!reduce;
+      for(let i=0;i<N;i++){
+        const [type,w0,h0]=SHAPES[i],w=w0*k,hh=h0*hk,dx=DX*k,dy=DY*k;
+        const built=!!st.built[i],cur=i===st.cur;
+        let f=1; // height share: grows for a new building, by lessons for the current one
+        if(built&&i===st.grow){const e=(now-st.growAt)/1400;f=easeBack(e);if(e>=1.6)st.grow=-1;}
+        drawBuilding(type,x,G,w,hh,dx,dy,{built,cur,frac:st.curFrac,f,i,nt,c1,t,now});
+        boxes.push({i,x0:x-2,x1:x+w+dx+2,y0:G-hh-24,y1:G+4});
+        x+=(w0+DX+gap)*k;
+      }
+      // ground
+      ctx.fillStyle='rgba(0,0,0,.10)';ctx.fillRect(0,G,W,H-G);
+      ctx.strokeStyle='rgba(255,255,255,.65)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(0,G+.5);ctx.lineTo(W,G+.5);ctx.stroke();
+      if(animating&&visible)raf=requestAnimationFrame(draw);
+    }
+    function drawBuilding(type,x,G,w,h,dx,dy,o){
+      const {built,cur,f,i,nt}=o;
+      const P=pts=>{ctx.beginPath();pts.forEach(([a,b],j)=>j?ctx.lineTo(a,b):ctx.moveTo(a,b));ctx.closePath();};
+      const shapes=[];const y=G-h*(built?f:1);
+      if(type==='box'||type==='tower'||type==='slab'||type==='house'||type==='step'||type==='cyl'){
+        if(type==='step'){const lv=[[0,1,.34],[.18,.64,.33],[.34,.32,.33]];let yb=G;for(const [o0,ww,hs] of lv){const xx=x+w*o0,wi=w*ww,hi=h*hs*(built?f:1);
+            shapes.push(['f',[[xx,yb],[xx+wi,yb],[xx+wi,yb-hi],[xx,yb-hi]],.96],['s',[[xx+wi,yb],[xx+wi+dx,yb+dy],[xx+wi+dx,yb-hi+dy],[xx+wi,yb-hi]],.7],['t',[[xx,yb-hi],[xx+wi,yb-hi],[xx+wi+dx,yb-hi+dy],[xx+dx,yb-hi+dy]],.84]);yb-=hi;}}
+        else{
+          shapes.push(['f',[[x,G],[x+w,G],[x+w,y],[x,y]],.96],['s',[[x+w,G],[x+w+dx,G+dy],[x+w+dx,y+dy],[x+w,y]],.7]);
+          if(type==='house'){const r=h*.3*(built?f:1);shapes.push(['t',[[x,y],[x+w,y],[x+w/2,y-r]],.88],['s',[[x+w,y],[x+w+dx,y+dy],[x+w/2+dx,y-r+dy],[x+w/2,y-r]],.62]);}
+          else if(type==='tower'){const r=h*.18*(built?f:1);shapes.push(['t',[[x,y],[x+w,y],[x+w/2+dx/2,y-r+dy/2]],.9],['s',[[x+w,y],[x+w+dx,y+dy],[x+w/2+dx/2,y-r+dy/2]],.66]);}
+          else if(type==='cyl'){shapes.length=0;const rx=w/2,ry=Math.abs(dy)*.9,cx=x+rx+dx/2;
+            shapes.push(['cyl',{cx,rx,ry,G,y}]);}
+          else shapes.push(['t',[[x,y],[x+w,y],[x+w+dx,y+dy],[x+dx,y+dy]],.84]);
+        }
+      }else if(type==='pyr'){const a=[x+w/2+dx/2,G-h*(built?f:1)+dy/2];shapes.push(['f',[[x,G],[x+w,G],a],.95],['s',[[x+w,G],[x+w+dx,G+dy],a],.66]);}
+      else{const a=[x+w*.42,G-h*(built?f:1)];shapes.push(['f',[[x,G],[x+w,G],a],.92],['s',[[x+w,G],[x+w*.7+dx,G+dy],a],.62]);}
+      for(const s of shapes){
+        if(s[0]==='cyl'){const {cx,rx,ry,G:g0,y:yt}=s[1];
+          const body=()=>{ctx.beginPath();ctx.moveTo(cx-rx,g0);ctx.ellipse(cx,g0,rx,ry,0,Math.PI,0,true);ctx.lineTo(cx+rx,yt);ctx.ellipse(cx,yt,rx,ry,0,0,Math.PI,true);ctx.closePath();};
+          if(built){body();const lg=ctx.createLinearGradient(cx-rx,0,cx+rx,0);lg.addColorStop(0,'rgba(255,255,255,.98)');lg.addColorStop(1,'rgba(255,255,255,.66)');ctx.fillStyle=lg;ctx.fill();
+            ctx.beginPath();ctx.ellipse(cx,yt,rx,ry,0,0,7);ctx.fillStyle='rgba(255,255,255,.9)';ctx.fill();
+            ctx.beginPath();ctx.ellipse(cx,yt-h*.12,rx*.55,ry*.55,0,0,7);}
+          else{ctx.setLineDash([3,3]);ctx.strokeStyle=`rgba(255,255,255,${cur?.95:.5})`;ctx.lineWidth=cur?1.4:1;body();ctx.stroke();ctx.beginPath();ctx.ellipse(cx,yt,rx,ry,0,0,7);ctx.stroke();ctx.setLineDash([]);}
+          continue;}
+        P(s[1]);
+        if(built){ctx.fillStyle=`rgba(255,255,255,${s[2]})`;ctx.fill();ctx.strokeStyle=`rgba(40,40,80,${.10*(1-nt)})`;ctx.lineWidth=.6;ctx.stroke();}
+        else{ctx.setLineDash([3,3]);ctx.strokeStyle=`rgba(255,255,255,${cur?.95:.45})`;ctx.lineWidth=cur?1.4:1;ctx.stroke();ctx.setLineDash([]);}
+      }
+      // the building under construction fills up from the ground lesson by lesson
+      if(cur&&o.frac>0){ctx.save();ctx.beginPath();ctx.rect(x-1,G-h*o.frac,w+dx+2,h*o.frac+1);ctx.clip();
+        for(const s of shapes){if(s[0]==='cyl')continue;P(s[1]);ctx.fillStyle=`rgba(255,255,255,${s[2]*.8})`;ctx.fill();}ctx.restore();}
+      if(cur){ctx.font='600 10px -apple-system,Inter,system-ui,sans-serif';ctx.textAlign='center';ctx.fillStyle='#fff';ctx.fillText('строим',x+w/2+dx/2,G-h-(type==='house'?h*.3:type==='tower'?h*.18:0)-10);}
+      // windows: by day a soft tint, at night some light up (all of them once the course is done)
+      if(built&&f>.85&&(type==='box'||type==='tower'||type==='slab'||type==='house'||type==='cyl')){
+        const ww=Math.max(2.5,w*.11),wh=ww*1.4,cols=Math.max(1,Math.floor((w-6)/(ww*2.1))),rows=Math.max(1,Math.floor((h-10)/(wh*2)));
+        const ox=x+(w-cols*ww*2.1+ww*1.1)/2,all=st.built.filter(Boolean).length>=N;
+        for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
+          const wx=ox+c*ww*2.1,wy=G-h+8+r*wh*2;if(wy+wh>G-4)continue;
+          const on=nt>.3&&(all||rnd(i,r*7+c)<.55);
+          if(on){ctx.fillStyle=`rgba(255,214,106,${Math.min(1,nt*1.3)})`;ctx.shadowColor='rgba(255,200,80,.9)';ctx.shadowBlur=6;}
+          else ctx.fillStyle=rgb(o.c1,.32+nt*.3);
+          ctx.fillRect(wx,wy,ww,wh);ctx.shadowBlur=0;
+        }
+      }
+      if(built&&i===st.grow&&f<1.2){const e=(o.now-st.growAt)/1400;if(e>.6&&e<1.6){ctx.globalAlpha=Math.max(0,1-(e-.6));ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x+w/2,G-h-8,6+(e-.6)*28,0,7);ctx.stroke();ctx.globalAlpha=1;}}
+    }
+    function kick(){if(!raf)raf=requestAnimationFrame(draw);}
+    cv.addEventListener('click',e=>{const r=cv.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;
+      const b=boxes.find(b=>px>=b.x0&&px<=b.x1&&py>=b.y0&&py<=b.y1);if(b&&opt.onTap)opt.onTap(b.i);});
+    new ResizeObserver(kick).observe(cv);
+    if('IntersectionObserver' in window)new IntersectionObserver(es=>{visible=es[0].isIntersecting;if(visible)kick();}).observe(cv);
+    document.addEventListener('visibilitychange',()=>{visible=!document.hidden;if(visible)kick();});
+    // with motion off the sky still follows the clock
+    setInterval(kick,60000);
+    return {update(o){set(o);kick();},grow(i){st.grow=i;st.growAt=performance.now();kick();}};
+  }
+  return {mount,count:SHAPES.length};
+})();
