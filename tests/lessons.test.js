@@ -2,6 +2,10 @@
 // Запуск: node tests/lessons.test.js
 const C=require('../js/core.js');
 const {LESSONS,LEVELS,PLACEMENT,PICS,QUIZ}=require('../js/lessons.js');
+// упражнения-вопросы из js/drills.js: в браузере они видят core.js как общие глобальные имена, здесь — через vm
+const vm=require('vm'),fs=require('fs'),path=require('path');
+const DR=(()=>{const ctx={structuredClone,console,Math};vm.createContext(ctx);
+  vm.runInContext(['core.js','drills.js'].map(f=>fs.readFileSync(path.join(__dirname,'../js',f),'utf8')).join(';\n')+';this.R={DRILLS};',ctx);return ctx.R.DRILLS;})();
 let fails=0;
 const fail=(l,msg)=>{fails++;console.log('  ✗',l,msg);};
 const edgeOk=(S,n)=>S.edges.some(e=>e.a+e.b===n||e.b+e.a===n);
@@ -24,6 +28,14 @@ function run(def,name){
     const where=`${name} / шаг ${k+1} (${x.type})`;
     if(x.gen){const t=C.makeSkillTask(x.gen);if(!t)return fail(where,'генератор не нашёл задачу');solid=t.solid;st=C.newState(C.SOLIDS[solid],t.given);}
     else if(x.given){solid=x.solid||def.solid;st=load(solid,x.given);if(!st)return fail(where,'задача шага некорректна');}
+    if(DR[x.type]){
+      let d=null;
+      for(let t=0;t<12&&!d;t++){d=DR[x.type](st,Math.random,x);if(!d&&x.gen){const g=C.makeSkillTask(x.gen);if(g){solid=g.solid;st=C.newState(C.SOLIDS[solid],g.given);}}else if(!d)break;}
+      if(!d)return fail(where,'не собрался вопрос');
+      if(!(d.correct>=0&&d.correct<d.options.length))fail(where,'неверный индекс ответа');
+      if(new Set(d.options.map(o=>o.t)).size!==d.options.length)fail(where,'повтор варианта: '+d.options.map(o=>o.t).join(' | '));
+      return;
+    }
     const S=st.solid;
     for(const e of (x.hl&&x.hl.edges)||[])if(!edgeOk(S,e))fail(where,'нет ребра для подсветки '+e);
     for(const p of (x.hl&&x.hl.points)||[])if(ptIdx(st,p)<0)fail(where,'нет точки '+p);

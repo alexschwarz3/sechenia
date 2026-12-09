@@ -72,8 +72,16 @@ let stepHelp=false; // the student used a hint or "do it for me" on the current 
 const strict=()=>!!lesson||mode==='guide';
 const DAY=864e5;
 // progress: {lessonIndex: {done, tested, box, due}} — box/due drive spaced review (REVIEW_DAYS)
-let prog=(()=>{try{return JSON.parse(store.get('sech-progress','{}'))||{};}catch(e){return {};}})();
-const saveProg=()=>store.set('sech-progress',JSON.stringify(prog));
+// progress is stored by lesson title, so lessons can be added and reordered; the old format was by position
+let progByTitle=(()=>{
+  const read=k=>{try{return JSON.parse(store.get(k,'null'));}catch(e){return null;}};
+  const v2=read('sech-prog2');if(v2)return v2;
+  const old=read('sech-progress')||{},out={};
+  for(const i in old)if(OLD_LESSON_ORDER[i])out[OLD_LESSON_ORDER[i]]=old[i];
+  return out;
+})();
+let prog={};LESSONS.forEach((l,i)=>{if(progByTitle[l.title])prog[i]=progByTitle[l.title];});
+const saveProg=()=>{for(const i in prog)if(LESSONS[i])progByTitle[LESSONS[i].title]=prog[i];store.set('sech-prog2',JSON.stringify(progByTitle));};
 const lessonsDone=()=>Object.keys(prog).filter(i=>prog[i].done||prog[i].tested).map(Number);
 // ---------- goals: a daily goal (lessons + tasks), a streak of days with the goal met, achievements ----------
 const dayKey=(d=new Date())=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
@@ -1086,7 +1094,7 @@ document.querySelectorAll('[data-theme-opt]').forEach(b=>b.onclick=()=>{cfg.them
 $('set-reset').onclick=()=>{$('set-reset-confirm').hidden=false;};
 $('set-reset-no').onclick=()=>{$('set-reset-confirm').hidden=true;};
 $('set-reset-yes').onclick=()=>{
-  for(const k of ['sech-progress','sech-test-done','sech-solved','sech-tour-done','sech-visited','sech-days','sech-badges','sech-daily-done','sech-own-done'])try{localStorage.removeItem(k);}catch(e){}
+  progByTitle={};for(const k of ['sech-prog2','sech-progress','sech-test-done','sech-solved','sech-tour-done','sech-visited','sech-days','sech-badges','sech-daily-done','sech-own-done'])try{localStorage.removeItem(k);}catch(e){}
   prog={};solvedCount=0;days={};badges={};setPanel.hidden=true;goLearn();
 };
 
@@ -1204,6 +1212,17 @@ function enterStep(){
     if(!given)given=(x.given||lesson.def.given).map(g=>givenOf(SOLIDS[solid],g));
     solidKey=solid;loadTask(given);lesson.secDone=false;
   }
+  // a generated question («что дальше», «найди ошибку»…) becomes an ordinary choice built from this task
+  if(typeof DRILLS!=='undefined'&&DRILLS[x.type]){
+    let d=null;
+    for(let t=0;t<12&&!d;t++){
+      d=DRILLS[x.type](st,Math.random,x);
+      if(!d&&x.gen){const g=makeSkillTask(x.gen);if(g){solidKey=g.solid;loadTask(g.given);}}
+      else if(!d)break;
+    }
+    lesson.def.steps[lesson.step]=d?{...x,...d,type:'choice',drill:x.type,given:undefined,gen:undefined}:{...x,type:'solve',text:'Построй сечение',given:undefined,gen:undefined};
+    recompute();renderAll();return;
+  }
   hintHL=(x.type==='choice'||x.type==='look')?resolveHL(x.hl):null;
   recompute();
 }
@@ -1293,7 +1312,7 @@ function finishQuiz(){
     alt:'К урокам',onAlt:goLearn});},600);
 }
 function startLesson(i,withIntro=true){
-  const base=LESSONS[i],def=base.quiz?{...base,steps:buildQuiz(base)}:base;
+  const base=LESSONS[i],def=base.quiz?{...base,steps:buildQuiz(base)}:{...base,steps:base.steps.slice()};
   beginRun({i,def,step:0,finished:false,secDone:false,results:[]},def.given,'#lesson-'+(i+1));
   if(withIntro)showCard({
     count:`Тема ${def.level+1} · ${LEVELS[def.level].title} · урок ${i+1} из ${LESSONS.length}`,title:def.title,paras:def.intro,

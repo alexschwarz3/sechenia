@@ -7,7 +7,8 @@
 - `index.html` — вся разметка (вкладки: Главная `#learn`, Практика, Разбор `#solve`, Теория `#theory`).
 - `css/style.css` — токены в начале, дальше слои правок; новые правки дописывать в конец отдельным блоком с комментарием.
 - `js/core.js` — геометрия, фигуры (`SOLIDS`), решатель (`nextAction`, `makeTask`).
-- `js/lessons.js` — темы (`LEVELS`), уроки (`LESSONS`), картинки (`PICS`).
+- `js/lessons.js` — темы (`LEVELS`), уроки (`LESSONS`), картинки (`PICS`); порядок уроков по темам — `COURSE`. Прогресс хранится по названию урока (`sech-prog2`), поэтому уроки можно переставлять.
+- `js/drills.js` — вопросы, собранные из решения задачи: «что дальше» (`next`), «найди ошибку» (`mistake`), «сколько сторон» (`count`), «какой приём» (`method`).
 - `js/app.js` — интерфейс: рисование на canvas (`drawNow`/`drawScene`, учебная проекция), движение камеры, разрез после решения, уроки, главная (цель дня, серия, задача дня, достижения — `addActivity`, `BADGES`), разбор по фото.
 - `js/parse.js` — разбор текста условия; `js/ocr.js` — Tesseract; `js/ocr-paddle.js` — PaddleOCR (перечитывает рамку).
 - `tests/` — `node tests/lessons.test.js`, `node tests/parse.test.js`; стенд фото `tests/ocr-bench` (см. его README).
