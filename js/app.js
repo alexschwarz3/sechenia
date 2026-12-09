@@ -181,13 +181,13 @@ function loadTask(given){
 }
 // ---------- банк задач «Практики»: 7 ступеней, у каждой — свой новый приём ----------
 const STAGES=[null,
-  {t:'Одна параллельная',d:'Нашёл сторону в грани — в параллельной грани проводи ей параллельную.'},
-  {t:'Несколько параллельных',d:'Тот же приём два-три раза подряд, по разным парам граней.'},
-  {t:'Один след',d:'Продли ребро до пересечения с прямой сечения и перейди через след в соседнюю грань.'},
-  {t:'След и параллельность',d:'Комбинированный метод: где можно — параллельная, где нельзя — след.'},
-  {t:'Несколько следов',d:'Цепочка следов: каждый открывает новую грань.'},
-  {t:'Точка в грани',d:'Одна или две точки лежат внутри граней, а не на рёбрах.'},
-  {t:'Внутреннее проектирование',d:'Следы не помогают: проектируй точки на основание.'}];
+  {t:'Одна параллельная',d:'Самые простые: соединить точки и один раз провести параллельную.',th:3},
+  {t:'Несколько параллельных',d:'Параллельную нужно провести два-три раза.',th:3},
+  {t:'Один след',d:'Нужно один раз продлить ребро и найти след.',th:4},
+  {t:'След и параллельность',d:'Нужны оба приёма: и след, и параллельная.',th:5},
+  {t:'Несколько следов',d:'Следов понадобится два и больше.',th:4},
+  {t:'Точка в грани',d:'Одна-две точки лежат внутри граней, а не на рёбрах.',th:6},
+  {t:'Внутреннее проектирование',d:'Самые трудные: следы не помогают, нужна проекция на основание.',th:6}];
 const BANK_LIST=typeof BANK!=='undefined'?BANK:[];
 const bankKey=r=>r[0]+' '+r[3];
 const loadJSON=(k,d)=>{try{return JSON.parse(store.get(k,''))||d;}catch(e){return d;}};
@@ -1083,8 +1083,10 @@ document.querySelectorAll('[data-solid]').forEach(b=>b.onclick=()=>{bankSolid=b.
 // ступени: номер, приём, сколько решено; ступени без задач для этой фигуры — серые
 function renderStages(){
   const box=$('stage-list');if(!box)return;
+  // advice: the first stage that still has fewer than 10 solved tasks
+  const adv=STAGES.findIndex((g,k)=>g&&(()=>{const c=bankCount(bankSolid,k);return c.all&&c.done<10;})());
   box.innerHTML=STAGES.map((g,k)=>{if(!g)return '';const c=bankCount(bankSolid,k),cur=k===stage&&!presetKey;
-    return `<button class="stage" data-stage="${k}" aria-pressed="${cur}"${c.all?'':' disabled'}><b>${k}</b><span><span class="stage-t">${g.t}</span><span class="stage-d">${c.all?g.d:'Для этой фигуры таких задач нет'}</span></span><small>${c.all?c.done+'/'+c.all:''}</small></button>`;}).join('');
+    return `<button class="stage${k===adv?' is-adv':''}" data-stage="${k}" aria-pressed="${cur}"${c.all?'':' disabled'}><b>${k}</b><span><span class="stage-t">${g.t}${k===adv?' <em class="stage-adv">советую</em>':''}</span><span class="stage-d">${c.all?`${g.d} Приём из темы ${g.th+1} «${esc(LEVELS[g.th].title)}».`:'У этой фигуры таких задач нет — выбери другую фигуру выше.'}</span></span><small>${c.all?`<b>${c.done}</b> из ${c.all}`:''}</small></button>`;}).join('');
 }
 $('stage-list').onclick=e=>{const b=e.target.closest('[data-stage]');if(!b||b.disabled)return;stage=+b.dataset.stage;store.set('sech-stage',stage);newTask();menu.hidden=true;$('btn-menu').setAttribute('aria-expanded','false');};
 document.querySelectorAll('[data-preset]').forEach(b=>b.onclick=()=>{loadPreset(b.dataset.preset);menu.hidden=true;});
