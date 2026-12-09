@@ -655,7 +655,7 @@ function drawScene(){
   // 1.75·r: a bounding sphere is loose, a solid's outline never spans its full diameter.
   // the answer panel of a question covers the bottom of the sheet: keep the figure above it
   const chp=$('goal-choices'),chH=chp.hidden||getComputedStyle(chp).position==='static'?0:chp.offsetHeight+16;
-  const narrow=W<600,padX=narrow?8:36,padTop=narrow?18:26,padBot=Math.max(narrow?18:44,chH);
+  const narrow=W<600,padX=narrow?8:36,padTop=narrow?(document.body.classList.contains('in-train')&&!document.body.classList.contains('focus')&&!lesson?60:18):26,padBot=Math.max(narrow?18:44,chH);
   const box=Math.min(W-2*padX,H-padTop-padBot);
   const rad=Math.max(...Object.values(S.V).map(v=>len(sub(v,S.center))));
   // the camera is fixed for the whole task: it already makes room for the far points

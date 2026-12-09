@@ -990,3 +990,33 @@ html{touch-action:manipulation}
   body.in-train .top{padding-block:4px}
   body.in-train .pbar:empty{display:none}
 }
+
+/* ---- задача на телефоне: без шапки. Режим — капсула слева, поворот, настройки и задачи — круглые кнопки справа,
+   всё поверх клетки на одной линии и с теми же отступами 8px, что у карточки шага ---- */
+.menu-ic{display:none}
+@media (max-width:760px){
+  body.in-train:not(.focus) .top{position:absolute;top:0;left:0;right:0;z-index:25;background:none!important;border:0!important;box-shadow:none!important;
+    padding:8px!important;gap:8px;pointer-events:none;min-height:0}
+  body.in-train:not(.focus) .top>*{pointer-events:auto}
+  body.in-train:not(.focus) .top .logo{display:none!important}
+  body.in-train:not(.focus) .sheet{height:calc(100svh - 42px)!important}
+  body.in-train:not(.focus) .trainer{position:relative}
+  body.in-train:not(.focus) #mode-seg{height:40px;align-items:stretch;border-radius:20px;padding:3px;background:color-mix(in srgb,var(--panel) 88%,transparent);backdrop-filter:blur(6px)}
+  body.in-train:not(.focus) #mode-seg button{border-radius:17px;padding:0 14px;font-size:14px}
+  body.in-train:not(.focus) #btn-menu,body.in-train:not(.focus) #btn-settings,body.in-train:not(.focus) .view-ctl #btn-view{
+    width:40px;height:40px;min-width:40px;min-height:40px;padding:0;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;
+    background:color-mix(in srgb,var(--panel) 88%,transparent);backdrop-filter:blur(6px)}
+  body.in-train:not(.focus) #btn-menu::after{display:none}
+  body.in-train:not(.focus) #btn-menu .menu-t{display:none}
+  body.in-train:not(.focus) #btn-menu .menu-ic{display:block;width:20px;height:20px}
+  body.in-train:not(.focus) .top{flex-direction:row}
+  body.in-train:not(.focus) #btn-settings{order:3}
+  body.in-train:not(.focus) #btn-menu{order:4}
+  /* поворот вида — в том же ряду, слева от настроек */
+  body.in-train:not(.focus) .view-ctl{top:8px!important;right:104px!important;bottom:auto;z-index:26}
+  body.in-train:not(.focus) .menu{top:56px}
+}
+@media (max-width:760px){
+  body.in-train:not(.focus) #mode-seg{order:1}
+  body.in-train:not(.focus) .top .spacer{order:2;flex:1}
+}
