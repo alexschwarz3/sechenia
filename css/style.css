@@ -1123,3 +1123,9 @@ body{font-family:var(--f-body);letter-spacing:-.01em;-webkit-font-smoothing:anti
 .home-tile svg,.streak-pill svg{stroke:var(--accent)!important}
 #goal-arc{stroke:var(--accent)!important}
 .lesson-row.is-next,.topic.is-current{box-shadow:inset 0 0 0 2px var(--accent)!important}
+/* главная на компьютере: одна ровная колонка по центру, все блоки одной ширины */
+@media (min-width:761px){
+  .learn{max-width:680px!important;margin-left:auto!important;margin-right:auto!important}
+  .learn>*{max-width:none!important;width:100%}
+  .learn .badges{margin:0!important;padding:2px 0 6px!important;scroll-padding-inline:0!important;-webkit-mask-image:linear-gradient(90deg,#000 92%,transparent);mask-image:linear-gradient(90deg,#000 92%,transparent)}
+}

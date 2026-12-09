@@ -56,7 +56,7 @@ const CITY=(()=>{
         ctx.fillStyle=sg;ctx.beginPath();ctx.arc(sx,sy,60,0,7);ctx.fill();}
       if(nt>0){ctx.globalAlpha=nt;ctx.fillStyle='#fff6d6';ctx.beginPath();ctx.arc(W*.82,38,13,0,7);ctx.fill();ctx.fillStyle=rgb(c0);ctx.beginPath();ctx.arc(W*.82+6,34,11.5,0,7);ctx.fill();ctx.globalAlpha=1;}
       // clouds drift by day
-      if(nt<1){for(let i=0;i<3;i++){const x=((i*170+(reduce?0:t)*(6+i*2.5))%(W+140))-70,y=26+i*24;ctx.fillStyle=`rgba(255,255,255,${(.5-i*.1)*(1-nt)})`;
+      if(nt<.5){for(let i=0;i<3;i++){const x=((i*170+(reduce?0:t)*(6+i*2.5))%(W+140))-70,y=26+i*24;ctx.fillStyle=`rgba(255,255,255,${(.5-i*.1)*Math.max(0,1-nt*2)})`;
         for(const [dx,dy,r] of [[0,0,13],[15,-5,17],[32,0,12],[16,5,11]]){ctx.beginPath();ctx.arc(x+dx,y+dy,r,0,7);ctx.fill();}}}
       // buildings
       const DX=9,DY=-5,gap=3;let tot=0;for(const s of SHAPES)tot+=s[1]+DX+gap;
