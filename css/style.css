@@ -1044,7 +1044,7 @@ html{touch-action:manipulation}
 :root{
   --bg:#f2f2f7;--paper:#ffffff;--panel:#ffffff;--border:rgba(60,60,67,.12);--rule:rgba(60,60,67,.18);--grid:#eef0f4;
   --ink:#1c1c1e;--muted:#8a8a8e;--hidden:#c4c4c8;--line:#8e8e93;--face:#3a3a3c;
-  --given:#248a3d;--built:#ff9500;--section:#d81e3c;--section-fill:rgba(216,30,60,.13);--hint:#ff9500;
+  --given:#248a3d;--built:#f26b3a;--section:#d81e3c;--section-fill:rgba(216,30,60,.13);--hint:#f26b3a;
   --ok:#34c759;--ok-bg:#e8f8ec;--err:#ff3b30;--err-bg:#ffeceb;--warn-bg:#fff4e0;--chip:rgba(118,118,128,.12);
   --accent:#f26b3a;--accent-soft:rgba(242,107,58,.12);--accent-ink:#ffffff;--solid:#1c1c1e;--solid-ink:#fff;
   --f-body:-apple-system,BlinkMacSystemFont,'SF Pro Text','Inter','Golos Text',system-ui,sans-serif;
@@ -1053,13 +1053,13 @@ html{touch-action:manipulation}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
   --bg:#000;--paper:#1c1c1e;--panel:#1c1c1e;--border:rgba(84,84,88,.5);--rule:rgba(84,84,88,.6);--grid:#26262a;
   --ink:#fff;--muted:#8d8d93;--hidden:#545458;--line:#98989d;--face:#e5e5ea;
-  --given:#30d158;--built:#ff9f0a;--section:#ff4d6d;--section-fill:rgba(255,77,109,.2);--hint:#ff9f0a;
+  --given:#30d158;--built:#ff8050;--section:#ff4d6d;--section-fill:rgba(255,77,109,.2);--hint:#ff8050;
   --ok:#30d158;--ok-bg:#12301b;--err:#ff453a;--err-bg:#3a1512;--warn-bg:#33270f;--chip:rgba(118,118,128,.24);
   --accent:#ff8050;--accent-soft:rgba(255,128,80,.16);--accent-ink:#fff;--solid:#fff;--solid-ink:#000;color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#000;--paper:#1c1c1e;--panel:#1c1c1e;--border:rgba(84,84,88,.5);--rule:rgba(84,84,88,.6);--grid:#26262a;
   --ink:#fff;--muted:#8d8d93;--hidden:#545458;--line:#98989d;--face:#e5e5ea;
-  --given:#30d158;--built:#ff9f0a;--section:#ff4d6d;--section-fill:rgba(255,77,109,.2);--hint:#ff9f0a;
+  --given:#30d158;--built:#ff8050;--section:#ff4d6d;--section-fill:rgba(255,77,109,.2);--hint:#ff8050;
   --ok:#30d158;--ok-bg:#12301b;--err:#ff453a;--err-bg:#3a1512;--warn-bg:#33270f;--chip:rgba(118,118,128,.24);
   --accent:#ff8050;--accent-soft:rgba(255,128,80,.16);--accent-ink:#fff;--solid:#fff;--solid-ink:#000;color-scheme:dark}
 body{font-family:var(--f-body);letter-spacing:-.01em;-webkit-font-smoothing:antialiased}

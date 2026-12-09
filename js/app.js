@@ -779,7 +779,7 @@ function drawScene(){
   const wf=scenePass===3?-1:guideFace(),pl=MOTION?0.5+0.5*Math.sin(now/430):0.6;
   if(wf>=0){if(MOTION)animating=true;
     const F=S.faces[wf].pts;
-    ctx.globalAlpha=0.13+0.07*pl;poly(F,C.hint);ctx.globalAlpha=1;}
+    ctx.globalAlpha=0.10+0.06*pl;poly(F,C.accent);ctx.globalAlpha=1;}
   const inWF=ei=>S.edges[ei].faces.includes(wf);
   if(showSec&&!secShown){secShown=true;secBorn=now;if(secLesson&&MOTION)cutStart=now+DUR_SEC+250;}
   if(!showSec)secShown=false;
@@ -805,7 +805,7 @@ function drawScene(){
   const isHover=(t,i)=>hover&&hover.t===t&&hover.i===i;
   st.lines.forEach((l,i)=>{
     const [tmin,tmax]=ranges[i];
-    const emph=isHint('l',i)?C.hint:null,wide=(isHover('l',i)?1.4:0)+(emph?pl*1.2:0);
+    const emph=isHint('l',i)?C.accent:null,wide=(isHover('l',i)?1.4:0)+(emph?pl*1.2:0);
     const a=add(l.p,mul(l.d,tmin)),b=add(l.p,mul(l.d,tmax));
     if(l.kind==='edge'){
       const A=l.p,B=add(l.p,mul(l.d,l.L));
@@ -879,11 +879,11 @@ function drawScene(){
     if(pe<1){ctx.beginPath();ctx.arc(s[0],s[1],6+pe*14,0,Math.PI*2);ctx.strokeStyle=col;ctx.globalAlpha=1-pe;ctx.lineWidth=2;ctx.stroke();ctx.globalAlpha=1;}
     ctx.globalAlpha=1;
     if(isSel('p',i)){ctx.beginPath();ctx.arc(s[0],s[1],11,0,Math.PI*2);ctx.strokeStyle=C.accent;ctx.lineWidth=2.4;ctx.stroke();}
-    else if(isHint('p',i)){if(MOTION)animating=true;ctx.beginPath();ctx.arc(s[0],s[1],10+5*pl,0,Math.PI*2);ctx.strokeStyle=C.hint;ctx.lineWidth=2.4;ctx.globalAlpha=0.45+0.55*(1-pl);ctx.stroke();ctx.globalAlpha=1;}
+    else if(isHint('p',i)){if(MOTION)animating=true;ctx.beginPath();ctx.arc(s[0],s[1],10+5*pl,0,Math.PI*2);ctx.strokeStyle=C.accent;ctx.lineWidth=2.4;ctx.globalAlpha=0.45+0.55*(1-pl);ctx.stroke();ctx.globalAlpha=1;}
   });
   if(wf>=0&&expected.type==='cross'){
     const r=lineInter(st.lines[expected.args[0]],st.lines[expected.args[1]]);
-    if(r.type==='point'){const s=P(r.p);ctx.beginPath();ctx.arc(s[0],s[1],9+6*pl,0,Math.PI*2);ctx.setLineDash([4,4]);ctx.strokeStyle=C.hint;ctx.lineWidth=2;ctx.globalAlpha=0.4+0.6*(1-pl);ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1;}}
+    if(r.type==='point'){const s=P(r.p);ctx.beginPath();ctx.arc(s[0],s[1],9+6*pl,0,Math.PI*2);ctx.setLineDash([4,4]);ctx.strokeStyle=C.accent;ctx.lineWidth=2;ctx.globalAlpha=0.4+0.6*(1-pl);ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1;}}
   if(revealed)st.truth.forEach(t=>{if(findPoint(st,t)<0){const s=P(t);ctx.beginPath();ctx.arc(s[0],s[1],5,0,Math.PI*2);ctx.fillStyle=C.section;ctx.fill();}});
   // labels: given and built points first, each tries several spots around its dot and takes the first free one
   const placed=[],rank={given:0,built:1,vertex:2};
