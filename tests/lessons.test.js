@@ -4,6 +4,7 @@ const C=require('../js/core.js');
 const {LESSONS,LEVELS,PLACEMENT,PICS,QUIZ}=require('../js/lessons.js');
 // упражнения-вопросы из js/drills.js: в браузере они видят core.js как общие глобальные имена, здесь — через vm
 const vm=require('vm'),fs=require('fs'),path=require('path');
+const {CALC}=require('../js/calc.js');
 const DR=(()=>{const ctx={structuredClone,console,Math};vm.createContext(ctx);
   vm.runInContext(['core.js','drills.js'].map(f=>fs.readFileSync(path.join(__dirname,'../js',f),'utf8')).join(';\n')+';this.R={DRILLS};',ctx);return ctx.R.DRILLS;})();
 let fails=0;
@@ -28,6 +29,13 @@ function run(def,name){
     const where=`${name} / шаг ${k+1} (${x.type})`;
     if(x.gen){const t=C.makeSkillTask(x.gen);if(!t)return fail(where,'генератор не нашёл задачу');solid=t.solid;st=C.newState(C.SOLIDS[solid],t.given);}
     else if(x.given){solid=x.solid||def.solid;st=load(solid,x.given);if(!st)return fail(where,'задача шага некорректна');}
+    if(x.calc){
+      for(let t=0;t<30;t++){const names=[].concat(x.calc),g=CALC.make(names[t%names.length],Math.random,x.kinds);
+        if(!g){fail(where,'генератор задачи не сработал: '+names[t%names.length]);break;}
+        if(g.options){if(!(g.correct>=0&&g.correct<g.options.length)||new Set(g.options.map(o=>o.t)).size!==g.options.length)fail(where,'плохой вопрос');}
+        else if(!isFinite(g.value)||!g.sol||!g.sol.length||!g.q)fail(where,'плохая задача');}
+      return;
+    }
     if(DR[x.type]){
       let d=null;
       for(let t=0;t<12&&!d;t++){d=DR[x.type](st,Math.random,x);if(!d&&x.gen){const g=C.makeSkillTask(x.gen);if(g){solid=g.solid;st=C.newState(C.SOLIDS[solid],g.given);}}else if(!d)break;}
@@ -67,6 +75,14 @@ LESSONS.forEach((l,i)=>{
   console.log(`${i+1}. [тема ${l.level+1}] ${l.title}: ${l.steps.length} шагов`);
 });
 run(PLACEMENT,'Входной тест');
+// расчётные задачи: каждый вид на каждой фигуре даёт задачу с точным ответом и разбором
+{let n=0;
+  for(const t of Object.keys(CALC.GEO))for(const k of CALC.KINDS)for(let i=0;i<25;i++){const g=CALC.make(t,Math.random,[k]);n++;
+    if(!g){fail(`расчёт ${t}/${k}`,'нет задачи');break;}
+    if(!isFinite(g.value)||!CALC.exact(g.value)||!g.sol.some(x=>x.startsWith('! Ответ')))fail(`расчёт ${t}/${k}`,g.q);}
+  for(const f of Object.keys(CALC.P3))for(let i=0;i<40;i++){const g=CALC.make(f);n++;if(!g||!isFinite(g.value)||g.value<=0)fail('задание 3: '+f,g&&g.q);}
+  for(let i=0;i<40;i++){const g=CALC.make('vecSum');n++;if(!g||g.correct!==0||new Set(g.options.map(o=>o.t)).size!==3)fail('векторы',g&&g.text);}
+  console.log(`Расчётные задачи: ${n} проверено`);}
 // банк Практики: каждая задача строится и решается до конца 
 {const {BANK}=require('../js/bank.js');let bad=0;
   BANK.forEach((r,i)=>{const S=C.SOLIDS[r[0]];if(!S){bad++;return fail('банк '+i,'нет фигуры '+r[0]);}

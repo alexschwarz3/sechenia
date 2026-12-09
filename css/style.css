@@ -925,3 +925,8 @@ html{touch-action:manipulation}
 .rules-head h1{margin:0;font-size:24px}
 .rules-head .btn{min-height:44px}
 .rules-stages li::marker{font-weight:700;color:var(--section)}
+
+/* ---- расчётные задачи: условие с картинкой на слайде, поле ответа поверх него ---- */
+.sheet:has(.slide.slide-task:not([hidden])) #goal-choices{position:relative;z-index:15}
+.slide.slide-task{padding-bottom:180px}
+.num-form label{line-height:1.4;font-weight:500}

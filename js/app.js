@@ -523,7 +523,7 @@ function renderLessonPanel(){
   const f=$('goal-fb');f.className='goal-fb'+(tip?' tip':fb.kind?' '+fb.kind:'');f.textContent=tip||fb.text;
   // a "look" step explains what is highlighted on the drawing
   if(x&&x.type==='look'&&fb.kind!=='err'&&!lesson.pending){f.className='goal-fb look';f.textContent=x.body||'';}
-  renderSlide(x&&x.type==='theory'&&!lesson.pending?x:null);
+  renderSlide(x&&(x.type==='theory'||(x.type==='number'&&x.pic))&&!lesson.pending?x:null);
   // answer options for questions
   const ch=$('goal-choices');
   if(x&&x.type==='choice'){
@@ -545,6 +545,8 @@ function renderLessonPanel(){
       ch.innerHTML=`<form class="num-form" autocomplete="off"><label for="num-in">${esc(x.label||'Ответ')}</label><input id="num-in" inputmode="text" placeholder="например, 4,5√3 или 7.79"><button class="btn primary" type="submit">Проверить</button><p class="num-help">Можно писать дробь 9/2, корень √3 или 9√3/2, десятичную дробь.</p></form>`;
       ch.querySelector('form').onsubmit=e=>{e.preventDefault();checkNumber(ch.querySelector('input').value);};
     }
+    // the form stays between number steps: its label is this step's condition, the old answer goes away
+    const lb=ch.querySelector('label');if(lb.textContent!==(x.label||'Ответ')){lb.textContent=x.label||'Ответ';ch.querySelector('input').value='';}
   }else{ch.hidden=true;ch.innerHTML='';}
   const busy=!lesson.finished&&!lesson.pending;
   const watching=x&&x.type==='demo';
@@ -819,6 +821,12 @@ function drawScene(){
     screenLines.push({i,a:P(a),b:P(b)});
   });
   st.lines.forEach((l,i)=>{if(l.kind==='par'){const q=screenLines[i].b;drawLabel(l.name,q[0]-14,q[1]-10,C.line,C.paper);}});
+  {const cx=lesson&&!lesson.pending&&curStep(),dx=cx&&cx.draw;
+   if(dx){const pos=p=>typeof p==='string'?st.solid.V[p]:p;
+     for(const t of dx.tris||[]){ctx.beginPath();t.map(p=>P(pos(p))).forEach((q,i)=>i?ctx.lineTo(...q):ctx.moveTo(...q));ctx.closePath();
+       ctx.globalAlpha=0.5;ctx.fillStyle=C.sfill;ctx.fill();ctx.globalAlpha=1;ctx.strokeStyle=C.section;ctx.lineWidth=1.8;ctx.stroke();}
+     ctx.strokeStyle=C.accent;ctx.lineWidth=2.6;for(const [a,b] of dx.segs||[])seg(pos(a),pos(b));
+     for(const q of dx.pts||[]){const s=P(q.p);ctx.fillStyle=C.built;ctx.beginPath();ctx.arc(s[0],s[1],4.5,0,7);ctx.fill();drawLabel(q.name,s[0]+11,s[1]-11,C.built,C.paper);}}}
   if(!showSec&&secLesson){
     const ti=st.truth.map(t=>findPoint(st,t)),n=ti.length;
     ctx.strokeStyle=C.section;ctx.lineWidth=3.2;
@@ -1041,6 +1049,9 @@ function checkNumber(raw){
   if(isNaN(v)){setFeedback('err','Не получилось прочитать ответ. Пиши, например: 4,5√3, 9√3/2 или 7,79.');return renderAll();}
   if(Math.abs(v-want)<=Math.max(0.015*Math.abs(want),0.01)){lessonCheck('number');return;}
   stepHelp=true;(lesson.tried=lesson.tried||[]).push(v);
+  if(lesson.tried.length>=3&&lesson.def.steps[lesson.step+1]&&lesson.def.steps[lesson.step+1].title==='Решение'){
+    lessonCheck('number');setFeedback('warn',`Не сошлось три раза — разберём решение. Правильный ответ: ${String(Math.round(x.value*1000)/1000).replace('.',',')}.`);return renderAll();
+  }
   setFeedback('err',`Не сходится: ${String(Math.round(v*1000)/1000).replace('.',',')}. ${x.hint||'Проверь длины сторон и формулу площади.'}`);renderAll();
 }
 // theory slide: covers the drawing below the goal bar
@@ -1049,7 +1060,10 @@ function renderSlide(x){
   if(!x){el.hidden=true;return;}
   el.hidden=false;
   el.style.top='0px';
-  $('slide-kicker').textContent=`${$('goal-step').textContent} · теория`;
+  $('slide-kicker').textContent=`${$('goal-step').textContent} · ${x.type==='number'?'задача':'теория'}`;
+  const task=x.type==='number';
+  $('slide').classList.toggle('slide-task',task);$('slide-next').hidden=task;
+  if(task)x={title:'Задача',pic:x.pic,text:[x.cond]};
   $('slide-title').textContent=x.title;
   $('slide-pic').innerHTML=x.pic&&PICS[x.pic]?PICS[x.pic]:'';
   $('slide-pic').hidden=!(x.pic&&PICS[x.pic]);
@@ -1202,6 +1216,12 @@ function lessonDoStep(x){
   return null;
 }
 // a step with given/gen starts a new task
+// any valid task on a solid: its points stay hidden, the solid is only a drawing for a computed task
+function plainGiven(key){
+  const S=SOLIDS[key],E=S.edges.length;
+  for(let i=0;i<E;i++)for(let j=i+1;j<E;j++)for(let k=j+1;k<E;k++){const g=[i,j,k].map((e,n)=>({edge:e,t:[1,2],name:'KLM'[n]}));if(newState(S,g))return g;}
+  return [];
+}
 function enterStep(){
   const x=curStep();stepHelp=false;
   if(!x)return;
@@ -1211,6 +1231,20 @@ function enterStep(){
     if(x.gen){const t=makeSkillTask(x.gen);if(t){solid=t.solid;given=t.given;}}
     if(!given)given=(x.given||lesson.def.given).map(g=>givenOf(SOLIDS[solid],g));
     solidKey=solid;loadTask(given);lesson.secDone=false;
+  }
+  // a computed task (js/calc.js): new numbers every time, the worked solution follows as a slide
+  if(x.calc&&typeof CALC!=='undefined'){
+    const names=[].concat(x.calc);let g=null;
+    for(let t=0;t<5&&!g;t++)g=CALC.make(names[Math.floor(Math.random()*names.length)],Math.random,x.kinds);
+    if(g&&g.options){lesson.def.steps[lesson.step]={...x,...g,type:'choice',calc:undefined};hintHL=null;recompute();renderAll();return;}
+    if(g){
+      const model=g.model||lesson.def.solid;
+      if(model!==solidKey){solidKey=model;loadTask(plainGiven(model));}
+      lesson.def.steps[lesson.step]={...x,type:'number',calc:undefined,cond:g.q,label:g.pic?'Ответ':g.q,text:x.text||'Реши задачу',value:g.value,draw:g.draw,pic:g.pic,
+        hint:'Три попытки — и покажу решение. Ответ можно писать так: √6/3, 2√3, 4/3 или 0,816.',ok:'Верно! Сверь своё решение с разобранным.'};
+      lesson.def.steps.splice(lesson.step+1,0,{type:'theory',title:'Решение',text:g.sol});
+      hintHL=null;recompute();return;
+    }
   }
   // a generated question («что дальше», «найди ошибку»…) becomes an ordinary choice built from this task
   if(typeof DRILLS!=='undefined'&&DRILLS[x.type]){
