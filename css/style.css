@@ -1200,3 +1200,23 @@ p.goal-step{background:transparent!important;padding:0!important;border:none!imp
 .chip[aria-pressed="true"],.stage[aria-pressed="true"]{color:var(--ink)!important}
 .toast{bottom:auto!important;top:calc(64px + env(safe-area-inset-top,0px))!important;transform:translate(-50%,-30px)!important;opacity:0;transition:transform .35s cubic-bezier(.2,1.4,.4,1),opacity .25s!important}
 .toast.show{transform:translate(-50%,0)!important;opacity:1}
+/* урок на телефоне: пока открыт слайд, нижняя карточка его не дублирует (у слайда своя «Дальше», выход — крестик) */
+@media (max-width:760px){.sheet:has(#slide:not([hidden])) .goalbar{display:none!important}}
+/* «Правила»: серый фон, белые карточки, одна нумерация — коралловые кружки */
+.theory.rules{background:var(--bg)!important}
+.rules-head{background:var(--bg)!important;box-shadow:0 .5px 0 var(--border)}
+.rules .card{background:var(--panel)!important;border:none!important;border-radius:20px!important;padding:16px 18px!important;margin-bottom:12px}
+.rules .card h2{margin:0 0 10px!important;font-size:18px!important;font-weight:700!important;letter-spacing:-.02em;padding:0!important}
+.rules ol{list-style:none;counter-reset:r;padding:0!important;margin:0;display:flex;flex-direction:column;gap:10px}
+.rules ol>li{counter-increment:r;position:relative;padding-left:36px;line-height:1.45}
+.rules ol>li::before{content:counter(r);position:absolute;left:0;top:0;width:24px;height:24px;border-radius:50%;background:var(--accent-soft);color:var(--accent);font-weight:700;font-size:13px;display:grid;place-items:center}
+.rules ol>li::marker{content:none}
+.rule{gap:10px 12px!important;align-items:start}
+.rule .n{width:24px;height:24px;border-radius:50%;background:var(--accent-soft);color:var(--accent)!important;font-weight:700;font-size:13px!important;display:grid;place-items:center}
+.rule p{margin:0!important;line-height:1.45}
+.rules ul{padding-left:18px;margin:0;display:flex;flex-direction:column;gap:6px}
+.rules ul li::marker{color:var(--accent)}
+/* значки тем в тёмной теме — светлее, без бордового пятна */
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) :is(.topic-solid,.goal-solid){--section-fill:rgba(255,77,109,.34)}}
+:root[data-theme="dark"] :is(.topic-solid,.goal-solid){--section-fill:rgba(255,77,109,.34)}
+.topic.is-current .topic-num.topic-solid,.topic .topic-num.topic-solid{background:transparent!important;border:none!important}

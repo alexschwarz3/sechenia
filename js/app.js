@@ -892,7 +892,7 @@ function drawScene(){
   // A label keeps the spot it had while that spot stays free (hysteresis), and when it has to
   // move it glides there over a few frames instead of jumping — so labels stay calm while turning.
   let labMoving=false;
-  const free=(i,lx,ly,k)=>!placed.some(b=>Math.abs(b.x-lx)<20*k&&Math.abs(b.y-ly)<17*k)&&!screenPts.some(p=>p.i!==i&&!p.hid&&Math.hypot(p.x-lx,p.y-ly)<10*k);
+  const free=(i,lx,ly,k)=>!placed.some(b=>Math.abs(b.x-lx)<25*k&&Math.abs(b.y-ly)<18*k)&&!screenPts.some(p=>p.i!==i&&!p.hid&&Math.hypot(p.x-lx,p.y-ly)<10*k);
   for(const i of order){
     const q=st.points[i],s=screenPts[i];
     if(s.hid)continue;
@@ -900,8 +900,8 @@ function drawScene(){
     const prev=labels[i];
     let pick=null;
     // the previous spot is kept unless it is clearly taken (looser test than for a new spot)
-    if(prev&&free(i,s.x+Math.cos(base+prev.o)*prev.r,s.y+Math.sin(base+prev.o)*prev.r,0.7))pick={o:prev.o,r:prev.r};
-    for(const r of [16,24])for(const o of OFFS){
+    if(prev&&free(i,s.x+Math.cos(base+prev.o)*prev.r,s.y+Math.sin(base+prev.o)*prev.r,0.9))pick={o:prev.o,r:prev.r};
+    for(const r of [16,24,32])for(const o of OFFS){
       if(pick)break;
       if(free(i,s.x+Math.cos(base+o)*r,s.y+Math.sin(base+o)*r,1))pick={o,r};
     }
