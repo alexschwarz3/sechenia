@@ -107,6 +107,15 @@ function relabeledSolid(key,labels){
 }
 
 const faceName=f=>fmt(f.names.join(''));
+// a given that is not a point: the line or plane the cutting plane is parallel to
+const isSpec=g=>!!(g&&g.par);
+// «плоскостью KLM» · «плоскостью через K и L, параллельной прямой AC» · «плоскостью через K, параллельной плоскости A₁BD»
+function planePhrase(given){
+  const pts=given.filter(g=>!isSpec(g)).map(g=>fmt(g.name)),sp=given.find(isSpec);
+  if(!sp)return 'плоскостью '+pts.join('');
+  const via=pts.length>1?pts.slice(0,-1).join(', ')+' и '+pts[pts.length-1]:pts[0];
+  return `плоскостью через ${via}, параллельной ${sp.par==='line'?'прямой':'плоскости'} ${fmt(sp.pts.join(''))}`;
+}
 const inFacePlane=(f,p)=>Math.abs(dot(f.n,p)-f.d)<EPS;
 function insideFace(f,p){
   if(!inFacePlane(f,p))return false;
@@ -139,7 +148,8 @@ function lineInter(l1,l2){
 
 // given: [{edge, t:[num,den], name}]
 function newState(solid,given){
-  const st={solid,given,points:[],lines:[],log:[],nameIdx:0,parIdx:0,ext:[]};
+  const st={solid,given,points:[],lines:[],log:[],nameIdx:0,parIdx:0,ext:[],parDirs:[]};
+  const spec=given.find(isSpec);given=given.filter(g=>!isSpec(g));
   for(const n in solid.V) st.points.push({name:n,p:solid.V[n],kind:'vertex'});
   solid.edges.forEach((e,i)=>{
     const A=solid.V[e.a],B=solid.V[e.b];
@@ -158,13 +168,34 @@ function newState(solid,given){
     if(g.vertex!=null){const v=st.points.find(q=>q.kind==='vertex'&&q.name===g.vertex);if(v)v.kind='given';return;}
     st.points.push({name:g.name,p:gp[i],kind:'given'});
   });
-  // plane
-  const c=cross(sub(gp[1],gp[0]),sub(gp[2],gp[0]));
+  // a point on the extension of an edge: the edge is drawn extended from the start
+  given.forEach(g=>{if(g.edge!=null&&g.face==null&&g.vertex==null){const t=g.t[0]/g.t[1];if((t<-EPS||t>1+EPS)&&!st.ext.includes(g.edge))st.ext.push(g.edge);}});
+  // plane: three points, or points plus a line / plane it is parallel to
+  let c;
+  if(spec){
+    const V=solid.V;if(spec.pts.some(k=>!V[k]))return null;
+    // the given line or the sides of the given plane: drawn from the start, edges are already there
+    const dirLine=(a,b)=>{let k=st.lines.findIndex(l=>l.kind==='edge'&&onLine(l,V[a])&&onLine(l,V[b]));
+      if(k<0){st.lines.push({kind:'given',name:a+b,p:V[a],d:norm(sub(V[b],V[a]))});k=st.lines.length-1;}return k;};
+    if(spec.par==='line'){
+      if(gp.length!==2)return null;
+      st.parDirs=[dirLine(spec.pts[0],spec.pts[1])];
+      c=cross(sub(gp[1],gp[0]),sub(V[spec.pts[1]],V[spec.pts[0]]));
+    }else{
+      if(gp.length!==1)return null;const [a,b,e]=spec.pts,m=spec.pts.length;
+      // a triangle of vertices or a whole face: its sides give the directions
+      st.parDirs=spec.pts.map((x,k)=>dirLine(x,spec.pts[(k+1)%m]));
+      c=cross(sub(V[b],V[a]),sub(V[e],V[a]));
+      if(len(c)>1e-4&&Math.abs(dot(norm(c),sub(gp[0],V[a])))<1e-4)return null; // the point lies in that plane
+    }
+    st.spec=spec;
+  }else c=cross(sub(gp[1],gp[0]),sub(gp[2],gp[0]));
   if(len(c)<1e-4) return null;
   const n=norm(c), d=dot(n,gp[0]);
   st.plane={n,d};
+  if(spec&&spec.par==='line'&&Math.abs(dot(n,solid.V[spec.pts[0]])-d)<EPS)return null; // the line lies in the plane itself
   for(const f of solid.faces){
-    if(gp.every(p=>inFacePlane(f,p))) return null;
+    if(gp.length===3&&gp.every(p=>inFacePlane(f,p))) return null;
     if(f.pts.filter(p=>Math.abs(dot(n,p)-d)<EPS).length>=3) return null;
   }
   // true section polygon
@@ -274,6 +305,24 @@ function nextAction(st){
       const tmp={p:P,d:norm(sub(Q,P))};
       const hit=S.faceEdges[fi].some(ei=>{const r=lineInter(tmp,st.lines[ei]);return r.type==='point'&&inSeg(ei,r.p)&&findPoint(st,r.p)<0;});
       if(hit) return {type:'line',goal:'Проведи прямую через две точки одной плоскости',args:[i,j],why:`Точки ${pname(st,i)} и ${pname(st,j)} лежат и в плоскости сечения, и в плоскости грани ${faceName(f)}. Проведи прямую ${pname(st,i)}${pname(st,j)}: она пересечёт рёбра этой грани.`,hl:{points:[i,j],lines:[]}};
+    }
+  }
+  // 3b. the plane is parallel to a given line (or plane): in a face parallel to that line the section
+  // runs parallel to it (a plane through a line parallel to α meets α along a parallel line)
+  for(const di of st.parDirs||[]){
+    const D=st.lines[di];
+    for(const i of surf){
+      const P=st.points[i].p;
+      for(const f of S.faces){
+        if(!insideFace(f,P)||Math.abs(dot(f.n,D.d))>EPS) continue;
+        if(findLine(st,P,add(P,D.d))>=0) continue;
+        if(alphaLines.some(k=>onLine(st.lines[k],P)&&inFacePlane(f,st.lines[k].p)&&inFacePlane(f,add(st.lines[k].p,st.lines[k].d)))) continue;
+        const own=inFacePlane(f,D.p)&&inFacePlane(f,add(D.p,D.d));
+        const why=st.spec.par==='line'
+          ?`Плоскость сечения параллельна прямой ${lname(D)}. Грань ${faceName(f)} ${own?'содержит':'параллельна'} ${lname(D)}, поэтому пересекает плоскость сечения по прямой, параллельной ${lname(D)}. Через ${pname(st,i)} проведи прямую, параллельную ${lname(D)}.`
+          :`Плоскость сечения параллельна плоскости ${fmt(st.spec.pts.join(''))}. ${own?`Грань ${faceName(f)} пересекает плоскость ${fmt(st.spec.pts.join(''))} по прямой ${lname(D)}`:`Прямая ${lname(D)} лежит в плоскости ${fmt(st.spec.pts.join(''))} и параллельна грани ${faceName(f)}`} — значит, и сечение идёт по грани параллельно ${lname(D)}. Через ${pname(st,i)} проведи прямую, параллельную ${lname(D)}.`;
+        return {type:'par',parGiven:true,goal:'Проведи прямую, параллельную данной',args:[i,di],why,hl:{points:[i],lines:[di]}};
+      }
     }
   }
   // 4. parallel faces
@@ -466,15 +515,33 @@ function randFaceGiven(S,fi,name,rnd){
   return {face:fi,uv:[u,v],name};
 }
 // g.faces — how many of the three points lie inside faces (default 0)
+// g.extPt — one point lies on the extension of an edge; g.parLine / g.parPlane — the plane goes through
+// two points parallel to a line through two vertices / through one point parallel to a plane of three vertices
+const EXT_TS=[[-1,2],[3,2],[-1,1],[2,1]];
+function randSpec(S,kind,rnd){
+  const V=Object.keys(S.V),pick=()=>V[Math.floor(rnd()*V.length)];
+  // lines and planes the way textbooks give them: an edge, a face diagonal, a face, a triangle of vertices
+  const inFace=(...ks)=>S.faces.some(f=>ks.every(k=>f.names.includes(k)));
+  for(let k=0;k<50;k++){
+    if(kind==='line'){const a=pick(),b=pick();if(a!==b&&inFace(a,b))return {par:'line',pts:[a,b],name:''};}
+    else if(rnd()<0.4){const f=S.faces[Math.floor(rnd()*S.faces.length)];return {par:'plane',pts:f.names.slice(),name:''};}
+    else{const a=pick(),b=pick(),c=pick();if(a!==b&&b!==c&&a!==c&&inFace(a,b)&&inFace(b,c)&&inFace(a,c)&&!inFace(a,b,c))return {par:'plane',pts:[a,b,c],name:''};}
+  }
+  return null;
+}
 function makeSkillTask(g,rnd=Math.random){
   for(let tries=0;tries<2500;tries++){
     const key=g.solids[Math.floor(rnd()*g.solids.length)],S=SOLIDS[key];
-    const ids=[];while(ids.length<3){const e=Math.floor(rnd()*S.edges.length);if(!ids.includes(e))ids.push(e);}
+    const np=g.parPlane?1:g.parLine?2:3;
+    const ids=[];while(ids.length<np){const e=Math.floor(rnd()*S.edges.length);if(!ids.includes(e))ids.push(e);}
     const nf=g.faces||0,fids=[];while(fids.length<nf){const f=Math.floor(rnd()*S.faces.length);if(!fids.includes(f))fids.push(f);}
-    const given=ids.map((e,i)=>i<nf?randFaceGiven(S,fids[i],'KLM'[i],rnd):({edge:e,t:TS[Math.floor(rnd()*TS.length)],name:'KLM'[i]}));
+    const given=ids.map((e,i)=>i<nf?randFaceGiven(S,fids[i],'KLM'[i],rnd):({edge:e,t:(g.extPt&&i===np-1?EXT_TS:TS)[Math.floor(rnd()*(g.extPt&&i===np-1?EXT_TS:TS).length)],name:'KLM'[i]}));
+    if(g.parLine||g.parPlane){const sp=randSpec(S,g.parLine?'line':'plane',rnd);if(!sp)continue;given.push(sp);}
     const st=newState(S,given);if(!st)continue;
+    if(g.extPt&&st.given.some(x=>x.edge!=null&&len(st.points.find(q=>q.name===x.name).p)>3.2))continue; // the point stays near the drawing
     const types=[];let ok=false;
-    for(let n=0;n<60;n++){const a=nextAction(st);if(!a)break;if(a.type==='done'){ok=true;break;}types.push(a.type);if(a.inner)types.push('inner');if(!runAction(st,a).ok)break;}
+    for(let n=0;n<60;n++){const a=nextAction(st);if(!a)break;if(a.type==='done'){ok=true;break;}types.push(a.type);if(a.inner)types.push('inner');if(a.parGiven)types.push('pg');if(!runAction(st,a).ok)break;}
+    if((g.parLine||g.parPlane)&&!types.includes('pg'))continue;
     if(!ok||types.length<2)continue;
     if(g.need.every(x=>types.includes(x))&&!(g.avoid||[]).some(x=>types.includes(x)))return {solid:key,given};
   }
@@ -486,7 +553,8 @@ function faceGiven(solid,faceName,u,v,name){
   return {face:fi,uv:[u,v],name,faceName};
 }
 // a given from a lesson spec: [a, b, [p,q], name] on an edge or {f, u, v, n} inside a face
-const givenOf=(solid,g)=>Array.isArray(g)?edgeGiven(solid,...g):faceGiven(solid,g.f,g.u,g.v,g.n);
+// {par:'line'|'plane', pts:[вершины]} — плоскость параллельна прямой или плоскости через эти вершины
+const givenOf=(solid,g)=>Array.isArray(g)?edgeGiven(solid,...g):g.par?{name:'',...g}:faceGiven(solid,g.f,g.u,g.v,g.n);
 function edgeGiven(solid,a,b,t,name){
   const E=solid.edges,i=E.findIndex(e=>(e.a===a&&e.b===b)||(e.a===b&&e.b===a));
   return {edge:i,t:E[i].a===a?t:[t[1]-t[0],t[1]],name,from:a,to:b,r:t};
@@ -496,6 +564,17 @@ const PRESETS={
     given:()=>[edgeGiven(SOLIDS.cube,'A','A1',[2,3],'K'),edgeGiven(SOLIDS.cube,'B','B1',[1,4],'L'),edgeGiven(SOLIDS.cube,'C','D',[1,2],'M')]}
 };
 
+// exact values a lesson step can ask about; the model cube has edge 2, a lesson states its own edge length
+// ratio: in what ratio the section divides edge x.of, counted from its first letter
+function sectionValue(st,x){
+  const k=(x.edge||2)/2,T=st.truth,n=T.length;
+  if(x.ask==='area'){let c=[0,0,0];for(let i=0;i<n;i++)c=add(c,cross(T[i],T[(i+1)%n]));return len(c)/2*k*k;}
+  if(x.ask==='perimeter'){let p=0;for(let i=0;i<n;i++)p+=len(sub(T[i],T[(i+1)%n]));return p*k;}
+  if(x.ask==='sides')return n;
+  if(x.ask==='ratio'){const V=st.solid.V,m=x.of.match(/^([A-Z]1?)([A-Z]1?)$/);if(!m)return NaN;const A=V[m[1]],B=V[m[2]],L=len(sub(B,A));
+    const t=T.map(p=>dot(sub(p,A),sub(B,A))/L/L).find((t,i)=>t>EPS&&t<1-EPS&&len(cross(sub(T[i],A),sub(B,A)))<1e-6);return t==null?NaN:t/(1-t);}
+  return NaN;
+}
 function cloneState(st){const s=structuredClone({...st,solid:null});s.solid=st.solid;return s;}
 function remainingSteps(st){
   const s=cloneState(st);
@@ -508,7 +587,7 @@ const POLY_NAMES=['','','','треугольник','четырёхугольн�
 const sectionName=st=>{
   const n=st.truth.map(t=>{const i=findPoint(st,t);return i>=0?fmt(st.points[i].name):'?';});
   // start from the first point of the task, so it reads «KLMN…» rather than «XKTL…»
-  const g=st.given.map(x=>fmt(x.name)),k=n.findIndex(x=>x===g[0]);
+  const g=st.given.filter(x=>!isSpec(x)).map(x=>fmt(x.name)),k=n.findIndex(x=>x===g[0]);
   return (k>0?[...n.slice(k),...n.slice(0,k)]:n).join('');
 };
-if(typeof module!=='undefined')module.exports={SOLID_NAMES,cloneState,insideFace,add,fmt,symmetries,relabeledSolid,buildSolid,faceGiven,givenOf,makeSkillTask,edgeGiven,extendEdge,SOLIDS,SOLID_DEFS,PRESETS,newState,nextAction,runAction,makeTask,solveProfile,levelOf,remainingSteps,isSolved,addLine,addCross,addPar,findPoint,findLine,lineInter,sectionName};
+if(typeof module!=='undefined')module.exports={sectionValue,isSpec,planePhrase,SOLID_NAMES,cloneState,insideFace,add,fmt,symmetries,relabeledSolid,buildSolid,faceGiven,givenOf,makeSkillTask,edgeGiven,extendEdge,SOLIDS,SOLID_DEFS,PRESETS,newState,nextAction,runAction,makeTask,solveProfile,levelOf,remainingSteps,isSolved,addLine,addCross,addPar,findPoint,findLine,lineInter,sectionName};

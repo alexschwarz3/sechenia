@@ -339,7 +339,8 @@ function tryPar(i,li){
   const P=st.points[i],l=st.lines[li];
   if(strict()){
     if(!onPlane(st,P.p)){setFeedback('err',`Точка ${fmt(P.name)} не лежит в плоскости сечения.`);return renderAll();}
-    if(!(onPlane(st,l.p)&&onPlane(st,add(l.p,l.d)))){setFeedback('err',`Параллельную стоит проводить к стороне сечения, а ${l.kind==='edge'?'ребро':'прямая'} ${lname(l)} в плоскости сечения не лежит.`);return renderAll();}
+    // the new line lies in the plane only if the direction is parallel to the plane
+    if(Math.abs(dot(st.plane.n,l.d))>1e-6){setFeedback('err',`Прямая через ${fmt(P.name)}, параллельная ${lname(l)}, вышла бы из плоскости сечения: ${l.kind==='edge'?'ребро':'прямая'} ${lname(l)} не параллельна этой плоскости.`);return renderAll();}
   }
   build(()=>addPar(st,i,li));
 }
@@ -436,10 +437,13 @@ function onTap(hit,x,y,touch){
 // ---------- panel ----------
 function ratioText(g){
   const S=st?st.solid:SOLIDS[solidKey];
+  if(g.par)return `плоскость ∥ ${g.par==='line'?'прямой':'плоскости'} ${fmt(g.pts.join(''))}`;
   if(g.vertex!=null)return '— вершина';
   if(g.face!=null){const f=S.faces[g.face],u=g.uv[0],v=g.uv[1];const c=Math.abs(u-v)<1e-9&&Math.abs(u-(f.names.length===3?1/3:.5))<1e-9;return `— ${c?'центр':'внутри'} грани ${fmt(f.names.join(''))}`;}
   const e=S.edges[g.edge];
   const [a,b,[p,q]]=g.from?[g.from,g.to,g.r]:[e.a,e.b,g.t];
+  // on the extension of the edge: how far beyond its end, in edge lengths
+  if(p<0||p>q){const [end,k]=p<0?[a,-p]:[b,p-q];return `на продолжении ${fmt(a)}${fmt(b)} за ${fmt(end)}, ${fmt(end)}${g.name} : ${fmt(a)}${fmt(b)} = ${k} : ${q}`;}
   return `∈ ${fmt(a)}${fmt(b)}, ${fmt(a)}${g.name} : ${g.name}${fmt(b)} = ${p} : ${q-p}`;
 }
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -466,9 +470,9 @@ function renderPanel(){
   $('goal-step').textContent=(presetTitle?presetTitle+' · ':bankCur?'Ступень '+stage+' · ':'')+(solved?(revealed?'Ответ':'Готово'):guide?`Шаг ${Math.min(stepsDone+1,totalSteps)} из ${totalSteps}`:'Свободный режим');
   $('cond').innerHTML=$('givens').innerHTML;
   $('stamp-title').textContent=SOLID_NAMES[solidKey]+' '+fmt(SOLID_DEFS[solidKey].title.split(' ').filter(w=>/^[A-Z]/.test(w)).pop()||'');$('stamp-kind').textContent=bankCur?'Ступень '+stage:'Задача';
-  $('task-plane').innerHTML=`Построй сечение плоскостью <span class="math">${esc(st.given.map(g=>fmt(g.name)).join(''))}</span>.`;$('stamp-sheet').textContent=solved?'готово':`шаг ${Math.min(stepsDone+1,totalSteps)}/${totalSteps}`;
+  $('task-plane').innerHTML=`Построй сечение ${esc(planePhrase(st.given))}.`;$('stamp-sheet').textContent=solved?'готово':`шаг ${Math.min(stepsDone+1,totalSteps)}/${totalSteps}`;
   $('goal-text').textContent=solved?(revealed?'Ответ показан':'Сечение построено!')
-    :guide?(expected?expected.goal:'Попробуй вспомогательную прямую или посмотри ответ'):'Построй сечение плоскостью KLM';
+    :guide?(expected?expected.goal:'Попробуй вспомогательную прямую или посмотри ответ'):'Построй сечение '+planePhrase(st.given);
   // with nothing to report, the space says how to do the current step
   const TIP={line:'Нажми одну точку, потом другую.',cross:'Нажми туда, где линии пересекаются.',ext:'Нажми на нужное ребро.',par:'Нажми точку, потом прямую, которой новая будет параллельна.'};
   const tip=!fb.text&&!solved&&guide&&expected&&TIP[expected.type];
@@ -496,7 +500,7 @@ function renderLessonPanel(){
   $('eyebrow-task').textContent=kind==='test'?'Определяем уровень':kind==='review'?'Повторение с перерывами':`Тема ${d.level+1} · ${LEVELS[d.level].title}`;
   $('solid-title').textContent=kind==='lesson'?`Урок ${lesson.i+1}. ${d.title}`:d.title;
   $('givens').innerHTML=hideG?'':st.given.map(g=>`<span class="math"><b>${g.name}</b> ${esc(ratioText(g))}</span>`).join('');
-  $('task-plane').hidden=hideG;
+  $('task-plane').hidden=hideG;$('task-plane').textContent='Построй сечение '+planePhrase(st.given)+'.';
   $('cond').innerHTML=$('givens').innerHTML;$('btn-cond').hidden=hideG||(x&&x.type==='choice');
   $('stamp-title').textContent=kind==='lesson'?`Урок ${lesson.i+1}`:d.title;$('stamp-kind').textContent='Лист';$('stamp-sheet').textContent=`${Math.min(lesson.step+1,n)}/${n}`;
   $('stepper-wrap').hidden=false;
@@ -606,6 +610,8 @@ function sphereRange(l,R){const b=dot(l.p,l.d),c=dot(l.p,l.p)-R*R,D=b*b-c;if(D<=
 function lineRange(l){
   const ts=st.points.filter(q=>onLine(l,q.p)).map(q=>dot(sub(q.p,l.p),l.d));
   // an edge is a segment until the student extends it by tapping
+  // a given line (the plane is parallel to it): a little past its two vertices
+  if(l.kind==='given')return [Math.min(...ts)-0.35,Math.max(...ts)+0.35];
   if(l.kind==='edge'&&!st.ext.includes(l.edge)){
     if(cfg.autoExt&&helpersOn())for(const o of st.lines){
       if(o.kind==='edge')continue;const r=lineInter(l,o);
@@ -802,7 +808,7 @@ function drawScene(){
       if(wf>=0&&!own&&!emph)ctx.globalAlpha=0.32;
       seg(A,B);ctx.setLineDash([]);ctx.globalAlpha=1;
     }else{
-      ctx.strokeStyle=emph||C.line;ctx.lineWidth=1.4+wide+(emph?1:0);
+      ctx.strokeStyle=emph||(l.kind==='given'?C.given:C.line);ctx.lineWidth=1.4+wide+(emph?1:0)+(l.kind==='given'?0.4:0);
       if(l.kind==='par')ctx.setLineDash([10,4,2,4]);
       // a new line is drawn outward from its first point, like a pencil stroke
       const e=MOTION&&l.born?ease((now-l.born)/DUR_LINE):1;
@@ -1028,16 +1034,10 @@ function parseAnswer(raw){
   try{const v=Function('"use strict";return ('+e+')')();return typeof v==='number'&&isFinite(v)?v:NaN;}catch(err){return NaN;}
 }
 // exact values the steps can ask about; the model cube has edge 2, a lesson states its own edge length
-function sectionValue(kind,edge){
-  const k=edge/2,T=st.truth,n=T.length;
-  if(kind==='area'){let c=[0,0,0];for(let i=0;i<n;i++)c=add(c,cross(T[i],T[(i+1)%n]));return len(c)/2*k*k;}
-  if(kind==='perimeter'){let p=0;for(let i=0;i<n;i++)p+=len(sub(T[i],T[(i+1)%n]));return p*k;}
-  if(kind==='sides')return n;
-  return NaN;
-}
+
 function checkNumber(raw){
   const x=curStep();if(!x||x.type!=='number')return;
-  const v=parseAnswer(raw),want=x.value!=null?x.value:sectionValue(x.ask,x.edge||2);
+  const v=parseAnswer(raw),want=x.value!=null?x.value:sectionValue(st,x);
   if(isNaN(v)){setFeedback('err','Не получилось прочитать ответ. Пиши, например: 4,5√3, 9√3/2 или 7,79.');return renderAll();}
   if(Math.abs(v-want)<=Math.max(0.015*Math.abs(want),0.01)){lessonCheck('number');return;}
   stepHelp=true;(lesson.tried=lesson.tried||[]).push(v);
@@ -1154,7 +1154,7 @@ const SECTION_STEPS=['solve','sides','demo'];
 const curStep=()=>lesson&&!lesson.finished?lesson.def.steps[lesson.step]:null;
 const isSectionLesson=()=>!lesson||lesson.def.steps.some(x=>SECTION_STEPS.includes(x.type));
 // given points are hidden while a step is about the figure itself
-const givensHidden=()=>{const x=curStep();return !!(lesson&&lesson.def.hideGivens&&(!x||['rotate','vertex','edge','choice','skew','theory','look'].includes(x.type)));};
+const givensHidden=()=>{const x=curStep();return !!(lesson&&lesson.def.hideGivens&&(!x||['rotate','vertex','edge','choice','skew','theory','look','number'].includes(x.type)));};
 const ptIdx=n=>st.points.findIndex(q=>q.name===n);
 const edgeIdx=n=>st.lines.findIndex(l=>l.kind==='edge'&&(()=>{const e=st.solid.edges[l.edge];return e.a+e.b===n||e.b+e.a===n;})());
 const edgeName=li=>{const e=st.solid.edges[st.lines[li].edge];return [e.a+e.b,e.b+e.a];};

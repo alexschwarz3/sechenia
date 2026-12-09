@@ -51,9 +51,10 @@ function run(def,name){
       case 'par':{const j=lineIdx(st,x.to);if(j<0){fail(where,'нет прямой '+x.to);break;}const r=C.addPar(st,ptIdx(st,x.through),j);if(!r.ok)fail(where,r.msg);break;}
       case 'sides':if(!sides(st))fail(where,'стороны сечения не проводятся');break;
       case 'solve':case 'demo':if(!solveAll(st))fail(where,'решатель не достроил сечение');break;
-      case 'number':{const T=st.truth,n=T.length,k=(x.edge||2)/2;let c=[0,0,0];const cr=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
-        for(let i=0;i<n;i++){const v=cr(T[i],T[(i+1)%n]);c=[c[0]+v[0],c[1]+v[1],c[2]+v[2]];}
-        const area=Math.hypot(...c)/2*k*k;console.log(`     ${name}: площадь при ребре ${x.edge} = ${area.toFixed(3)}`);break;}
+      case 'number':{const v=x.value!=null?x.value:C.sectionValue(st,x);
+        if(!isFinite(v))fail(where,'не считается ответ');
+        if(x.check!=null&&Math.abs(v-x.check)>1e-6)fail(where,`ответ ${v}, а в тексте ${x.check}`);
+        console.log(`     ${name}: ответ ${v.toFixed(3)}`);break;}
     }
   });
 }
