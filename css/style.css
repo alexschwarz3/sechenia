@@ -977,3 +977,16 @@ html{touch-action:manipulation}
   body.in-train:not(.focus){padding-bottom:calc(42px + env(safe-area-inset-bottom,0px))}
   body.in-train:not(.focus) .sheet{height:calc(100svh - var(--toph,60px) - 42px - env(safe-area-inset-bottom,0px))}
 }
+
+/* ---- телефон: карточка шага плотнее, шапка ниже — больше места фигуре ---- */
+@media (max-width:760px){
+  body.in-train .sheet .goalbar{padding:8px 12px 10px;gap:6px}
+  body.in-train .goal-step{padding:0 2px;border:0;background:none;margin:0;min-height:0}
+  body.in-train .goal-step span{font-size:13px}
+  body.in-train .goal-step .linkbtn{font-size:13px;padding:2px 0}
+  body.in-train .goal-text{font-size:16px;line-height:1.28}
+  body.in-train .goal-fb{font-size:13.5px;line-height:1.35}
+  body.in-train .sheet .goal-actions .btn{min-height:38px}
+  body.in-train .top{padding-block:4px}
+  body.in-train .pbar:empty{display:none}
+}

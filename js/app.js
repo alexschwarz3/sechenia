@@ -572,7 +572,8 @@ function renderAll(){
   const g=$('goal-text'),before=g.textContent;
   renderPanel();
   // the step bar above the drawing repeats the panel's stepper
-  $('pbar').innerHTML=$('stepper-wrap').hidden?'':$('stepper').innerHTML;
+  // only in a lesson: in a practice task the step number is already in the card
+  $('pbar').innerHTML=!lesson||$('stepper-wrap').hidden?'':$('stepper').innerHTML;
   if(MOTION&&g.textContent!==before){g.classList.remove('anim-rise');void g.offsetWidth;g.classList.add('anim-rise');}
   draw();
 }
