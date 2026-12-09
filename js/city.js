@@ -23,9 +23,10 @@ const CITY=(()=>{
   const hourNow=()=>{const q=+new URLSearchParams(location.search).get('hour');if(q||q===0&&location.search.includes('hour='))return q;const d=new Date();return d.getHours()+d.getMinutes()/60;};
   // the New Year town: from 1 December to 14 January (?ny=1 shows it any day)
   const qs=new URLSearchParams(location.search);
-  const winter=()=>{if(qs.get('ny')==='1')return true;if(qs.get('ny')==='0')return false;const d=new Date(),m=d.getMonth(),day=d.getDate();return m===11||(m===0&&day<=14);};
+  // switched off: the user did not like it (2026-12-09); ?ny=1 still shows it
+  const winter=()=>qs.get('ny')==='1';
   // New Year's night: fireworks from 23:00 on 31 December till 3:00 on 1 January
-  const nyNight=()=>{if(qs.get('ny')==='fire')return true;const d=new Date(),m=d.getMonth(),day=d.getDate(),h=d.getHours();return (m===11&&day===31&&h>=23)||(m===0&&day===1&&h<3);};
+  const nyNight=()=>qs.get('ny')==='fire';
   const GARL=['#ff5a4f','#ffd166','#7ee0b5','#ff8fd1','#8fc8ff'];
   const ease=t=>t<0?0:t>1?1:1-Math.pow(1-t,3);
   const easeBack=t=>{if(t<=0)return 0;if(t>=1)return 1;const c=1.5;return 1+(c+1)*Math.pow(t-1,3)+c*Math.pow(t-1,2);};
