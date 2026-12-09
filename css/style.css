@@ -945,3 +945,16 @@ html{touch-action:manipulation}
 @media (max-width:760px){
   body.in-train:not(.focus) #btn-home{display:inline-flex}
 }
+/* быстрый переход из задачи: домик и фото рядом в шапке, на месте пустого промежутка */
+#btn-photo-q{display:none}
+@media (max-width:760px){
+  body.in-train:not(.focus) #btn-photo-q{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;min-width:40px;padding:0;border-radius:50%}
+  body.in-train:not(.focus) #btn-home{margin-right:-2px}
+}
+#mode-seg button{white-space:nowrap}
+@media (max-width:420px){
+  body.in-train:not(.focus) #btn-home,body.in-train:not(.focus) #btn-photo-q{width:36px;height:36px;min-width:36px}
+  body.in-train .top{gap:6px}
+  #mode-seg button{padding-inline:9px}
+  #btn-menu{padding-inline:10px}
+}

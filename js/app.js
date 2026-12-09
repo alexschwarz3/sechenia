@@ -1033,6 +1033,7 @@ $('btn-exit').onclick=()=>{closeMore();goLearn();};
 $('btn-x').onclick=()=>{closeMore();goLearn();};
 $('btn-cut').onclick=()=>{cutStart=performance.now();draw();};
 $('btn-home').onclick=()=>{closeMore();goLearn();};
+$('btn-photo-q').onclick=()=>{closeMore();location.hash='solve';};
 $('btn-demo').onclick=()=>{
   const x=curStep();if(!x||x.type!=='demo'||!expected)return;
   const a=expected;
