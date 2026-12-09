@@ -958,3 +958,22 @@ html{touch-action:manipulation}
   #mode-seg button{padding-inline:9px}
   #btn-menu{padding-inline:10px}
 }
+
+/* ---- задача на телефоне: полоса разделов снова внизу, тонкая и вплотную, без пустого отступа под ней.
+   В браузере низ страницы и так над панелью Safari; отступ под «полоску» iPhone нужен только у значка на экране «Домой» ---- */
+@media (max-width:760px){
+  body.in-train:not(.focus) #btn-home,body.in-train:not(.focus) #btn-photo-q{display:none!important}
+  body.in-train:not(.focus) .top .logo{display:flex!important}
+  body.in-train:not(.focus) #nav-seg{display:flex;padding:0 6px;height:42px}
+  body.in-train:not(.focus) #nav-seg button{min-height:40px;padding:2px}
+  body.in-train:not(.focus) #nav-seg span{display:none}
+  body.in-train:not(.focus) #nav-seg .nav-ic{width:23px;height:23px}
+  body.in-train:not(.focus) #nav-seg button[aria-pressed="true"] .nav-ic{stroke-width:2.1}
+  body.in-train:not(.focus){padding-bottom:42px}
+  body.in-train:not(.focus) .sheet{height:calc(100svh - var(--toph,60px) - 42px)}
+}
+@media (max-width:760px) and (display-mode:standalone){
+  body.in-train:not(.focus) #nav-seg{height:calc(42px + env(safe-area-inset-bottom,0px));padding-bottom:env(safe-area-inset-bottom,0px)}
+  body.in-train:not(.focus){padding-bottom:calc(42px + env(safe-area-inset-bottom,0px))}
+  body.in-train:not(.focus) .sheet{height:calc(100svh - var(--toph,60px) - 42px - env(safe-area-inset-bottom,0px))}
+}
