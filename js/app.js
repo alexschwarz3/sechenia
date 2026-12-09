@@ -1398,8 +1398,9 @@ function handleChoice(k){
 function showLessonEnd(){
   if(!lesson||!lesson.finished||lesson.i<0)return;
   const last=lesson.i===LESSONS.length-1,lv=LESSONS[lesson.i].level,nextLv=last?null:LESSONS[lesson.i+1].level;
+  const tids=LESSONS.map((l,i)=>i).filter(i=>LESSONS[i].level===lv),tdone=tids.filter(i=>prog[i]&&prog[i].done).length;
   showCard({
-    stamp:'Зачтено',
+    stamp:'Зачтено',solid:{key:SOLIDLOOK.themeSolid(lv),from:Math.max(0,tdone-1)/tids.length,to:tdone/tids.length},
     count:`Урок ${lesson.i+1} пройден`,title:nextLv!=null&&nextLv>lv?`Уровень «${LEVELS[lv].title}» пройден!`:'Готово!',paras:[lesson.def.outro],
     go:last?'К практике':'Следующий урок',
     onGo:()=>{if(last)goPractice();else startLesson(lesson.i+1);},
@@ -1411,6 +1412,10 @@ let cardGo=null;
 function showCard(o){
   const old=$('lcard').querySelector('.stamp-ok');if(old)old.remove();
   if(o.stamp){const sp=document.createElement('div');sp.className='stamp-ok';sp.textContent=o.stamp;$('lcard').querySelector('.tour-card').appendChild(sp);}
+  {const card=$('lcard').querySelector('.tour-card');let box=card.querySelector('.lcard-solid');
+   if(o.solid){if(!box){box=document.createElement('div');box.className='lcard-solid';card.insertBefore(box,card.firstChild);}
+     box.hidden=false;SOLIDLOOK.spin(box,o.solid.key,o.solid.to,{from:o.solid.from,pad:10});}
+   else if(box){box.hidden=true;box.querySelectorAll('canvas').forEach(c=>{c._stop&&c._stop();c.remove();});}}
   $('lcard-count').textContent=o.count;
   $('lcard-title').textContent=o.title;
   $('lcard-text').innerHTML=o.paras.map(t=>`<p>${esc(t)}</p>`).join('');
@@ -1442,7 +1447,15 @@ function renderLearn(){
   $('streak-pill').onclick=()=>$('goal-card').scrollIntoView({behavior:'smooth',block:'center'});
   // continue: the next lesson with its topic picture
   const nl=next<0?null:LESSONS[next],lv=nl?LEVELS[nl.level]:null;
-  $('hero-pic').innerHTML=fresh||!lv?PICS.section:(PICS[lv.pic]||PICS.section);
+  // the topic's own solid with a red section at the topic's progress; it can be spun with a finger
+  {const k=nl?nl.level:LEVELS.length-1,tids=LESSONS.map((l,i)=>i).filter(i=>LESSONS[i].level===k),tdone=tids.filter(i=>done.includes(i)).length;
+   const tp=next<0?1:tdone/tids.length,key=SOLIDLOOK.themeSolid(k),sig=key+'|'+tp,hp=$('hero-pic');
+   if(hp.dataset.look!==sig){
+     const prev=hp.dataset.look&&hp.dataset.look.split('|')[0]===key?+hp.dataset.look.split('|')[1]:0;hp.dataset.look=sig;
+     const spun=store.get('sech-spun','')==='1',pc=Math.round(100*tp);
+     hp.innerHTML=`<div class="hero-lab"><b>${pc}%</b><span>${next<0?'курс пройден — фигура заполнена':`темы ${k+1} пройдено. С каждым уроком сечение поднимается выше`}</span>${spun?'':'<small class="hero-hint">потяни фигуру — она крутится</small>'}</div>`;
+     SOLIDLOOK.spin(hp,key,tp,{from:prev,onSpin:()=>{store.set('sech-spun','1');const h=hp.querySelector('.hero-hint');if(h)h.remove();}});
+   }}
   if(fresh){
     $('cont-kicker').textContent=`Курс с нуля · ${LEVELS.length} тем · ${total} уроков · около ${hrs} ч · бесплатно`;
     $('cont-title').textContent='Сечения многогранников';
@@ -1464,8 +1477,8 @@ function renderLearn(){
   $('tile-daily').classList.toggle('is-done',dd);
   $('tile-daily').onclick=startDaily;
   // the goal: ring, text, week
-  const fr=q.met?1:Math.min(1,q.n/goal),C=2*Math.PI*18;
-  $('goal-arc').style.strokeDasharray=`${C*fr} ${C}`;$('goal-arc').style.opacity=fr?1:0;$('goal-card').classList.toggle('met',!!q.met);
+  const fr=q.met?1:Math.min(1,q.n/goal);
+  $('goal-solid').innerHTML=SOLIDLOOK.svg('cube',fr,54);$('goal-card').classList.toggle('met',!!q.met);
   $('goal-title').textContent=q.met?'Цель дня выполнена':`Цель дня: ${Math.min(q.n,goal)} из ${goal}`;
   const si=streakInfo(),restToday=isRest(new Date())&&!q.met;
   $('goal-note').textContent=restToday?'Сегодня выходной — серия не сгорит':sk?`Серия: ${sk} ${daysWord(sk)} подряд`:'Выполни цель — начнётся серия дней';
@@ -1521,7 +1534,7 @@ function renderLearn(){
     const ids=LESSONS.map((l,i)=>i).filter(i=>LESSONS[i].level===k);
     const doneN=ids.filter(i=>done.includes(i)).length,state=doneN===ids.length?'is-done':k===openTopic?'is-current':'';
     html+=`<details class="topic ${state}"${k===openTopic?' open':''}><summary class="topic-head">
-      <span class="topic-num">${doneN===ids.length?ICON_CHECK:k+1}</span>
+      <span class="topic-num topic-solid" title="Тема ${k+1}">${SOLIDLOOK.svg(SOLIDLOOK.themeSolid(k),doneN/ids.length,46)}</span>
       <span class="topic-pic">${PICS[lv.pic]||''}</span>
       <span class="topic-main"><span class="topic-kicker">Тема ${k+1} · ${ids.length} ${ids.length<5?'урока':'уроков'} · ≈ ${ids.reduce((m,i)=>m+lessonMinutes(LESSONS[i]),0)} мин</span>
         <span class="topic-title">${esc(lv.title)}</span><span class="topic-sub">${esc(lv.sub)}</span>

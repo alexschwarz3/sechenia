@@ -930,3 +930,19 @@ html{touch-action:manipulation}
 .sheet:has(.slide.slide-task:not([hidden])) #goal-choices{position:relative;z-index:15}
 .slide.slide-task{padding-bottom:180px}
 .num-form label{line-height:1.4;font-weight:500}
+
+/* ---- фирменная фишка: прогресс — сечение в фигуре темы; живая фигура крутится пальцем ---- */
+.cont-pic{position:relative;display:flex;align-items:center;gap:6px;min-height:190px;padding:8px 14px!important}
+.cont-pic canvas.look-spin{flex:1 1 55%;height:180px;min-width:0;touch-action:pan-y;cursor:grab}
+.cont-pic canvas.look-spin:active{cursor:grabbing}
+.hero-lab{flex:0 1 42%;display:flex;flex-direction:column;gap:4px;font-size:13px;line-height:1.35;color:var(--muted)}
+.hero-lab b{font-size:34px;line-height:1;color:var(--section);font-weight:700;letter-spacing:-.5px}
+.hero-hint{display:inline-flex;align-items:center;gap:6px;margin-top:6px;color:var(--ink);font-size:12.5px}
+.hero-hint::before{content:"";width:22px;height:10px;border:1.5px solid var(--ink);border-radius:10px;border-left-color:transparent;transform:rotate(-8deg)}
+.goal-solid{flex:none;width:54px;height:54px;display:block}
+.goal-solid svg{display:block}
+.topic-num.topic-solid{width:48px!important;height:48px!important;border:0!important;background:transparent!important;border-radius:0!important;padding:0}
+.topic-num.topic-solid svg{display:block}
+.lcard-solid{display:flex;justify-content:center;margin:-4px auto 4px}
+.lcard-solid canvas.look-spin{width:150px;height:130px;touch-action:pan-y;cursor:grab}
+@media (prefers-reduced-motion: reduce){.cont-pic canvas.look-spin,.lcard-solid canvas.look-spin{cursor:default}}
