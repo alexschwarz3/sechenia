@@ -25,7 +25,7 @@ function stepMotion(){
   return moving||Math.abs(vYaw)+Math.abs(vPitch)>1e-4;
 }
 let screenLines=[],screenPts=[],hoverCross=null,screenCands=[],cands=[];
-let fitSc=null,fitCy=0,fitW=0,fitH=0,fitAnim=false;
+let fitSc=null,fitCy=0,fitW=0,fitH=0,fitAnim=false,fitAx=0,fitAy=0;
 // construction animations: lines draw themselves, points pop, the section fills in
 const MOTION=!window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const DUR_LINE=420,DUR_PT=320,DUR_SEC=650;
@@ -654,7 +654,7 @@ function drawScene(){
   // 1.75·r: a bounding sphere is loose, a solid's outline never spans its full diameter.
   // the answer panel of a question covers the bottom of the sheet: keep the figure above it
   const chp=$('goal-choices'),chH=chp.hidden||getComputedStyle(chp).position==='static'?0:chp.offsetHeight+16;
-  const narrow=W<600,padX=narrow?14:36,padTop=narrow?18:26,padBot=Math.max(narrow?18:44,chH);
+  const narrow=W<600,padX=narrow?8:36,padTop=narrow?18:26,padBot=Math.max(narrow?18:44,chH);
   const box=Math.min(W-2*padX,H-padTop-padBot);
   const rad=Math.max(...Object.values(S.V).map(v=>len(sub(v,S.center))));
   // the camera is fixed for the whole task: it already makes room for the far points
@@ -670,15 +670,20 @@ function drawScene(){
   // as it appears: the view glides out just enough, instead of starting small «in case».
   // Measured in the resting view, so turning the solid never resizes it.
   const OB0=0.5*Math.SQRT1_2;
-  let ex=0,ey=0;
-  for(const q of [...Object.values(S.V),...st.points.map(q=>q.p)]){const d=sub(q,S.center);ex=Math.max(ex,Math.abs(d[0]-OB0*d[2]));ey=Math.max(ey,Math.abs(d[1]-OB0*d[2]));}
-  const lab=22; // room for the letters around the outermost points
+  // the frame is the box around everything drawn, centred on that box: a trace far on one side
+  // takes room only on its side, the solid does not shrink on both sides for it
+  let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;
+  for(const q of [...Object.values(S.V),...st.points.map(q=>q.p)]){const d=sub(q,S.center),px=d[0]-OB0*d[2],py=d[1]-OB0*d[2];
+    x0=Math.min(x0,px);x1=Math.max(x1,px);y0=Math.min(y0,py);y1=Math.max(y1,py);}
+  const ex=(x1-x0)/2,ey=(y1-y0)/2,axT=(x1+x0)/2,ayT=(y1+y0)/2;
+  const lab=narrow?19:22; // room for the letters around the outermost points
   const target=Math.max(4,Math.min((W/2-padX-lab)/ex,((H-padTop-padBot)/2-lab)/ey));
   // scale and vertical centre glide to their targets instead of jumping
   const cyT=padTop+(H-padTop-padBot)/2;
-  if(fitSc===null||fitW!==W||fitH!==H){fitSc=target;fitCy=cyT;fitW=W;fitH=H;}
+  if(fitSc===null||fitW!==W||fitH!==H){fitSc=target;fitCy=cyT;fitW=W;fitH=H;fitAx=axT;fitAy=ayT;}
   else{
     let moving=false;
+    if(Math.abs(fitAx-axT)+Math.abs(fitAy-ayT)>0.004){fitAx+=(axT-fitAx)*0.15;fitAy+=(ayT-fitAy)*0.15;moving=true;}else{fitAx=axT;fitAy=ayT;}
     if(Math.abs(fitSc-target)>0.3){fitSc+=(target-fitSc)*0.15;moving=true;}else fitSc=target;
     if(Math.abs(fitCy-cyT)>0.5){fitCy+=(cyT-fitCy)*0.15;moving=true;}else fitCy=cyT;
     if(moving)draw();
@@ -688,7 +693,8 @@ function drawScene(){
   // the textbook projection (фронтальная диметрия): the front face is drawn true, depth goes up and
   // to the right at 45° and is halved. It is parallel, so parallel edges stay parallel.
   const OB=0.5*Math.SQRT1_2*(1-morph),ob=r=>[r[0]-OB*r[2],r[1]-OB*r[2]];
-  const c0=ob(rot(S.center)),mx=c0[0],my=c0[1],cyS=fitCy;
+  // the frame's centre is a point at the solid's depth, so turning the solid carries it along
+  const c0=ob(rot(add(S.center,[fitAx,fitAy,0]))),mx=c0[0],my=c0[1],cyS=fitCy;
   const P=p=>{const r=ob(rot(p));return [W/2+(r[0]-mx)*sc,cyS-(r[1]-my)*sc];};
   const seg=(a,b)=>{ctx.beginPath();ctx.moveTo(...P(a));ctx.lineTo(...P(b));ctx.stroke();};
   const poly=(pts,fill,stroke,lw)=>{ctx.beginPath();pts.forEach((p,i)=>{const q=P(p);i?ctx.lineTo(...q):ctx.moveTo(...q);});ctx.closePath();if(fill){ctx.fillStyle=fill;ctx.fill();}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=lw;ctx.stroke();}};
