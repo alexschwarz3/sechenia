@@ -1220,3 +1220,9 @@ p.goal-step{background:transparent!important;padding:0!important;border:none!imp
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) :is(.topic-solid,.goal-solid){--section-fill:rgba(255,77,109,.34)}}
 :root[data-theme="dark"] :is(.topic-solid,.goal-solid){--section-fill:rgba(255,77,109,.34)}
 .topic.is-current .topic-num.topic-solid,.topic .topic-num.topic-solid{background:transparent!important;border:none!important}
+/* достижения: на компьютере — сетка, все сразу; на телефоне — лента пальцем с затуханием у края */
+@media (min-width:761px){
+  .learn .badges{display:grid!important;grid-template-columns:repeat(6,1fr)!important;gap:10px!important;overflow:visible!important;-webkit-mask-image:none!important;mask-image:none!important}
+  .learn .badge{flex:none!important;width:auto!important}
+}
+@media (max-width:760px){.badges{-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent)}}
