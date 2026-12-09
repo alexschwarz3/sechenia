@@ -7,6 +7,8 @@ const CITY=(()=>{
   const SHAPES=[['box',30,46],['house',34,40],['tower',22,92],['pyr',34,46],['slab',40,64],['tetra',30,40],['tower',24,118],['house',30,54],['step',36,76],['pyr',28,58],['tower',20,100],['cyl',30,70],['box',36,52]];
   // небо по часу: верх, середина, низ
   const SKY=[[0,'#12102e','#241c63','#3d2a7a'],[4.8,'#12102e','#241c63','#3d2a7a'],[6.3,'#ffc59c','#ff9c8b','#ff7f98'],[8.5,'#4ea8f5','#7cc3fa','#b7defc'],[16.5,'#4ea8f5','#7cc3fa','#b7defc'],[18.6,'#ff9b45','#ff5f6d','#a8326e'],[20.4,'#3b2a8a','#5a3a9a','#b8557c'],[21.8,'#12102e','#241c63','#3d2a7a'],[24,'#12102e','#241c63','#3d2a7a']];
+  // the site's accent follows the same sky: coral at dawn, blue by day, raspberry at sunset, violet at night
+  const ACC=[[0,'#7a5cff'],[5.4,'#7a5cff'],[5.9,'#ff6a55'],[7.9,'#ff6a55'],[8.4,'#0a84ff'],[17.3,'#0a84ff'],[17.8,'#e8336f'],[19.9,'#e8336f'],[20.4,'#7a5cff'],[24,'#7a5cff']];
   const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
   const mix=(a,b,t)=>a.map((v,i)=>Math.round(v+(b[i]-v)*t));
   const rgb=(c,a=1)=>`rgba(${c[0]},${c[1]},${c[2]},${a})`;
@@ -132,5 +134,9 @@ const CITY=(()=>{
     setInterval(kick,60000);
     return {update(o){set(o);kick();},grow(i){st.grow=i;st.growAt=performance.now();kick();}};
   }
+  function accentAt(h){let i=0;while(i<ACC.length-2&&h>=ACC[i+1][0])i++;const A=ACC[i],B=ACC[i+1],t=Math.max(0,Math.min(1,(h-A[0])/((B[0]-A[0])||1)));return mix(hex(A[1]),hex(B[1]),t);}
+  function applyAccent(){const c=accentAt(hourNow()),r=document.documentElement.style;r.setProperty('--accent',rgb(c));r.setProperty('--accent-ink','#fff');r.setProperty('--accent-soft',rgb(c,.12));}
+  // one calm colour for the whole site; ?acc=#hex lets a preview try another
+  {const q=new URLSearchParams(location.search).get('acc');if(q){const r=document.documentElement.style;r.setProperty('--accent','#'+q.replace('#',''));r.setProperty('--accent-ink','#fff');}}
   return {mount,count:SHAPES.length};
 })();

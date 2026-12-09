@@ -1040,13 +1040,13 @@ html{touch-action:manipulation}
 
 /* ===================== v5 · как у Apple (2026-12-09) =====================
    Светло-серый фон, белые карточки без рамок, крупные заголовки, кнопки-«таблетки»,
-   главные кнопки чёрные (в тёмной теме белые). Шрифт — системный Apple (на iPhone SF). */
+   один цвет на весь сайт — коралловый (выбран пользователем). Шрифт — системный Apple (на iPhone SF). */
 :root{
   --bg:#f2f2f7;--paper:#ffffff;--panel:#ffffff;--border:rgba(60,60,67,.12);--rule:rgba(60,60,67,.18);--grid:#eef0f4;
   --ink:#1c1c1e;--muted:#8a8a8e;--hidden:#c4c4c8;--line:#8e8e93;--face:#3a3a3c;
   --given:#248a3d;--built:#ff9500;--section:#ff3b30;--section-fill:rgba(255,59,48,.13);--hint:#ff9500;
   --ok:#34c759;--ok-bg:#e8f8ec;--err:#ff3b30;--err-bg:#ffeceb;--warn-bg:#fff4e0;--chip:rgba(118,118,128,.12);
-  --accent:#1c1c1e;--accent-ink:#ffffff;--solid:#1c1c1e;--solid-ink:#fff;
+  --accent:#ef5b45;--accent-ink:#ffffff;--solid:#1c1c1e;--solid-ink:#fff;
   --f-body:-apple-system,BlinkMacSystemFont,'SF Pro Text','Inter','Golos Text',system-ui,sans-serif;
   --f-display:-apple-system,BlinkMacSystemFont,'SF Pro Display','Inter','Golos Text',system-ui,sans-serif;
   --r:14px}
@@ -1055,13 +1055,13 @@ html{touch-action:manipulation}
   --ink:#fff;--muted:#8d8d93;--hidden:#545458;--line:#98989d;--face:#e5e5ea;
   --given:#30d158;--built:#ff9f0a;--section:#ff453a;--section-fill:rgba(255,69,58,.2);--hint:#ff9f0a;
   --ok:#30d158;--ok-bg:#12301b;--err:#ff453a;--err-bg:#3a1512;--warn-bg:#33270f;--chip:rgba(118,118,128,.24);
-  --accent:#fff;--accent-ink:#000;--solid:#fff;--solid-ink:#000;color-scheme:dark}}
+  --accent:#ff6a55;--accent-ink:#fff;--solid:#fff;--solid-ink:#000;color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#000;--paper:#1c1c1e;--panel:#1c1c1e;--border:rgba(84,84,88,.5);--rule:rgba(84,84,88,.6);--grid:#26262a;
   --ink:#fff;--muted:#8d8d93;--hidden:#545458;--line:#98989d;--face:#e5e5ea;
   --given:#30d158;--built:#ff9f0a;--section:#ff453a;--section-fill:rgba(255,69,58,.2);--hint:#ff9f0a;
   --ok:#30d158;--ok-bg:#12301b;--err:#ff453a;--err-bg:#3a1512;--warn-bg:#33270f;--chip:rgba(118,118,128,.24);
-  --accent:#fff;--accent-ink:#000;--solid:#fff;--solid-ink:#000;color-scheme:dark}
+  --accent:#ff6a55;--accent-ink:#fff;--solid:#fff;--solid-ink:#000;color-scheme:dark}
 body{font-family:var(--f-body);letter-spacing:-.01em;-webkit-font-smoothing:antialiased}
 .math,.math *{font-family:var(--f-math)}
 .home-hi{font-size:34px!important;font-weight:700!important;letter-spacing:-.025em!important;line-height:1.1!important}
@@ -1110,3 +1110,16 @@ body{font-family:var(--f-body);letter-spacing:-.01em;-webkit-font-smoothing:anti
 .cont-card .cont-bar{background:rgba(255,255,255,.25)!important}.cont-card .cont-bar i{background:#fff!important}
 .cont-card .btn.primary{background:#fff!important;color:#000!important}
 .cont-card .cont-test{color:#fff!important;opacity:.85}
+/* акцент по небу города (js/city.js задаёт --accent): кнопки и выделения цветные, не чёрно-белые */
+.textbtn,.linkbtn,#goal-edit,.cont-test{color:var(--accent)!important}
+.wd.met i{background:var(--accent)!important;border-color:var(--accent)!important}.wd.met i svg{stroke:#fff!important}
+.wd.today:not(.met) i{border-color:var(--accent)!important}
+.badge.got .badge-ic{background:var(--accent)!important}.badge.got .badge-ic svg{stroke:#fff!important}
+#nav-seg button[aria-pressed="true"]{color:var(--accent)!important}
+.onb-opt[aria-pressed="true"]{box-shadow:inset 0 0 0 2px var(--accent)!important}
+.onb-opt[aria-pressed="true"] .onb-ic{background:var(--accent)!important}.onb-opt[aria-pressed="true"] .onb-ic svg{stroke:#fff!important}.onb-opt[aria-pressed="true"] .onb-ic b{color:#fff!important}
+.onb-bar i{background:var(--accent)!important}
+.goal-opt[aria-pressed="true"] b,.goal-opt[aria-pressed="true"] span,.rest-d[aria-pressed="true"]{color:#fff!important}
+.home-tile svg,.streak-pill svg{stroke:var(--accent)!important}
+#goal-arc{stroke:var(--accent)!important}
+.lesson-row.is-next,.topic.is-current{box-shadow:inset 0 0 0 2px var(--accent)!important}
