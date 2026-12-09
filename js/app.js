@@ -1497,7 +1497,7 @@ function renderLearn(){
      showToast({ic:dn===ids.length?'check':'cube',t:`Тема ${k+1} · ${LEVELS[k].title}`,s:dn===ids.length?'Построено — тема пройдена':cur?`Строим: ${dn} из ${ids.length} уроков`:dn?`Начато: ${dn} из ${ids.length} уроков`:'Ещё не построено'});}});}
    const built=LEVELS.map((_,k)=>!!topicDone(k)),k=nl?nl.level:-1;
    const tids=k<0?[]:LESSONS.map((l,i)=>i).filter(i=>LESSONS[i].level===k),frac=tids.length?tids.filter(i=>done.includes(i)).length/tids.length:0;
-   city.update({built,cur:k,curFrac:frac});
+   city.update({built,cur:k,curFrac:frac,goalMet:!!today().met});
    // a topic finished since the last visit: its building grows in front of the student
    const nb=built.filter(Boolean).length,seen=+store.get('sech-city-n','0');
    if(nb>seen){const last=built.lastIndexOf(true);setTimeout(()=>city.grow(last),450);}

@@ -21,6 +21,12 @@ const CITY=(()=>{
     return {c,night};
   }
   const hourNow=()=>{const q=+new URLSearchParams(location.search).get('hour');if(q||q===0&&location.search.includes('hour='))return q;const d=new Date();return d.getHours()+d.getMinutes()/60;};
+  // the New Year town: from 1 December to 14 January (?ny=1 shows it any day)
+  const qs=new URLSearchParams(location.search);
+  const winter=()=>{if(qs.get('ny')==='1')return true;if(qs.get('ny')==='0')return false;const d=new Date(),m=d.getMonth(),day=d.getDate();return m===11||(m===0&&day<=14);};
+  // New Year's night: fireworks from 23:00 on 31 December till 3:00 on 1 January
+  const nyNight=()=>{if(qs.get('ny')==='fire')return true;const d=new Date(),m=d.getMonth(),day=d.getDate(),h=d.getHours();return (m===11&&day===31&&h>=23)||(m===0&&day===1&&h<3);};
+  const GARL=['#ff5a4f','#ffd166','#7ee0b5','#ff8fd1','#8fc8ff'];
   const ease=t=>t<0?0:t>1?1:1-Math.pow(1-t,3);
   const easeBack=t=>{if(t<=0)return 0;if(t>=1)return 1;const c=1.5;return 1+(c+1)*Math.pow(t-1,3)+c*Math.pow(t-1,2);};
   // a stable pseudo-random number for building i, window k
@@ -73,8 +79,24 @@ const CITY=(()=>{
         x+=(w0+DX+gap)*k;
       }
       // ground
-      ctx.fillStyle='rgba(0,0,0,.10)';ctx.fillRect(0,G,W,H-G);
-      ctx.strokeStyle='rgba(255,255,255,.65)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(0,G+.5);ctx.lineTo(W,G+.5);ctx.stroke();
+      const wn=winter();
+      if(wn){
+        // snowdrifts
+        ctx.fillStyle=`rgba(255,255,255,${.92-nt*.15})`;ctx.beginPath();ctx.moveTo(0,H);ctx.lineTo(0,G+2);
+        for(let xx=0;xx<=W;xx+=6)ctx.lineTo(xx,G+1-3*Math.sin(xx*.045)-2*Math.sin(xx*.13+1));
+        ctx.lineTo(W,H);ctx.closePath();ctx.fill();
+        ctx.fillStyle=`rgba(120,140,190,${.18+nt*.1})`;ctx.fillRect(0,H-8,W,8);
+        // small firs between the houses
+        for(const [fx,fh] of [[.30,24],[.52,20],[.71,26],[.9,22]])fir(fx*W,G+5,fh,nt,false,0);
+        // the big tree: one bauble per finished topic, the star lights up when today's goal is met
+        fir(W*.075,G+8,Math.min(78,G*.5),nt,true,st.built.filter(Boolean).length,t);
+      }else{
+        ctx.fillStyle='rgba(0,0,0,.10)';ctx.fillRect(0,G,W,H-G);
+        ctx.strokeStyle='rgba(255,255,255,.65)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(0,G+.5);ctx.lineTo(W,G+.5);ctx.stroke();
+      }
+      if(wn&&!reduce){for(let i=0;i<70;i++){const sp=12+rnd(i,7)*22,x=(rnd(i,5)*W+Math.sin(t*.8+i)*10+W)%W,y=(rnd(i,6)*H+t*sp)%H,r=.8+rnd(i,8)*1.6;
+        ctx.globalAlpha=.55+rnd(i,9)*.4;ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();}ctx.globalAlpha=1;}
+      if(nyNight()&&!reduce)fireworks(W,G,t);
       if(animating&&visible)raf=requestAnimationFrame(draw);
     }
     function drawBuilding(type,x,G,w,h,dx,dy,o){
@@ -122,7 +144,44 @@ const CITY=(()=>{
           ctx.fillRect(wx,wy,ww,wh);ctx.shadowBlur=0;
         }
       }
+      if(built&&f>.85&&winter()&&type!=='pyr'&&type!=='tetra'){
+        const yt=G-h+(type==='house'||type==='tower'?2:3),n=Math.max(3,Math.round(w/6));
+        ctx.strokeStyle=`rgba(60,60,80,${.35-nt*.15})`;ctx.lineWidth=.7;ctx.beginPath();
+        for(let j=0;j<=n;j++){const u=j/n,xx=x+u*w,yy=yt+3.2*Math.sin(u*Math.PI*2)**2;j?ctx.lineTo(xx,yy):ctx.moveTo(xx,yy);}ctx.stroke();
+        for(let j=0;j<=n;j++){const u=j/n,xx=x+u*w,yy=yt+3.2*Math.sin(u*Math.PI*2)**2,col=GARL[(i+j)%GARL.length],tw=.5+.5*Math.sin(o.t*3+j*1.7+i);
+          ctx.globalAlpha=.55+.45*tw;ctx.fillStyle=col;if(nt>.2){ctx.shadowColor=col;ctx.shadowBlur=6*tw;}ctx.beginPath();ctx.arc(xx,yy+1.2,1.6,0,7);ctx.fill();ctx.shadowBlur=0;}
+        ctx.globalAlpha=1;}
       if(built&&i===st.grow&&f<1.2){const e=(o.now-st.growAt)/1400;if(e>.6&&e<1.6){ctx.globalAlpha=Math.max(0,1-(e-.6));ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x+w/2,G-h-8,6+(e-.6)*28,0,7);ctx.stroke();ctx.globalAlpha=1;}}
+    }
+    // a fir made of three stacked triangles (a pyramid seen from the side)
+    function fir(cx,base,h,nt,big,balls,t){
+      const g1=nt>.5?'#1f5c45':'#2e8b5f',g2=nt>.5?'#184a38':'#24734e',w=h*.62;
+      ctx.fillStyle='#7a5636';ctx.fillRect(cx-h*.05,base-h*.12,h*.1,h*.12);
+      const tiers=[[0,1,.36],[.28,.78,.33],[.52,.54,.3]];const pts=[];
+      for(const [o0,ww,hh] of tiers){const y0=base-h*.1-h*o0,ty=y0-h*hh-h*.08,hw=w*ww/2;
+        ctx.fillStyle=g1;ctx.beginPath();ctx.moveTo(cx-hw,y0);ctx.lineTo(cx,ty);ctx.lineTo(cx+hw,y0);ctx.closePath();ctx.fill();
+        ctx.fillStyle=g2;ctx.beginPath();ctx.moveTo(cx,ty);ctx.lineTo(cx+hw,y0);ctx.lineTo(cx,y0);ctx.closePath();ctx.fill();
+        // snow on the branches
+        ctx.fillStyle='rgba(255,255,255,.9)';ctx.beginPath();ctx.moveTo(cx-hw*.35,ty+(y0-ty)*.38);ctx.lineTo(cx,ty);ctx.lineTo(cx+hw*.35,ty+(y0-ty)*.38);ctx.quadraticCurveTo(cx,ty+(y0-ty)*.5,cx-hw*.35,ty+(y0-ty)*.38);ctx.fill();
+        pts.push([cx,y0,hw,ty]);}
+      if(!big)return;
+      // baubles: one for each finished topic, in a fixed order over the tiers
+      for(let b=0;b<Math.min(balls,N);b++){const tier=pts[b%3],[px,y0,hw,ty]=tier,u=(rnd(b,11)-.5)*1.4,v=.45+rnd(b,12)*.45;
+        const bx=px+u*hw*v,by=ty+(y0-ty)*v,col=GARL[b%GARL.length];
+        ctx.fillStyle=col;if(nt>.2){ctx.shadowColor=col;ctx.shadowBlur=5;}ctx.beginPath();ctx.arc(bx,by,h*.035+1,0,7);ctx.fill();ctx.shadowBlur=0;}
+      // the star: lit when today's goal is met
+      const top=pts[2][3],R=h*.075+2,on=!!st.goalMet;
+      ctx.beginPath();for(let k2=0;k2<10;k2++){const a=-Math.PI/2+k2*Math.PI/5,r=k2%2?R*.45:R;ctx.lineTo(cx+r*Math.cos(a),top-2+r*Math.sin(a));}ctx.closePath();
+      if(on){ctx.fillStyle='#ffd166';ctx.shadowColor='#ffd166';ctx.shadowBlur=10+4*Math.sin((t||0)*3);ctx.fill();ctx.shadowBlur=0;}
+      else{ctx.strokeStyle='rgba(255,230,160,.9)';ctx.lineWidth=1.3;ctx.stroke();}
+    }
+    function fireworks(W,G,t){
+      for(let b=0;b<3;b++){const per=2.2,ph=(t+b*.73)%per/per,id=Math.floor((t+b*.73)/per)*3+b;
+        const cx=W*(.18+.64*rnd(id,1)),cy=18+(G*.45)*rnd(id,2),col=GARL[id%GARL.length],R=18+22*rnd(id,3);
+        if(ph<.18){ctx.fillStyle='#fff';ctx.globalAlpha=.8;ctx.beginPath();ctx.arc(cx,G-(G-cy)*(ph/.18),1.6,0,7);ctx.fill();}
+        else{const e=(ph-.18)/.82;ctx.globalAlpha=Math.max(0,1-e);ctx.fillStyle=col;
+          for(let k2=0;k2<22;k2++){const a=k2/22*Math.PI*2,r=R*Math.sqrt(e);ctx.beginPath();ctx.arc(cx+r*Math.cos(a),cy+r*Math.sin(a)+e*e*10,1.5,0,7);ctx.fill();}}
+        ctx.globalAlpha=1;}
     }
     function kick(){if(!raf)raf=requestAnimationFrame(draw);}
     cv.addEventListener('click',e=>{const r=cv.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;
