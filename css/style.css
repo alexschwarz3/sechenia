@@ -1020,3 +1020,20 @@ html{touch-action:manipulation}
   body.in-train:not(.focus) #mode-seg{order:1}
   body.in-train:not(.focus) .top .spacer{order:2;flex:1}
 }
+
+/* ---- задача на телефоне: кнопки верха прозрачные — только значки и текст на клетке, всё по одной средней линии ---- */
+@media (max-width:760px){
+  body.in-train:not(.focus) #mode-seg{background:none!important;backdrop-filter:none;border:0!important;box-shadow:none!important;padding:0;gap:2px}
+  body.in-train:not(.focus) #mode-seg button{height:40px;border:0;border-radius:20px;padding:0 14px;background:none;color:var(--muted);font-weight:500;box-shadow:none}
+  body.in-train:not(.focus) #mode-seg button[aria-pressed="true"]{background:var(--chip);color:var(--ink);font-weight:600}
+  body.in-train:not(.focus) #btn-menu,body.in-train:not(.focus) #btn-settings,body.in-train:not(.focus) .view-ctl #btn-view{
+    background:none!important;backdrop-filter:none;border:0!important;box-shadow:none!important;color:var(--ink)}
+  body.in-train:not(.focus) #btn-menu .menu-ic,body.in-train:not(.focus) #btn-settings .ic,body.in-train:not(.focus) #btn-view .ic{width:22px;height:22px}
+  body.in-train:not(.focus) #btn-menu[aria-expanded="true"],body.in-train:not(.focus) #btn-settings[aria-expanded="true"]{background:var(--chip)!important}
+}
+/* края верхнего ряда — по внутренним краям карточки шага: капсула режима начинается там же, где «Подсказка»,
+   последний значок кончается там же, где «Ещё» (у прозрачной кнопки видимый край — значок, а не кнопка) */
+@media (max-width:760px){
+  body.in-train:not(.focus) .top{padding:8px 12px 8px 21px!important}
+  body.in-train:not(.focus) .view-ctl{right:108px!important}
+}
