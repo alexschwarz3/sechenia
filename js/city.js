@@ -50,7 +50,7 @@ const CITY=(()=>{
       // the card below the picture continues the sky
       const cb=mix(mix(c1,c2,.5),[20,20,40],.28),bg=`linear-gradient(180deg,${rgb(cb)} 0,${rgb(mix(cb,[0,0,0],.3))} 100%)`;
       if(bg!==lastBg){lastBg=bg;const card=host.closest('.cont-card');if(card)card.style.background=bg;}
-      const G=H-30; // ground line
+      const wn=winter(),G=wn?H-38:H-30; // ground line; in winter a wider band of snow in front holds the small firs
       // stars twinkle, a shooting star now and then
       if(nt>0){for(let i=0;i<48;i++){const x=rnd(i,1)*W,y=rnd(i,2)*(G-50),tw=reduce?1:.55+.45*Math.sin(t*(1+rnd(i,3)*2)+i);ctx.globalAlpha=nt*tw*(i%4?.55:.95);ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(x,y,i%9?.8:1.4,0,7);ctx.fill();}
         const sp=(t%11)/1.1;if(!reduce&&sp<1){const x=W*(.15+.5*sp),y=20+30*sp;ctx.globalAlpha=nt*(1-sp);ctx.strokeStyle='#fff';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-26,y-12);ctx.stroke();}
@@ -66,8 +66,10 @@ const CITY=(()=>{
         for(const [dx,dy,r] of [[0,0,13],[15,-5,17],[32,0,12],[16,5,11]]){ctx.beginPath();ctx.arc(x+dx,y+dy,r,0,7);ctx.fill();}}}
       // buildings
       const DX=9,DY=-5,gap=3;let tot=0;for(const s of SHAPES)tot+=s[1]+DX+gap;
-      const k=Math.min((W-24)/tot,1.6),hk=Math.min(k*2.4,(G-46)/118);
-      let x=12+(W-24-tot*k)/2;boxes=[];
+      // in winter the big tree gets its own place on the left, the houses move over
+      const lp=wn?Math.min(80,W*.2):0;
+      const k=Math.min((W-24-lp)/tot,1.6),hk=Math.min(k*2.4,(G-46)/118);
+      let x=12+lp+(W-24-lp-tot*k)/2;boxes=[];
       let animating=!reduce;
       for(let i=0;i<N;i++){
         const [type,w0,h0]=SHAPES[i],w=w0*k,hh=h0*hk,dx=DX*k,dy=DY*k;
@@ -79,17 +81,15 @@ const CITY=(()=>{
         x+=(w0+DX+gap)*k;
       }
       // ground
-      const wn=winter();
       if(wn){
         // snowdrifts
         ctx.fillStyle=`rgba(255,255,255,${.92-nt*.15})`;ctx.beginPath();ctx.moveTo(0,H);ctx.lineTo(0,G+2);
         for(let xx=0;xx<=W;xx+=6)ctx.lineTo(xx,G+1-3*Math.sin(xx*.045)-2*Math.sin(xx*.13+1));
         ctx.lineTo(W,H);ctx.closePath();ctx.fill();
-        ctx.fillStyle=`rgba(120,140,190,${.18+nt*.1})`;ctx.fillRect(0,H-8,W,8);
         // small firs between the houses
-        for(const [fx,fh] of [[.30,24],[.52,20],[.71,26],[.9,22]])fir(fx*W,G+5,fh,nt,false,0);
+        for(const [fx,fh] of [[.33,22],[.5,19],[.67,23],[.84,20],[.97,18]])fir(fx*W,H-3,fh,nt,false,0);
         // the big tree: one bauble per finished topic, the star lights up when today's goal is met
-        fir(W*.075,G+8,Math.min(78,G*.5),nt,true,st.built.filter(Boolean).length,t);
+        fir(12+lp/2,G+4,Math.min(lp*1.45,G*.66),nt,true,st.built.filter(Boolean).length,t);
       }else{
         ctx.fillStyle='rgba(0,0,0,.10)';ctx.fillRect(0,G,W,H-G);
         ctx.strokeStyle='rgba(255,255,255,.65)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(0,G+.5);ctx.lineTo(W,G+.5);ctx.stroke();
