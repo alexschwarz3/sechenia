@@ -91,7 +91,7 @@ const DRILLS={
     if(x.prefer){const pr=js.filter(j=>sol[j].a.type===x.prefer||x.prefer==='trace'&&sol[j].a.trace);if(pr.length)js=pr;}
     for(const j of drShuffle(js,rnd)){
       const {a,before}=sol[j],right=drSay(before,a);
-      const wr=drPick(drWrongs(before,false),2,a.type,rnd).filter(w=>w.text!==right);
+      const wr=drPick(drWrongs(before,!!x.strict),2,a.type,rnd).filter(w=>w.text!==right);
       if(wr.length<2)continue;
       for(let k=0;k<j;k++)runAction(st,sol[k].a);
       const opts=drShuffle([{t:right,ok:1},...wr.map(w=>({t:w.text,why:w.why}))],rnd);
