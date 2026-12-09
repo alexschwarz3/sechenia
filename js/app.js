@@ -30,6 +30,7 @@ let fitSc=null,fitCy=0,fitW=0,fitH=0,fitAnim=false,fitAx=0,fitAy=0;
 const MOTION=!window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const DUR_LINE=420,DUR_PT=320,DUR_SEC=650;
 let extBorn={},secShown=false,secBorn=0,cutStart=-1e9,cutView=null;
+let cutUp={at:null,v:1};
 // the cut, in calm steps (ms): the section glows, the construction lines fade, the upper piece
 // lifts off along the plane and shows the cut face, floats, settles back, the lines return
 const CUT_GLOW=650,CUT_FADE=450,CUT_OUT=1300,CUT_HOLD=1600,CUT_IN=1100;
@@ -725,9 +726,11 @@ function drawScene(){
     const tH=nowc-cutStart-CUT_GLOW-CUT_FADE-CUT_OUT,bob=tH>0&&tH<CUT_HOLD?0.04*Math.sin(Math.PI*tH/CUT_HOLD):0;
     const delta=rad*(0.75*ca+bob);
     // the piece that goes: the one above the plane (towards the screen's top), as a lid comes off
-    const nr=rot(n),up=-(nr[1]-OB*nr[2])>=0?1:-1;
+    // which piece lifts is chosen once, when the cut starts: turning the solid later must not swap them
+    if(cutUp.at!==cutStart){const nr=rot(n);cutUp={at:cutStart,v:-(nr[1]-OB*nr[2])>=0?1:-1};}
+    const up=cutUp.v;
     // the camera steps back while the halves part, so both stay on screen
-    const cen0=P(S.center),ext0=Math.max(...Object.values(S.V).map(v=>{const q=P(v);return Math.max(Math.abs(q[0]-cen0[0]),Math.abs(q[1]-cen0[1]));})),kz=1-0.24*ca,P2=p=>{const q=P(p);return [cen0[0]+(q[0]-cen0[0])*kz,cen0[1]+(q[1]-cen0[1])*kz];};
+    const cen0=P(add(S.center,mul(n,up*delta/2))),ext0=Math.max(...Object.values(S.V).map(v=>{const q=P(v);return Math.max(Math.abs(q[0]-cen0[0]),Math.abs(q[1]-cen0[1]));})),kz=1-0.24*ca,scr0=P(S.center),P2=p=>{const q=P(p);return [scr0[0]+(q[0]-cen0[0])*kz,scr0[1]+(q[1]-cen0[1])*kz];};
     const poly=(pts,fill,stroke,lw)=>{ctx.beginPath();pts.forEach((p,i)=>{const q=P2(p);i?ctx.lineTo(...q):ctx.moveTo(...q);});ctx.closePath();if(fill){ctx.fillStyle=fill;ctx.fill();}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=lw;ctx.stroke();}};
     const clip=(pts,sg)=>{const out=[];for(let k=0;k<pts.length;k++){const a=pts[k],b=pts[(k+1)%pts.length],sa=sg*(dot(n,a)-d),sb=sg*(dot(n,b)-d);
       if(sa>=-EPSc)out.push(a);if((sa>EPSc&&sb<-EPSc)||(sa<-EPSc&&sb>EPSc))out.push(add(a,mul(sub(b,a),sa/(sa-sb))));}return out;};
