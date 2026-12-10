@@ -6,19 +6,19 @@ const INTRO3D=(()=>{
   const qs=new URLSearchParams(location.search);
   const forced=qs.get('intro')==='3d';
   const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-  // the story of the whole site: the town plays behind, real screens of the site float in front
-  const BEATS=[ // a..b — fully shown; img — screens of the site (phone or card)
-    {a:.00,b:.06,h:'Сечения',t:'Тренажёр по стереометрии для 10–11 класса и ЕГЭ. Бесплатно'},
-    {a:.10,b:.17,h:'Курс с нуля',t:'13 тем и 125 коротких уроков: от «что такое ребро» до задания 14 ЕГЭ',img:[['path','card']]},
-    {a:.21,b:.27,h:'Понятные уроки',t:'Немного теории, живая фигура, которую можно крутить, и сразу задание',img:[['lesson','phone']]},
-    {a:.32,b:.39,h:'Строишь сам',t:'Ставишь точки и проводишь прямые на 3D-чертеже. Сайт проверяет каждый шаг и подсказывает'},
-    {a:.44,b:.51,h:'Видно, что внутри',t:'Готовое сечение можно разрезать и рассмотреть его настоящую форму'},
-    {a:.56,b:.62,h:'Тысячи задач',t:'Больше 6000 задач на 15 фигурах — 7 ступеней от простого к сложному',img:[['train','phone']]},
-    {a:.66,b:.72,h:'Разбор по фото',t:'Сфотографируй задачу из учебника — сайт найдёт фигуру и покажет решение по шагам',img:[['solve','phone']]},
-    {a:.76,b:.81,h:'Ничего не забудешь',t:'Задачи с ошибками вернутся через 1, 3 и 7 дней, а пройденные темы — на повторение',img:[['redo','card']]},
-    {a:.85,b:.89,h:'Каждый день понемногу',t:'Цель дня, серия, задача дня, достижения и альбом найденных сечений',img:[['goal','card'],['album','card']]},
-    {a:.925,b:.955,h:'Город растёт с тобой',t:'Каждая пройденная тема — новое здание в твоём городе'},
-    {a:.98,b:1.2,h:'Начнём?',t:'Три коротких вопроса — и подберём, с чего начать'},
+  // the story of the whole site, told by the town itself (no pictures, everything is live 3D)
+  const BEATS=[
+    {a:.00,b:.05,h:'Сечения',t:'Тренажёр по стереометрии для 10–11 класса и ЕГЭ. Бесплатно'},
+    {a:.085,b:.14,h:'Курс с нуля',t:'13 тем — 13 зданий на улице. 125 коротких уроков: от «что такое ребро» до задания 14 ЕГЭ'},
+    {a:.19,b:.245,h:'Понятные уроки',t:'Каждое понятие — на живой фигуре, которую можно крутить пальцем'},
+    {a:.295,b:.355,h:'Строишь сам',t:'Ставишь точки и проводишь прямые. Верный шаг сайт подтвердит, ошибку покажет и подскажет'},
+    {a:.395,b:.455,h:'Плоскость режет фигуру',t:'Так и находится сечение — шаг за шагом, как на экзамене'},
+    {a:.495,b:.55,h:'Видно, что внутри',t:'Готовое сечение можно разрезать и увидеть его настоящую форму'},
+    {a:.62,b:.69,h:'Разбор по фото',t:'Сфотографируй задачу из учебника — сайт сам найдёт фигуру и покажет решение'},
+    {a:.735,b:.80,h:'Тысячи задач',t:'Больше 6000 задач на 15 фигурах — 7 ступеней от простого к сложному'},
+    {a:.845,b:.895,h:'Каждый день понемногу',t:'Альбом найденных сечений, цель дня, серия. Задачи с ошибками вернутся на повтор'},
+    {a:.935,b:.96,h:'Город растёт с тобой',t:'Каждая пройденная тема — новое здание в твоём городе'},
+    {a:.985,b:1.2,h:'Начнём?',t:'Три коротких вопроса — и подберём, с чего начать'},
   ];
   let el,scroller,target=0,p=0,R=null,stop=false,done=null,t0=performance.now();
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),win=(v,a,b)=>clamp((v-a)/(b-a),0,1),ease=t=>t<=0?0:t>=1?1:1-Math.pow(1-t,3),smooth=t=>t*t*(3-2*t);
@@ -71,6 +71,7 @@ const INTRO3D=(()=>{
     const wins=[],lots=[];
     for(let gx=-9;gx<=9;gx++)for(let gz=-11;gz<=6;gz++){const x=gx*4.4,z=gz*4.4;if(Math.abs(x)<4||Math.abs(z)<4)continue;const dd=Math.hypot(x,z);if(dd>42||dd<9.5)continue;lots.push([x+(rnd()-.5)*.9,z+(rnd()-.5)*.9,dd]);}
     const at=(m,y)=>{m.position.y=y;return m;};
+    const blds=[];
     lots.forEach(([x,z,dd],i)=>{const kind=rnd(),w=1.8+rnd()*1.5,d=1.8+rnd()*1.5,mat=mats[i%mats.length];
       let hgt=dd<14?1.8+rnd()*2.6:dd<24?3+rnd()*6:4+rnd()*9,mesh;const extra=[];
       if(kind<.46){mesh=new T.Mesh(new T.BoxGeometry(w,hgt,d),mat);extra.push(at(new T.Mesh(new T.BoxGeometry(w+.06,.12,d+.06),capMat),hgt+.06));}
@@ -79,6 +80,7 @@ const INTRO3D=(()=>{
       else if(kind<.86){mesh=new T.Mesh(new T.CylinderGeometry(w*.6,w*.6,hgt,6),mat);extra.push(at(new T.Mesh(new T.CylinderGeometry(w*.62,w*.62,.12,6),capMat),hgt+.06));}
       else if(kind<.94){mesh=new T.Mesh(new T.CylinderGeometry(w*.72,w*.72,hgt*.7,3),mat);hgt*=.7;}
       else{const s=w*.95;mesh=new T.Mesh(new T.TetrahedronGeometry(s),mat);mesh.rotation.set(.62,0,.78);hgt=s;}
+      blds.push({x,z,hgt,mesh,top:hgt+(kind>=.46&&kind<.62?2:0)});
       const g=new T.Group();g.position.set(x,0,z);mesh.position.y=hgt/2;mesh.castShadow=mesh.receiveShadow=true;g.add(mesh);extra.forEach(e=>{e.castShadow=e.receiveShadow=true;g.add(e);});scene.add(g);
       if(kind<.62){const ww=kind<.46?w:w*.72,dd2=kind<.46?d:d*.72;
         for(const [nx,nz,len] of [[0,1,ww],[1,0,dd2],[0,-1,ww],[-1,0,dd2]]){const cols=Math.max(1,Math.floor(len/.6)),rows=Math.floor((hgt-.5)/.7);
@@ -138,6 +140,47 @@ const INTRO3D=(()=>{
     const sheet=new T.Group();sheet.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(U,Wv,N));cube.add(sheet);
     const sheetM=new T.Mesh(new T.PlaneGeometry(8,8),new T.MeshBasicMaterial({color:new T.Color(1.4,.45,.4),transparent:true,opacity:0,side:T.DoubleSide,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}));sheetM.position.x=-4;sheet.add(sheetM);
     const edgeM=new T.Mesh(new T.BoxGeometry(.04,8,.04),new T.MeshBasicMaterial({color:new T.Color(3.5,1.4,1.2),toneMapped:false,transparent:true,opacity:0}));sheet.add(edgeM);
+    // a sprite with text (letters on the cube, numbers over the topic buildings)
+    const label=(txt,{bg=null,fg='#fff',size=64,font='italic 600 46px "Times New Roman",Georgia,serif'}={})=>{const c=document.createElement('canvas');c.width=c.height=size*2;const g=c.getContext('2d');
+      if(bg){g.fillStyle=bg;g.beginPath();g.arc(size,size,size*.86,0,7);g.fill();}g.fillStyle=fg;g.font=font;g.textAlign='center';g.textBaseline='middle';g.fillText(txt,size,size+3);
+      const tx=new T.CanvasTexture(c);tx.colorSpace=T.SRGBColorSpace;const sp=new T.Sprite(new T.SpriteMaterial({map:tx,transparent:true,depthWrite:false,opacity:0}));return sp;};
+    // 1) the course: 13 buildings along the street light up one after another, a number over each
+    const topics=blds.filter(b=>b.z<-9&&Math.abs(b.x)<10).sort((a,b)=>b.z-a.z||a.x-b.x).slice(0,13).map((b,k)=>{
+      const edge=new T.LineSegments(new T.EdgesGeometry(b.mesh.geometry),new T.LineBasicMaterial({color:new T.Color(2.4,1.1,.6),toneMapped:false,transparent:true,opacity:0}));
+      edge.position.copy(b.mesh.position).add(new T.Vector3(b.x,0,b.z));edge.rotation.copy(b.mesh.rotation);scene.add(edge);
+      const num=label(String(k+1),{bg:'#f26b3a',font:'700 60px -apple-system,system-ui,sans-serif'});num.position.set(b.x,b.top+1.1,b.z);num.scale.setScalar(1.1);scene.add(num);
+      const beam=new T.Mesh(new T.CylinderGeometry(.04,.04,1,6),new T.MeshBasicMaterial({color:new T.Color(2.6,1.2,.6),toneMapped:false,transparent:true,opacity:0}));beam.position.set(b.x,b.top+.5,b.z);scene.add(beam);
+      return {edge,num,beam};});
+    // 2) lessons: the names of the vertices appear on the cube
+    const VN=[['A',-1,-1,1],['B',1,-1,1],['C',1,-1,-1],['D',-1,-1,-1],['A₁',-1,1,1],['B₁',1,1,1],['C₁',1,1,-1],['D₁',-1,1,-1]].map(([n,x,y,z])=>{
+      const sp=label(n);sp.position.set(x*S*1.22,y*S*1.22,z*S*1.22);sp.scale.setScalar(.55);cube.add(sp);return sp;});
+    // 3) building yourself: two sides are drawn, a green ring of approval at each new point, one wrong line flashes red
+    const ringMat=new T.MeshBasicMaterial({color:new T.Color(.6,2.6,1),toneMapped:false,transparent:true,opacity:0});
+    const rings=[hex[1],hex[3]].map(v=>{const m=new T.Mesh(new T.TorusGeometry(.22,.03,8,32),ringMat.clone());m.position.copy(v);m.lookAt(v.clone().multiplyScalar(3));cube.add(m);return m;});
+    const drawMat=new T.MeshBasicMaterial({color:new T.Color(3.2,.7,1.1),toneMapped:false}),draws=[0,1,2].map(()=>{const m=new T.Mesh(new T.CylinderGeometry(.03,.03,1,8),drawMat);m.visible=false;cube.add(m);return m;});
+    const wrong=new T.Mesh(new T.CylinderGeometry(.03,.03,1,8),new T.MeshBasicMaterial({color:new T.Color(3,.5,.4),toneMapped:false,transparent:true,opacity:0}));cube.add(wrong);
+    // 4) the photo: a page of a textbook lies on the snow, a scan line runs over it, the drawn cube rises off the paper into 3D
+    const page=(()=>{const c=document.createElement('canvas');c.width=512;c.height=704;const g=c.getContext('2d');g.fillStyle='#f7f3ea';g.fillRect(0,0,512,704);
+      g.fillStyle='#2b2b2b';g.font='bold 30px "Times New Roman",serif';g.fillText('№ 14',36,58);g.font='26px "Times New Roman",serif';
+      ['В кубе ABCDA₁B₁C₁D₁ точки K, L и M —','середины рёбер AB, CC₁ и A₁D₁.','Постройте сечение куба плоскостью','KLM. Докажите, что это правильный','шестиугольник.'].forEach((l,k)=>g.fillText(l,36,110+k*36));
+      g.strokeStyle='#2b2b2b';g.lineWidth=3;const o=[150,330],s2=150,dp=60;g.strokeRect(o[0],o[1],s2,s2);g.strokeRect(o[0]+dp,o[1]-dp,s2,s2);
+      [[0,0],[s2,0],[s2,s2],[0,s2]].forEach(([x,y])=>{g.beginPath();g.moveTo(o[0]+x,o[1]+y);g.lineTo(o[0]+x+dp,o[1]+y-dp);g.stroke();});
+      g.fillStyle='#8a8a8a';for(let k=0;k<6;k++)g.fillRect(36,560+k*22,440-(k%3)*60,6);
+      const tx=new T.CanvasTexture(c);tx.colorSpace=T.SRGBColorSpace;tx.anisotropy=4;return tx;})();
+    const paper=new T.Mesh(new T.PlaneGeometry(2.2,3.02),new T.MeshStandardMaterial({map:page,roughness:.85}));paper.rotation.set(-Math.PI/2,0,.35);paper.position.set(3.6,.035,5.4);paper.receiveShadow=true;scene.add(paper);
+    const scan=new T.Mesh(new T.PlaneGeometry(2.3,.06),new T.MeshBasicMaterial({color:new T.Color(3,1.3,.7),toneMapped:false,transparent:true,opacity:0}));scan.rotation.copy(paper.rotation);scan.position.set(3.6,.05,5.4);scene.add(scan);
+    const ghost=new T.LineSegments(new T.EdgesGeometry(new T.BoxGeometry(.9,.9,.9)),new T.LineBasicMaterial({color:new T.Color(2.4,1.2,.7),toneMapped:false,transparent:true,opacity:0}));ghost.position.set(3.6,.1,5.4);scene.add(ghost);
+    // 5) thousands of tasks: little polyhedra rise into a staircase of 7 steps
+    const STAIR=[];const shapes=[new T.BoxGeometry(.32,.32,.32),new T.TetrahedronGeometry(.24),new T.CylinderGeometry(.18,.18,.32,3),new T.ConeGeometry(.2,.34,4),new T.OctahedronGeometry(.2)];
+    const stairMeshes=shapes.map(gm=>new T.InstancedMesh(gm,new T.MeshStandardMaterial({roughness:.5,flatShading:true}),70));stairMeshes.forEach(m=>{m.castShadow=true;scene.add(m);});
+    const used=[0,0,0,0,0];for(let st=0;st<7;st++)for(let k=0;k<12;k++){const sh=(st*12+k)%5;if(used[sh]>=70)continue;const ang=2.15+st*.16+((k%4)-1.5)*.035,rad=6.2+Math.floor(k/4)*.42;
+      STAIR.push({mesh:stairMeshes[sh],i:used[sh]++,x:Math.cos(ang)*rad,z:Math.sin(ang)*rad,y:.2+st*.36,st,col:new T.Color(PAL[(st+k)%PAL.length]).lerp(new T.Color(0xf26b3a),st/14)});}
+    stairMeshes.forEach(m=>{m.count=0;});
+    // 6) the album: the shapes of found sections fly up like lanterns
+    const lanternShapes=[[[0,1],[.87,-.5],[-.87,-.5]],[[-.5,.6],[.5,.6],[.9,-.6],[-.9,-.6]],[[0,1],[.95,.3],[.6,-.8],[-.6,-.8],[-.95,.3]],[0,1,2,3,4,5].map(k=>[Math.cos(k*Math.PI/3),Math.sin(k*Math.PI/3)]),[[0,1],[.7,0],[0,-1],[-.7,0]],[[-.4,.6],[.9,.6],[.4,-.6],[-.9,-.6]]];
+    const lanterns=lanternShapes.map((pp,k)=>{const sh=new T.Shape(pp.map(([x,y])=>new T.Vector2(x*.45,y*.45)));const m=new T.Mesh(new T.ShapeGeometry(sh),new T.MeshBasicMaterial({color:new T.Color(2.2,.45,.75),toneMapped:false,side:T.DoubleSide,transparent:true,opacity:0}));
+      const halo=new T.Sprite(new T.SpriteMaterial({map:glow,color:new T.Color(1.6,.4,.6),transparent:true,depthWrite:false,blending:T.AdditiveBlending,opacity:0}));halo.scale.setScalar(2.2);m.add(halo);
+      const a=k/6*Math.PI*2;m.userData={x:Math.cos(a)*3.4,z:Math.sin(a)*3.4,ph:k*.7};scene.add(m);return m;});
     // the sky: stars and the moon at night, the sun by day
     const stars=new T.Points((()=>{const g=new T.BufferGeometry(),a=new Float32Array(900*3);for(let k=0;k<900;k++){const th=rnd()*Math.PI*2,ph=rnd()*.42*Math.PI,rr=180;a[k*3]=Math.cos(th)*Math.cos(ph)*rr;a[k*3+1]=Math.sin(ph)*rr+8;a[k*3+2]=Math.sin(th)*Math.cos(ph)*rr;}g.setAttribute('position',new T.BufferAttribute(a,3));return g;})(),
       new T.PointsMaterial({color:0xffffff,size:1.3,sizeAttenuation:false,transparent:true,opacity:.9*night,fog:false}));scene.add(stars);
@@ -154,9 +197,9 @@ const INTRO3D=(()=>{
     const bloom=new UnrealBloomPass(new T.Vector2(256,256),.38+night*.22,.4,1.1);comp.addPass(bloom);comp.addPass(new OutputPass());
     // the flight: keyframes spread evenly over the scroll
     const V=a=>new T.Vector3(...a);
-    const path=new T.CatmullRomCurve3([[0,46,64],[0,32,50],[0,14,30],[3.4,4.4,11.6],[7.4,4.6,7.8],[5.6,10.6,5.6],[2,17,13],[-7,21,17],[-9,28,26],[0,52,48]].map(V),false,'centripetal');
-    const look=new T.CatmullRomCurve3([[0,0,-12],[0,0,-8],[0,1.5,-2],[0,1.8,0],[0,1.8,0],[0,1.6,0],[0,1.4,-2],[0,1,-5],[0,0,-9],[0,0,-16]].map(V),false,'centripetal');
-    return {dayK:day,T,r,comp,cam,path,look,cube,halfA,pA,pB,N,secMat,rods,setRod,hex,pts,sheet,sheetM,edgeM,U,snow,sp,sv,SN,litIM,lit,star};
+    const path=new T.CatmullRomCurve3([[0,46,64],[1.2,9.5,-4],[3.6,4.2,9.4],[6.2,4.3,8],[7.4,4.6,7.8],[5.6,10.6,5.6],[6.2,4.6,9.6],[-.5,5.2,12.5],[-6,13,14],[0,52,48]].map(V),false,'centripetal');
+    const look=new T.CatmullRomCurve3([[0,0,-12],[0,3,-26],[0,1.8,0],[0,1.8,0],[0,1.8,0],[0,1.6,0],[3.6,.4,5.4],[-5,1.4,3.4],[0,6,0],[0,0,-16]].map(V),false,'centripetal');
+    return {topics,VN,rings,draws,wrong,paper,scan,ghost,STAIR,stairMeshes,lanterns,dayK:day,T,r,comp,cam,path,look,cube,halfA,pA,pB,N,secMat,rods,setRod,hex,pts,sheet,sheetM,edgeM,U,snow,sp,sv,SN,litIM,lit,star};
   }
 
   function render(now){
@@ -169,27 +212,42 @@ const INTRO3D=(()=>{
     const q=clamp(p,0,1);cam.position.copy(path.getPoint(q));
     if(!reduce){cam.position.x+=Math.sin(time*.35)*.12;cam.position.y+=Math.sin(time*.27)*.08;}
     cam.lookAt(look.getPoint(q));
-    const pin=win(p,.31,.36);pts.forEach((m,i)=>{const e=ease(win(pin,i*.25,i*.25+.5));m.scale.setScalar(e*(1-win(p,.46,.48))*(1+.15*Math.sin(time*3+i)));});
-    const sw=win(p,.36,.46),lead=-3.2+sw*6.4;sheet.position.copy(U).multiplyScalar(lead);
+    const pin=win(p,.29,.33);pts.forEach((m,i)=>{const e=ease(win(pin,i*.25,i*.25+.5));m.scale.setScalar(e*(1-win(p,.47,.49))*(1+.15*Math.sin(time*3+i)));});
+    const sw=win(p,.39,.46),lead=-3.2+sw*6.4;sheet.position.copy(U).multiplyScalar(lead);
     sheetM.material.opacity=.32*Math.sin(Math.PI*sw);edgeM.material.opacity=Math.sin(Math.PI*sw);
     hex.forEach((a,i)=>{const b=hex[(i+1)%6],ua=a.dot(U),ub=b.dot(U),m=rods[i];
       if(sw<=0){m.visible=false;return;}if(ua<=lead&&ub<=lead)setRod(m,a,b);else if(ua<=lead)setRod(m,a,a.clone().lerp(b,(lead-ua)/(ub-ua)));else if(ub<=lead)setRod(m,b,b.clone().lerp(a,(lead-ub)/(ua-ub)));else m.visible=false;});
-    secMat.opacity=ease(win(p,.44,.48));secMat.emissiveIntensity=.5+.5*Math.sin(time*2);
+    secMat.opacity=ease(win(p,.45,.49));secMat.emissiveIntensity=.5+.5*Math.sin(time*2);
     // the top half rises up and away; the bottom one shows its hexagon to the sky (and to us)
-    const open=smooth(win(p,.47,.53))*(1-smooth(win(p,.6,.68)));
+    const open=smooth(win(p,.48,.54))*(1-smooth(win(p,.57,.63)));
     halfA.position.set(-1.5*open,3.3*open,-1.5*open);halfA.rotation.y=open*.5;
     cube.updateMatrixWorld();
     pA.setFromNormalAndCoplanarPoint(N.clone().applyQuaternion(halfA.getWorldQuaternion(new T.Quaternion())),halfA.getWorldPosition(new T.Vector3()));
     pB.setFromNormalAndCoplanarPoint(N.clone().negate(),cube.getWorldPosition(new T.Vector3()));
     litIM.count=Math.round(lit.length*(R.dayK*.12+(1-R.dayK)*(.42+.58*smooth(win(p,.89,.96)))+R.dayK*.25*smooth(win(p,.89,.96))));
     star.rotation.y=time*.6;
+    const {topics,VN,rings,draws,wrong,scan,ghost,STAIR,stairMeshes,lanterns}=R,o3=R.o3||(R.o3=new T.Object3D());
+    const tp=win(p,.06,.15);topics.forEach((t,k)=>{const e=smooth(win(tp,k/16,k/16+.25)),f=1-smooth(win(p,.17,.2));t.edge.material.opacity=e*f;t.num.material.opacity=e*f;t.beam.material.opacity=e*f*.7;t.num.position.y+=Math.sin(time*2+k)*.002;});
+    const vl=win(p,.17,.25),vo=1-smooth(win(p,.27,.29));VN.forEach((sp,k)=>{sp.material.opacity=smooth(win(vl,k/10,k/10+.3))*vo;});
+    // building: sides hex1→hex2→hex3 drawn, approval rings, then one wrong line
+    const bd=win(p,.31,.37);[[1,2],[2,3]].forEach(([i,j],k)=>{const e=win(bd,k*.35,k*.35+.3);if(e<=0||p>.395){draws[k].visible=false;return;}setRod(draws[k],hex[i],hex[i].clone().lerp(hex[j],e));});draws[2].visible=false;
+    rings.forEach((m,k)=>{const t=win(bd,k*.35+.28,k*.35+.5);m.material.opacity=Math.sin(Math.PI*t);m.scale.setScalar(.6+t*1.2);});
+    const wr=win(bd,.78,1);if(wr>0&&wr<1){setRod(wrong,hex[0],hex[0].clone().lerp(hex[3],Math.min(1,wr*2.5)));wrong.material.opacity=1-Math.max(0,wr*2-1);wrong.position.x+=Math.sin(time*40)*.02*(1-wr);}else wrong.visible=false;
+    // photo: scan line, then the ghost cube lifts off the paper
+    const ph=win(p,.6,.7),sc=win(ph,.05,.45);scan.material.opacity=sc>0&&sc<1?1:0;scan.position.z=5.4-1.3+2.6*sc;scan.position.x=3.6+(2.6*sc-1.3)*Math.sin(.35);
+    const gu=smooth(win(ph,.45,.9));ghost.material.opacity=gu*(1-smooth(win(p,.71,.74)));ghost.position.y=.1+gu*1.6;ghost.rotation.set(gu*.6,gu*2.2+time*.3,0);ghost.scale.setScalar(.6+gu*.7);
+    // tasks: the staircase rises step after step
+    const sa=win(p,.71,.8),cnt=[0,0,0,0,0];STAIR.forEach(b=>{const e=smooth(win(sa,b.st/9,b.st/9+.3))*(1-smooth(win(p,.83,.86)));if(e<=0)return;
+      o3.position.set(b.x,b.y*e+(-.4)*(1-e),b.z);o3.rotation.set(b.st*.3,b.i*.7+time*.2*(1-e),0);o3.scale.setScalar(e);o3.updateMatrix();b.mesh.setMatrixAt(cnt[stairMeshes.indexOf(b.mesh)]++,o3.matrix);b.mesh.setColorAt(cnt[stairMeshes.indexOf(b.mesh)]-1,b.col);});
+    stairMeshes.forEach((m,k)=>{m.count=cnt[k];m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;});
+    // album: lanterns rise from the plaza
+    const la=win(p,.82,.95);lanterns.forEach((m,k)=>{const e=smooth(win(la,k*.08,k*.08+.5)),u=m.userData;m.material.opacity=e*(1-smooth(win(p,.96,.99)));m.children[0].material.opacity=m.material.opacity*.8;
+      m.position.set(u.x+Math.sin(time*.5+u.ph)*.3,1.2+e*(5+k*.9),u.z);m.rotation.set(Math.sin(time*.7+u.ph)*.3,time*.4+u.ph,0);});
     if(SN){const a=snow.geometry.attributes.position;for(let k=0;k<SN;k++){let y=sp[k*3+1]-.03*sv[k];if(y<0)y+=34;sp[k*3+1]=y;sp[k*3]+=Math.sin(time*.6+k)*.004;}a.needsUpdate=true;snow.position.set(cam.position.x,0,cam.position.z);}
-    if(el){let dim=0;
+    if(el){
       el.querySelectorAll('.i3-cap').forEach((n,i)=>{const b=BEATS[i],fi=smooth(win(p,b.a-.03,b.a)),fo=1-smooth(win(p,b.b,b.b+.03)),o=Math.min(fi,fo);
-        n.style.opacity=o.toFixed(3);n.style.transform=`translateY(${((1-fi)*16-(1-fo)*16).toFixed(1)}px)`;
-        const sc=el.querySelector(`.i3-scr[data-i="${i}"]`);if(sc){sc.style.opacity=o.toFixed(3);sc.style.transform=`translate(-50%,${((1-fi)*48-(1-fo)*36).toFixed(1)}px) scale(${(.94+.06*fi).toFixed(3)})`;dim=Math.max(dim,o);}});
-      el.querySelector('.i3-dim').style.opacity=(dim*.62).toFixed(3);
-      el.querySelector('.i3-flash').style.opacity=(Math.max(0,1-Math.abs((p-.668)/.008))*.7).toFixed(3);
+        n.style.opacity=o.toFixed(3);n.style.transform=`translateY(${((1-fi)*16-(1-fo)*16).toFixed(1)}px)`;});
+      el.querySelector('.i3-flash').style.opacity=(Math.max(0,1-Math.abs((p-.645)/.006))*.6).toFixed(3);
       el.classList.toggle('at-end',p>.93);el.classList.toggle('at-start',p<.02);}
     comp.render();
   }
@@ -207,7 +265,7 @@ const INTRO3D=(()=>{
     done=cb;
     el=document.createElement('div');el.className='intro intro-b intro-3d';el.setAttribute('role','dialog');el.setAttribute('aria-label','О сайте');
     el.innerHTML=`<div class="intro-scroll"><div class="intro-stage"><canvas class="intro-cv" aria-hidden="true"></canvas>
-      <div class="i3-dim" aria-hidden="true"></div>${BEATS.map((b,i)=>b.img?`<div class="i3-scr${b.img.length>1?' two':''}" data-i="${i}" aria-hidden="true">${b.img.map(([f,k])=>`<img class="i3-${k}" src="img/intro/${f}.webp" alt="" decoding="async">`).join('')}</div>`:'').join('')}<div class="i3-flash" aria-hidden="true"></div>
+      <div class="i3-flash" aria-hidden="true"></div>
       <button class="intro-skip">Пропустить</button>
       <div class="i3-caps">${BEATS.map(s=>`<div class="i3-cap"><h2>${s.h}</h2><p>${s.t}</p></div>`).join('')}</div>
       <div class="intro-foot"><p class="intro-hint">Листай вниз<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></p>

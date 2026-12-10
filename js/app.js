@@ -264,6 +264,7 @@ function sectionFlat(P){
   return q.map(p=>[Math.round(ox+(p[0]-x0)*k),Math.round(oy+(p[1]-y0)*k)]);
 }
 function albumAdd(){
+  if(lesson&&lesson.intro)return;   // the try-out of the welcome does not count
   const k=sectionKind(st.truth);if(!k)return;
   const al=loadJSON('sech-album',{});if(al[k])return;
   al[k]={s:sectionFlat(st.truth),solid:st.solid.key||solidKey,at:Date.now()};store.set('sech-album',JSON.stringify(al));
@@ -624,7 +625,7 @@ const TIP={line:'Нажми одну точку, потом другую.',cross
 function renderLessonPanel(){
   const d=lesson.def,n=d.steps.length,x=curStep(),hideG=givensHidden();
   const kind=lesson.placement?'test':lesson.review?'review':'lesson';
-  $('eyebrow-task').textContent=kind==='test'?'Определяем уровень':kind==='review'?'Повторение с перерывами':`Тема ${d.level+1} · ${LEVELS[d.level].title}`;
+  $('eyebrow-task').textContent=lesson.intro?'Попробуй сам':kind==='test'?'Определяем уровень':kind==='review'?'Повторение с перерывами':`Тема ${d.level+1} · ${LEVELS[d.level].title}`;
   $('solid-title').textContent=kind==='lesson'?`Урок ${lesson.i+1}. ${d.title}`:d.title;
   $('givens').innerHTML=hideG?'':st.given.map(g=>`<span class="math"><b>${g.name}</b> ${esc(ratioText(g))}</span>`).join('');
   $('task-plane').hidden=hideG;$('task-plane').textContent='Построй сечение '+planePhrase(st.given)+'.';
@@ -635,8 +636,8 @@ function renderLessonPanel(){
   const guided=x&&x.type==='solve'&&!x.free;
   const cnt=guided?totalSteps:n,cur=guided?stepsDone:lesson.step;
   $('stepper').innerHTML=Array.from({length:cnt},(_,k)=>`<i class="${k<cur||lesson.finished?'on':k===cur?'now':''}"></i>`).join('');
-  const where=kind==='test'?'Входной тест · задание':kind==='review'?'Повторение · задача':d.quiz?'Тест по теории · вопрос':`Урок ${lesson.i+1} · шаг`;
-  $('goal-step').textContent=lesson.finished?(kind==='lesson'?`Урок ${lesson.i+1} пройден`:'Готово'):`${where} ${Math.min(cur+1,cnt)} из ${cnt}`;
+  const where=lesson.intro?'Проба · шаг':kind==='test'?'Входной тест · задание':kind==='review'?'Повторение · задача':d.quiz?'Тест по теории · вопрос':`Урок ${lesson.i+1} · шаг`;
+  $('goal-step').textContent=lesson.finished?(kind==='lesson'&&!lesson.intro?`Урок ${lesson.i+1} пройден`:'Готово'):`${where} ${Math.min(cur+1,cnt)} из ${cnt}`;
   $('goal-text').innerHTML=mt(lesson.finished?'Готово!':lesson.pending?'Сейчас будет новая задача…':x&&x.type==='theory'?x.title:guided?(expected?expected.goal:x.text):x.text);
   let tip='';
   if(!fb.text&&x){
@@ -688,7 +689,7 @@ function renderLessonPanel(){
   $('btn-demo').hidden=!(busy&&x&&x.type==='demo');
   $('btn-skip').hidden=!(busy&&kind==='test');
   $('btn-step').hidden=kind==='test';
-  $('btn-next').hidden=!(lesson.finished&&kind==='lesson');
+  $('btn-next').hidden=!(lesson.finished&&kind==='lesson'&&!lesson.intro);
   $('btn-next').textContent=lesson.i<LESSONS.length-1?'Продолжить':'К практике';$('btn-next').classList.toggle('go',!!lesson.finished);
   $('done').hidden=!(lesson.finished&&kind!=='test');
   if(lesson.finished&&kind!=='test'){$('done-title').textContent=kind==='review'?'Повторение закончено':'Урок пройден!';$('done-text').textContent=kind==='review'?'Темы вернутся по расписанию.':d.outro;}
@@ -1236,7 +1237,7 @@ $('btn-next').onclick=()=>{
   if(document.activeElement)document.activeElement.blur();
 };
 $('btn-exit').onclick=()=>{closeMore();goLearn();};
-$('btn-x').onclick=()=>{closeMore();goLearn();};
+$('btn-x').onclick=()=>{closeMore();if(lesson&&lesson.intro){const f=lesson.onDone;lesson=null;document.body.classList.remove('try-mode');f&&f();return;}goLearn();};
 $('btn-cut').onclick=()=>{cutStart=performance.now();liftStart=MOTION?cutStart+CUT_END+1200:-1e9;draw();};
 $('btn-home').onclick=()=>{closeMore();goLearn();};
 $('btn-photo-q').onclick=()=>{closeMore();location.hash='solve';};
@@ -1388,7 +1389,7 @@ document.addEventListener('keydown',e=>{
 // ---------- lessons ----------
 const SECTION_STEPS=['solve','sides','demo'];
 const curStep=()=>lesson&&!lesson.finished?lesson.def.steps[lesson.step]:null;
-const isSectionLesson=()=>!lesson||lesson.def.steps.some(x=>SECTION_STEPS.includes(x.type));
+const isSectionLesson=()=>!lesson||!!lesson.intro||lesson.def.steps.some(x=>SECTION_STEPS.includes(x.type));
 // given points are hidden while a step is about the figure itself
 const givensHidden=()=>{const x=curStep();return !!(lesson&&lesson.def.hideGivens&&(!x||['rotate','vertex','edge','choice','skew','theory','look','number'].includes(x.type)));};
 const ptIdx=n=>st.points.findIndex(q=>q.name===n);
@@ -1509,6 +1510,13 @@ function advanceStep(passed){
 }
 function finishLesson(){
   lesson.finished=true;solved=true;expected=null;
+  // the try-out of the welcome: a short celebration, then the story goes on
+  if(lesson.intro){const tok=lesson;lesson.secDone=true;recompute();renderAll();haptic('done');
+    setTimeout(()=>{if(lesson!==tok)return;showCard({stamp:'Получилось',count:'Твоё первое сечение',title:'Это треугольник KLM',
+      paras:['Плоскость прошла через три точки и разрезала куб — вот такой треугольник получился внутри.','На сайте так же, шаг за шагом, ты научишься строить любые сечения: от треугольника до шестиугольника.'],
+      go:'Дальше',onGo:()=>{const f=tok.onDone;lesson=null;$('lcard').hidden=true;document.body.classList.remove('try-mode');f&&f();},alt:'',onAlt:null});
+      $('lcard-alt').hidden=true;},MOTION?3600:600);
+    return;}
   if(lesson.placement)return finishPlacement();
   if(lesson.def.quiz)return finishQuiz();
   if(lesson.review){
@@ -1642,7 +1650,7 @@ function showCard(o){
   $('lcard-count').textContent=o.count;
   $('lcard-title').textContent=o.title;
   $('lcard-text').innerHTML=o.paras.map(t=>`<p>${mt(t)}</p>`).join('');
-  $('lcard-go').textContent=o.go;$('lcard-alt').textContent=o.alt;
+  $('lcard-go').textContent=o.go;$('lcard-alt').textContent=o.alt;$('lcard-alt').hidden=!o.alt;
   cardGo=o.onGo||null;
   $('lcard-alt').onclick=()=>{$('lcard').hidden=true;o.onAlt&&o.onAlt();};
   $('lcard').hidden=false;
@@ -2402,8 +2410,18 @@ const firstVisit=!lessonsDone().length&&store.get('sech-visited','')!=='1'&&stor
 store.set('sech-visited','1');
 document.querySelectorAll('[data-arrow]').forEach(b=>b.insertAdjacentHTML('beforeend',ICON_ARROW));
 route();
+// the try-out of the welcome screen: a real drawing, a real (very easy) task, guided step by step
+window.SECH_TRY=onDone=>{
+  const def={title:'Первое сечение',level:0,solid:'cube',given:[['A','A1',[2,3],'K'],['A','B',[2,3],'L'],['A','D',[2,3],'M']],
+    steps:[{type:'line',pts:['K','L'],text:'Соедини K и L',hint:'Обе точки в передней грани. Нажми K, потом L.',ok:'Верно! Это первая сторона сечения.',hl:{points:['K','L']}},
+      {type:'line',pts:['L','M'],text:'Теперь L и M',hint:'Они лежат в нижней грани ABCD.',ok:'Верно! Ещё одна сторона.',hl:{points:['L','M']}},
+      {type:'line',pts:['M','K'],text:'Замкни: соедини M и K',hint:'M и K — в левой грани.',ok:'Сечение построено!',hl:{points:['M','K']}}]};
+  document.body.classList.add('try-mode');
+  showView('train');beginRun({i:-1,def,step:0,finished:false,secDone:false,results:[],intro:true,onDone},def.given,'#try');
+};
 // first visit: the short story of the site, then the three questions
-if(typeof INTRO3D!=='undefined'&&new URLSearchParams(location.search).get('intro')==='3d')INTRO3D.show(()=>{if(firstVisit)showOnb(0);});
+if(typeof WELCOME!=='undefined'&&(new URLSearchParams(location.search).get('intro')==='w'||(firstVisit&&WELCOME.should())))WELCOME.show(()=>{if(firstVisit)showOnb(0);});
+else if(typeof INTRO3D!=='undefined'&&new URLSearchParams(location.search).get('intro')==='3d')INTRO3D.show(()=>{if(firstVisit)showOnb(0);});
 else if(typeof INTRO!=='undefined'&&(firstVisit||new URLSearchParams(location.search).get('intro'))&&INTRO.should())INTRO.show(()=>{if(firstVisit)showOnb(0);});
 else if(firstVisit)showOnb(0);
 CITY.snow();
