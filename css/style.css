@@ -1230,3 +1230,7 @@ p.goal-step{background:transparent!important;padding:0!important;border:none!imp
 /* логотип: куб-шестигранник со срезанным углом */
 .logo{display:flex!important;align-items:center;gap:9px;font-weight:700!important;letter-spacing:-.02em!important}
 .logo-mark{width:26px;height:26px;flex:none;color:var(--ink)}
+/* праздничный сезон: тихий снег на всём сайте и строчка под приветствием */
+.site-snow{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:55}
+.season-pill{display:inline-flex;align-items:center;gap:6px;margin-top:8px;padding:5px 11px 5px 9px;border-radius:20px;background:var(--accent-soft);color:var(--accent);font-size:13px;font-weight:600;width:max-content}
+.season-pill svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}

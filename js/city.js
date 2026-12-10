@@ -27,6 +27,19 @@ const CITY=(()=>{
   const winter=()=>qs.get('ny')==='1';
   // New Year's night: fireworks from 23:00 on 31 December till 3:00 on 1 January
   const nyNight=()=>qs.get('ny')==='fire';
+  // the festive season (1 December — 14 January): glass polyhedra hang in the sky of the town
+  const festive=()=>{const q=qs.get('ny');if(q==='0')return false;if(q==='toys')return true;const d=new Date(),m=d.getMonth(),day=d.getDate();return m===11||(m===0&&day<=14);};
+  // glass ornaments: unit polyhedra, faces counter-clockwise from outside
+  const ORN=(()=>{const r=Math.sqrt(1/3);
+    const cube={V:[[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]].map(v=>v.map(c=>c*.62)),F:[[0,1,2,3],[5,4,7,6],[4,0,3,7],[1,5,6,2],[3,2,6,7],[4,5,1,0]]};
+    const oct={V:[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]],F:[[0,2,4],[2,1,4],[1,3,4],[3,0,4],[2,0,5],[1,2,5],[3,1,5],[0,3,5]]};
+    const tet={V:[[1,1,1],[1,-1,-1],[-1,1,-1],[-1,-1,1]].map(v=>v.map(c=>c*.72)),F:[[0,2,1],[0,1,3],[0,3,2],[1,2,3]]};
+    const hex=(()=>{const V=[],F=[];for(let i=0;i<6;i++){const a=i*Math.PI/3;V.push([.78*Math.cos(a),.62,.78*Math.sin(a)]);}for(let i=0;i<6;i++){const a=i*Math.PI/3;V.push([.78*Math.cos(a),-.62,.78*Math.sin(a)]);}
+      F.push([5,4,3,2,1,0]);F.push([6,7,8,9,10,11]);for(let i=0;i<6;i++){const j=(i+1)%6;F.push([i,j,j+6,i+6]);}return {V,F};})();
+    const ico=(()=>{const t=(1+Math.sqrt(5))/2,V=[[-1,t,0],[1,t,0],[-1,-t,0],[1,-t,0],[0,-1,t],[0,1,t],[0,-1,-t],[0,1,-t],[t,0,-1],[t,0,1],[-t,0,-1],[-t,0,1]].map(v=>{const l=Math.hypot(...v);return v.map(c=>c/l*.95);});
+      const F=[[0,11,5],[0,5,1],[0,1,7],[0,7,10],[0,10,11],[1,5,9],[5,11,4],[11,10,2],[10,7,6],[7,1,8],[3,9,4],[3,4,2],[3,2,6],[3,6,8],[3,8,9],[4,9,5],[2,4,11],[6,2,10],[8,6,7],[9,8,1]];return {V,F};})();
+    return [oct,cube,ico,tet,hex];})();
+  const TINT=[[242,107,58],[255,196,77],[120,190,255],[110,214,170],[255,138,190]];
   const GARL=['#ff5a4f','#ffd166','#7ee0b5','#ff8fd1','#8fc8ff'];
   const ease=t=>t<0?0:t>1?1:1-Math.pow(1-t,3);
   const easeBack=t=>{if(t<=0)return 0;if(t>=1)return 1;const c=1.5;return 1+(c+1)*Math.pow(t-1,3)+c*Math.pow(t-1,2);};
@@ -38,7 +51,7 @@ const CITY=(()=>{
     const cv=document.createElement('canvas');cv.className='city-cv';host.appendChild(cv);
     const ctx=cv.getContext('2d');
     const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let st={built:[],cur:-1,curFrac:0,grow:-1,growAt:0},boxes=[],raf=0,t0=performance.now(),visible=true,lastBg='';
+    let st={built:[],cur:-1,curFrac:0,grow:-1,growAt:0},boxes=[],toys=[],spin=[0,0,0,0,0,0,0],raf=0,t0=performance.now(),visible=true,lastBg='';
     const N=SHAPES.length;
     function set(o){st={...st,...o};}
     function size(){const d=Math.min(2,devicePixelRatio||1),W=cv.clientWidth,H=cv.clientHeight;if(cv.width!==Math.round(W*d)){cv.width=Math.round(W*d);cv.height=Math.round(H*d);}return {W,H,d};}
@@ -98,6 +111,7 @@ const CITY=(()=>{
       if(wn&&!reduce){for(let i=0;i<70;i++){const sp=12+rnd(i,7)*22,x=(rnd(i,5)*W+Math.sin(t*.8+i)*10+W)%W,y=(rnd(i,6)*H+t*sp)%H,r=.8+rnd(i,8)*1.6;
         ctx.globalAlpha=.55+rnd(i,9)*.4;ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();}ctx.globalAlpha=1;}
       if(nyNight()&&!reduce)fireworks(W,G,t);
+      if(festive())ornaments(W,G,t,nt);
       if(animating&&visible)raf=requestAnimationFrame(draw);
     }
     function drawBuilding(type,x,G,w,h,dx,dy,o){
@@ -176,6 +190,42 @@ const CITY=(()=>{
       if(on){ctx.fillStyle='#ffd166';ctx.shadowColor='#ffd166';ctx.shadowBlur=10+4*Math.sin((t||0)*3);ctx.fill();ctx.shadowBlur=0;}
       else{ctx.strokeStyle='rgba(255,230,160,.9)';ctx.lineWidth=1.3;ctx.stroke();}
     }
+    // glass ornaments on threads: as many as finished topics (at least three, at most seven)
+    function ornaments(W,G,t,nt){
+      const n=Math.max(3,Math.min(7,st.built.filter(Boolean).length));toys=[];
+      for(let i=0;i<n;i++){
+        const ax=W*(i+.5)/n+(rnd(i,21)-.5)*W/n*.35,len=14+rnd(i,22)*46,r=12+rnd(i,23)*5;
+        spin[i]=(spin[i]||0)*.97;
+        const sw=reduce?0:Math.sin(t*(.9+rnd(i,24)*.5)+i*1.9)*.06+spin[i]*.02,bx=ax+Math.sin(sw)*len,by=Math.cos(sw)*len;
+        // thread and cap
+        ctx.strokeStyle=`rgba(255,255,255,${.55-nt*.15})`;ctx.lineWidth=.8;ctx.beginPath();ctx.moveTo(ax,0);ctx.lineTo(bx,by);ctx.stroke();
+        const cg=ctx.createLinearGradient(bx-3.5,0,bx+3.5,0);cg.addColorStop(0,'#c9a24a');cg.addColorStop(.5,'#fff1c2');cg.addColorStop(1,'#a67c2e');
+        ctx.fillStyle=cg;ctx.beginPath();ctx.roundRect?ctx.roundRect(bx-3.5,by,7,4.5,1.5):ctx.rect(bx-3.5,by,7,4.5);ctx.fill();
+        const cy=by+4+r*.92;toys.push({i,x:bx,y:cy,r});
+        glass(bx,cy,r,ORN[i%ORN.length],(reduce?.6:t*.5)+i*1.3+(spinA[i]=(spinA[i]||0)+spin[i]*.05),.42+Math.sin(t*.3+i)*.08,TINT[i%TINT.length],nt);
+      }
+    }
+    const spinA=[];
+    function glass(cx,cy,r,S,ay,ax,c,nt){
+      const ca=Math.cos(ay),sa=Math.sin(ay),cb=Math.cos(ax),sb=Math.sin(ax);
+      const V=S.V.map(v=>{const x=v[0]*ca+v[2]*sa,z=-v[0]*sa+v[2]*ca,y=v[1];return [x,y*cb-z*sb,y*sb+z*cb];});
+      const F=S.F.map(f=>{const p=f.map(i=>V[i]),u=[p[1][0]-p[0][0],p[1][1]-p[0][1],p[1][2]-p[0][2]],w=[p[2][0]-p[0][0],p[2][1]-p[0][1],p[2][2]-p[0][2]];
+        let n=[u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0]];const l=Math.hypot(...n)||1;n=n.map(q=>q/l);
+        return {p,n,z:p.reduce((a,q)=>a+q[2],0)/p.length};}).sort((a,b)=>a.z-b.z);
+      const L=[-.45,-.65,-.6],path=f=>{ctx.beginPath();f.p.forEach((q,k)=>{const X=cx+q[0]*r,Y=cy+q[1]*r;k?ctx.lineTo(X,Y):ctx.moveTo(X,Y);});ctx.closePath();};
+      // a soft glow behind the glass
+      const gl=ctx.createRadialGradient(cx,cy,0,cx,cy,r*1.8);gl.addColorStop(0,`rgba(${c[0]},${c[1]},${c[2]},${.22+nt*.2})`);gl.addColorStop(1,`rgba(${c[0]},${c[1]},${c[2]},0)`);
+      ctx.fillStyle=gl;ctx.beginPath();ctx.arc(cx,cy,r*1.8,0,7);ctx.fill();
+      for(const f of F){const front=f.n[2]<0,lam=Math.max(0,f.n[0]*L[0]+f.n[1]*L[1]+f.n[2]*L[2]);
+        path(f);
+        if(!front){ctx.fillStyle=`rgba(${c[0]},${c[1]},${c[2]},.16)`;ctx.fill();ctx.strokeStyle='rgba(255,255,255,.28)';ctx.lineWidth=.6;ctx.stroke();continue;}
+        const k=.55+.45*lam,col=c.map(q=>Math.min(255,Math.round(q*k+60*lam)));
+        ctx.fillStyle=`rgba(${col[0]},${col[1]},${col[2]},.82)`;ctx.fill();
+        ctx.strokeStyle='rgba(255,255,255,.8)';ctx.lineWidth=.8;ctx.stroke();
+        if(lam>.8){ctx.fillStyle=`rgba(255,255,255,${(lam-.8)*2.2})`;ctx.fill();}}
+      // a specular glint
+      ctx.fillStyle='rgba(255,255,255,.85)';ctx.beginPath();ctx.ellipse(cx-r*.32,cy-r*.38,r*.13,r*.07,-.6,0,7);ctx.fill();
+    }
     function fireworks(W,G,t){
       for(let b=0;b<3;b++){const per=2.2,ph=(t+b*.73)%per/per,id=Math.floor((t+b*.73)/per)*3+b;
         const cx=W*(.18+.64*rnd(id,1)),cy=18+(G*.45)*rnd(id,2),col=GARL[id%GARL.length],R=18+22*rnd(id,3);
@@ -186,6 +236,7 @@ const CITY=(()=>{
     }
     function kick(){if(!raf)raf=requestAnimationFrame(draw);}
     cv.addEventListener('click',e=>{const r=cv.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;
+      const ty=toys.find(o=>Math.hypot(px-o.x,py-o.y)<o.r+8);if(ty){spin[ty.i]=(spin[ty.i]||0)+18;kick();return;}
       const b=boxes.find(b=>px>=b.x0&&px<=b.x1&&py>=b.y0&&py<=b.y1);if(b&&opt.onTap)opt.onTap(b.i);});
     new ResizeObserver(kick).observe(cv);
     if('IntersectionObserver' in window)new IntersectionObserver(es=>{visible=es[0].isIntersecting;if(visible)kick();}).observe(cv);
@@ -198,5 +249,21 @@ const CITY=(()=>{
   function applyAccent(){const c=accentAt(hourNow()),r=document.documentElement.style;r.setProperty('--accent',rgb(c));r.setProperty('--accent-ink','#fff');r.setProperty('--accent-soft',rgb(c,.12));}
   // one calm colour for the whole site; ?acc=#hex lets a preview try another
   {const q=new URLSearchParams(location.search).get('acc');if(q){const r=document.documentElement.style;r.setProperty('--accent','#'+q.replace('#',''));r.setProperty('--accent-ink','#fff');}}
-  return {mount,count:SHAPES.length};
+  // quiet snow over the whole site in the festive season: few soft flakes, two depths
+  function snow(){
+    if(!festive()||document.querySelector('.site-snow'))return;
+    const c=document.createElement('canvas');c.className='site-snow';c.setAttribute('aria-hidden','true');document.body.appendChild(c);
+    const x=c.getContext('2d'),red=matchMedia('(prefers-reduced-motion: reduce)').matches;let W=0,H=0;
+    const fit=()=>{const d=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;c.width=W*d;c.height=H*d;x.setTransform(d,0,0,d,0,0);};fit();addEventListener('resize',fit);
+    const t0=performance.now();
+    const fr=now=>{const t=(now-t0)/1000;x.clearRect(0,0,W,H);const dk=getComputedStyle(document.documentElement).colorScheme==='dark';
+      for(let i=0;i<26;i++){const far=i%3===0,sp=(far?7:14)+rnd(i,2)*9,px=(rnd(i,1)*W+Math.sin(t*.45+i)*14+W)%W,py=(rnd(i,3)*H+t*sp)%H,r=far?1.1:1.8+rnd(i,4)*1.5;
+        x.globalAlpha=far?.45:.8;x.fillStyle=dk?'#ffffff':'#c3d1e8';x.beginPath();x.arc(px,py,r,0,7);x.fill();}
+      x.globalAlpha=1;if(!red&&!document.hidden)requestAnimationFrame(fr);};
+    requestAnimationFrame(fr);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!red)requestAnimationFrame(fr);});
+  }
+  // «До Нового года N дней» / «С Новым годом!» for the home screen, or '' outside the season
+  function seasonLine(){if(!festive())return '';const d=new Date();if(d.getMonth()===0)return 'С Новым годом!';
+    const ny=new Date(d.getFullYear()+1,0,1),n=Math.ceil((ny-d)/864e5),w=n%10===1&&n%100!==11?'день':n%10>=2&&n%10<=4&&(n%100<10||n%100>=20)?'дня':'дней';return `До Нового года ${n} ${w}`;}
+  return {mount,count:SHAPES.length,snow,seasonLine};
 })();

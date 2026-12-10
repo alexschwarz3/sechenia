@@ -1498,6 +1498,10 @@ function renderLearn(){
    const built=LEVELS.map((_,k)=>!!topicDone(k)),k=nl?nl.level:-1;
    const tids=k<0?[]:LESSONS.map((l,i)=>i).filter(i=>LESSONS[i].level===k),frac=tids.length?tids.filter(i=>done.includes(i)).length/tids.length:0;
    city.update({built,cur:k,curFrac:frac,goalMet:!!today().met});
+   // the festive season: a small line under the greeting
+   {const line=CITY.seasonLine();let pill=$('season-pill');
+    if(line&&!pill){$('home-sub').insertAdjacentHTML('afterend','<span class="season-pill" id="season-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5v19M3.8 7.2l16.4 9.6M3.8 16.8l16.4-9.6"/><path d="M9.5 4l2.5 2 2.5-2M9.5 20l2.5-2 2.5 2"/></svg><span></span></span>');pill=$('season-pill');}
+    if(pill){pill.hidden=!line;pill.lastChild.textContent=line;}}
    // a topic finished since the last visit: its building grows in front of the student
    const nb=built.filter(Boolean).length,seen=+store.get('sech-city-n','0');
    if(nb>seen){const last=built.lastIndexOf(true);setTimeout(()=>city.grow(last),450);}
@@ -2170,4 +2174,5 @@ store.set('sech-visited','1');
 document.querySelectorAll('[data-arrow]').forEach(b=>b.insertAdjacentHTML('beforeend',ICON_ARROW));
 route();
 if(firstVisit)showOnb(0);
+CITY.snow();
 }
