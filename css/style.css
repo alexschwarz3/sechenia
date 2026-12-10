@@ -1408,3 +1408,25 @@ body:has(#settings:not([hidden])) .site-snow,body:has(#onb:not([hidden])) .site-
   .top .seg button,.top .btn{font-size:16px!important}
 }
 @media (min-width:1900px){.slide-text p,.slide-text li{font-size:19px!important;line-height:1.5}}
+
+/* ---------- телефон боком (низкий экран): чертёж слева на всю высоту, задание и кнопки — колонкой справа ---------- */
+@media (orientation:landscape) and (max-height:500px){
+  html body.in-train:not(.x) #nav-seg{display:none!important}
+  html body.in-train:not(.x) .top{position:absolute!important;top:0;left:0;right:300px;z-index:20;background:none!important;border:0!important;box-shadow:none!important;padding:6px 10px!important;height:auto!important}
+  html body.in-train:not(.x) .top .logo{display:none!important}
+  html body.in-train:not(.x) .trainer{display:block!important;padding:0!important;height:100dvh}
+  html body.in-train:not(.x) aside.panel{display:none!important}
+  html body.in-train:not(.x) .sheet{display:flex!important;flex-direction:row!important;height:100dvh!important;min-height:0!important;width:100%!important;border:0!important;border-radius:0!important;box-shadow:none!important;margin:0!important}
+  html body.in-train:not(.x) .sheet>#cv{order:1;flex:1 1 0!important;height:100%!important;min-width:0}
+  html body.in-train:not(.x) .sheet>.goalbar{order:2;flex:none!important;width:300px!important;height:100%!important;max-height:none!important;margin:0!important;border-radius:0!important;
+    display:flex!important;flex-direction:column!important;justify-content:space-between;gap:10px;padding:12px!important;overflow:auto;position:relative!important;inset:auto!important;box-shadow:-1px 0 0 var(--border)!important}
+  html body.in-train:not(.x) .sheet>.goalbar .goal-main{height:auto!important;max-height:none!important;min-height:0!important}
+  html body.in-train:not(.x) .sheet>.goalbar .goal-actions{display:grid!important;grid-template-columns:1fr 1fr;gap:8px}
+  html body.in-train:not(.x) .sheet>.goalbar .goal-actions .btn{min-height:44px}
+  html body.in-train:not(.x) .sheet>.goalbar .linkbtn{display:inline-flex!important}
+  html body.in-train:not(.x) .sheet>.lessonbar{position:absolute!important;top:0;left:0;right:300px;z-index:21}
+  html body.in-train:not(.x) .sheet>.choice-list{position:absolute!important;left:8px;right:308px;bottom:8px;z-index:15;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  html body.in-train:not(.x) .sheet>.view-ctl{right:308px!important;left:auto!important;bottom:8px!important;top:auto!important}
+  html body.in-train:not(.x) .sheet>.slide{right:300px!important}
+}
+@media (orientation:landscape) and (max-height:500px){html body.in-train:not(.x) #btn-home{display:inline-flex!important}}
