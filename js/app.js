@@ -28,7 +28,8 @@ let screenLines=[],screenPts=[],hoverCross=null,screenCands=[],cands=[];
 let fitSc=null,fitCy=0,fitW=0,fitH=0,fitAnim=false,fitAx=0,fitAy=0;
 // construction animations: lines draw themselves, points pop, the section fills in
 const MOTION=!window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-const DUR_LINE=420,DUR_PT=320,DUR_SEC=650;
+const FXQ=['quiet','mark','shake'].includes(new URLSearchParams(location.search).get('fxs'));
+const DUR_LINE=FXQ?200:420,DUR_PT=FXQ?150:320,DUR_SEC=650;
 let extBorn={},secShown=false,secBorn=0,cutStart=-1e9,cutView=null;
 let cutUp={at:null,v:1};
 // the cut, in calm steps (ms): the section glows, the construction lines fade, the upper piece
@@ -388,7 +389,7 @@ const FXS=new URLSearchParams(location.search).get('fxs')||'cur'; // preview of 
 function fxStart(k){const now=performance.now(),tap=lastTap&&now-lastTap.t<1500?lastTap:null;
   fx={k,at:now,tap,seg:k==='err'?errSeg:null};errSeg=null;
   haptic(k==='err'?'err':solved?'done':'ok');
-  if(k==='err'&&FXS==='sheen'&&MOTION&&cv.animate)cv.animate([{transform:'translateX(0)'},{transform:'translateX(-9px)'},{transform:'translateX(8px)'},{transform:'translateX(-6px)'},{transform:'translateX(4px)'},{transform:'translateX(-2px)'},{transform:'translateX(0)'}],{duration:460,easing:'ease-out'});
+  if(k==='err'&&FXS==='shake'&&MOTION&&cv.animate)cv.animate([{transform:'translateX(0)'},{transform:'translateX(-6px)'},{transform:'translateX(5px)'},{transform:'translateX(-3px)'},{transform:'translateX(0)'}],{duration:300,easing:'cubic-bezier(.16,1,.3,1)'});
   if(typeof draw==='function')draw();}
 // a short coloured flash over the drawing: green for a right step, red for a mistake
 function flash(){}
@@ -989,10 +990,10 @@ function drawScene(){
     if(truthIdx.has(i))col=C.section;
     // a new point pops in with a short overshoot and a fading ring
     const pe=MOTION&&q.born?Math.min(1,(now-q.born)/DUR_PT):1;if(pe<1)animating=true;
-    const pop=pe<1?(pe<0.6?pe/0.6*1.35:1.35-(pe-0.6)/0.4*0.35):1;
+    const pop=pe<1?(FXQ?.6+.4*(1-Math.pow(1-pe,3)):pe<0.6?pe/0.6*1.35:1.35-(pe-0.6)/0.4*0.35):1;
     if(wf>=0&&q.kind==='vertex'&&!inFacePlane(S.faces[wf],q.p))ctx.globalAlpha=0.35;
     ctx.beginPath();ctx.arc(s[0],s[1],((q.kind==='vertex'?2.8:5)+(isHover('p',i)?1.6:0))*pop,0,Math.PI*2);ctx.fillStyle=col;ctx.fill();
-    if(pe<1){ctx.beginPath();ctx.arc(s[0],s[1],6+pe*14,0,Math.PI*2);ctx.strokeStyle=col;ctx.globalAlpha=1-pe;ctx.lineWidth=2;ctx.stroke();ctx.globalAlpha=1;}
+    if(pe<1&&!FXQ){ctx.beginPath();ctx.arc(s[0],s[1],6+pe*14,0,Math.PI*2);ctx.strokeStyle=col;ctx.globalAlpha=1-pe;ctx.lineWidth=2;ctx.stroke();ctx.globalAlpha=1;}
     ctx.globalAlpha=1;
     if(isSel('p',i)){ctx.beginPath();ctx.arc(s[0],s[1],11,0,Math.PI*2);ctx.strokeStyle=C.accent;ctx.lineWidth=2.4;ctx.stroke();}
     else if(isHint('p',i)){if(MOTION)animating=true;ctx.beginPath();ctx.arc(s[0],s[1],10+5*pl,0,Math.PI*2);ctx.strokeStyle=C.accent;ctx.lineWidth=2.4;ctx.globalAlpha=0.45+0.55*(1-pl);ctx.stroke();ctx.globalAlpha=1;}
@@ -1026,25 +1027,20 @@ function drawScene(){
         else{const x=fx.tap.x+sh,y=fx.tap.y,r=7;ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x-r,y-r);ctx.lineTo(x+r,y+r);ctx.moveTo(x+r,y-r);ctx.lineTo(x-r,y+r);ctx.stroke();}
         ctx.globalAlpha=1;}
     }else{
-      // ok: nothing is added — the new line itself gets a quiet finish
-      if(fx.k==='ok'&&t<1300){
+      // calm feedback: the construction itself is the answer; 100–300 ms, ease-out in, ease-in out, no bounce
+      const eo=x=>1-Math.pow(1-Math.min(1,Math.max(0,x)),3),ei=x=>Math.pow(Math.min(1,Math.max(0,x)),3);
+      if(fx.k==='ok'&&V==='mark'&&t<450){animating=true;
         const li=st.lines.map((l,i)=>i).filter(i=>st.lines[i].born&&now-st.lines[i].born<1500).pop(),sg=li!=null&&segOf(li);
-        if(V==='sheen'&&sg){const e=(t-380)/520;if(e<1)animating=true;
-          if(e>0&&e<1){const [A,B]=sg,ee=1-(1-e)*(1-e),h=.16,u0=Math.max(0,ee*(1+h)-h),u1=Math.min(1,ee*(1+h));
-            const L=(u)=>[A[0]+(B[0]-A[0])*u,A[1]+(B[1]-A[1])*u],p0=L(u0),p1=L(u1);
-            const g=ctx.createLinearGradient(p0[0],p0[1],p1[0],p1[1]);g.addColorStop(0,'rgba(255,255,255,0)');g.addColorStop(.5,'rgba(255,255,255,.95)');g.addColorStop(1,'rgba(255,255,255,0)');
-            ctx.strokeStyle=g;ctx.lineWidth=2.2;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(...p0);ctx.lineTo(...p1);ctx.stroke();}}
-        if(V==='ink'){const e=t/1300;animating=true;const g=e<.3?e/.3:Math.max(0,1-(e-.3)/.7);
-          ctx.save();ctx.globalAlpha=.5*g;ctx.shadowColor=C.section;ctx.shadowBlur=14;ctx.strokeStyle=C.section;ctx.lineCap='round';ctx.lineWidth=3;
-          if(sg){ctx.beginPath();ctx.moveTo(...sg[0]);ctx.lineTo(...sg[1]);ctx.stroke();}
-          else if(ax!=null){ctx.fillStyle=C.section;ctx.beginPath();ctx.arc(ax,ay,6,0,Math.PI*2);ctx.fill();}
-          ctx.restore();}
-      }
-      // a mistake: the wrong line is drawn and pulled back (sheen) — or dissolves like ink in water (ink)
-      if(fx.k==='err'&&t<700&&fx.seg){animating=true;const e=t/700,a=P(fx.seg[0]),b=P(fx.seg[1]);ctx.save();ctx.strokeStyle=C.err;ctx.lineCap='round';ctx.lineWidth=2.6;
-        if(V==='sheen'){const out=e<.3?1-Math.pow(1-e/.3,3):1-Math.pow((e-.3)/.7,2)*1;const u=Math.max(0,out);
-          ctx.globalAlpha=e<.85?1:(1-e)/.15;ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u);ctx.stroke();}
-        else{ctx.globalAlpha=Math.max(0,1-e)*.9;ctx.filter=`blur(${(e*6).toFixed(1)}px)`;ctx.lineWidth=2.6+e*5;ctx.beginPath();ctx.moveTo(a[0],a[1]+e*6);ctx.lineTo(b[0],b[1]+e*6);ctx.stroke();}
+        const al=t<100?eo(t/100):1-ei((t-150)/300);
+        ctx.save();ctx.globalAlpha=Math.max(0,al);ctx.strokeStyle=C.accent;ctx.lineCap='round';
+        if(sg&&t>150){ctx.globalAlpha=Math.max(0,.9*(1-eo((t-150)/300)));ctx.lineWidth=3.4;ctx.beginPath();ctx.moveTo(...sg[0]);ctx.lineTo(...sg[1]);ctx.stroke();}
+        if(ax!=null&&!sg){ctx.lineWidth=1.6;ctx.beginPath();ctx.arc(ax,ay,10,0,Math.PI*2);ctx.stroke();}
+        ctx.restore();}
+      if(fx.k==='err'&&t<400){animating=true;const al=t<100?eo(t/100):1-ei((t-100)/300);
+        ctx.save();ctx.globalAlpha=Math.max(0,al)*(V==='mark'?1:.7);ctx.strokeStyle=C.err;ctx.lineCap='round';ctx.lineWidth=2;
+        if(fx.seg){const a=P(fx.seg[0]),b=P(fx.seg[1]);if(V==='mark')ctx.setLineDash([6,5]);ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.stroke();ctx.setLineDash([]);
+          if(V==='mark'){ctx.lineWidth=1.6;[a,b].forEach(q=>{ctx.beginPath();ctx.arc(q[0],q[1],10,0,Math.PI*2);ctx.stroke();});}}
+        else if(fx.tap&&V==='mark'){ctx.lineWidth=1.6;ctx.beginPath();ctx.arc(fx.tap.x,fx.tap.y,10,0,Math.PI*2);ctx.stroke();}
         ctx.restore();}
     }
   }

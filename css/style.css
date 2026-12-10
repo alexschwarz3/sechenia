@@ -1278,3 +1278,18 @@ p.goal-step{background:transparent!important;padding:0!important;border:none!imp
 .redo-box .review-ico .ic{stroke:var(--accent)}
 .redo-box p{font-size:15px;line-height:1.4;color:var(--muted)}
 .redo-box p b{color:var(--ink);font-size:17px}
+
+/* ---------- проверка всего сайта (ui-review, декабрь 2026): мелкие правки ---------- */
+/* вторичный текст: контраст не ниже 4.5:1 на белом и сером фоне */
+:root:not([data-theme="dark"]){--muted:#6e6e73}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--muted:#8d8d93}}
+/* снег не падает на чертёж: на задаче и в уроке он мешает смотреть */
+body.in-train .site-snow{display:none}
+/* настройки: строки одной группы — одна карточка с тонкими разделителями, как в iOS */
+.settings section{gap:0!important}
+.settings section>h3{margin-bottom:8px}
+.settings section>.chips{margin-bottom:10px}
+.settings .set-row:last-of-type{border-bottom-left-radius:14px!important;border-bottom-right-radius:14px!important}
+.settings .set-row:first-of-type{border-top-left-radius:14px!important;border-top-right-radius:14px!important}
+.settings .set-note{margin-top:8px}
+body:has(#settings:not([hidden])) .site-snow,body:has(#onb:not([hidden])) .site-snow{display:none}
