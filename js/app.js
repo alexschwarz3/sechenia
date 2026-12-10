@@ -1251,6 +1251,8 @@ $('btn-settings').onclick=e=>{e.stopPropagation();renderSettings();setPanel.hidd
 document.addEventListener('click',e=>{if(!setPanel.hidden&&!setPanel.contains(e.target)&&!$('btn-settings').contains(e.target)){setPanel.hidden=true;$('btn-settings').setAttribute('aria-expanded','false');}});
 $('set-close').onclick=()=>{setPanel.hidden=true;};
 const bindCheck=(id,key)=>$(id).onchange=e=>{cfg[key]=e.target.checked;saveCfg();renderAll();};
+// iPhone has no vibration API (the «switch» click works only up to iOS 26.4): no setting that does nothing
+if(!navigator.vibrate)$('set-haptic').closest('.set-row').hidden=true;
 $('set-haptic').checked=store.get('sech-haptic','1')==='1';$('set-haptic').onchange=e=>{store.set('sech-haptic',e.target.checked?'1':'0');if(e.target.checked)haptic('ok');};
 bindCheck('set-autopts','autoPts');bindCheck('set-autoext','autoExt');bindCheck('set-invy','invY');bindCheck('set-big','bigLabels');
 $('set-grid').onchange=e=>{cfg.grid=e.target.checked;saveCfg();applyGrid();};
