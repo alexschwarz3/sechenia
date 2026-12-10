@@ -2402,6 +2402,8 @@ const firstVisit=!lessonsDone().length&&store.get('sech-visited','')!=='1'&&stor
 store.set('sech-visited','1');
 document.querySelectorAll('[data-arrow]').forEach(b=>b.insertAdjacentHTML('beforeend',ICON_ARROW));
 route();
-if(firstVisit)showOnb(0);
+// first visit: the short story of the site, then the three questions
+if(typeof INTRO!=='undefined'&&(firstVisit||new URLSearchParams(location.search).get('intro'))&&INTRO.should())INTRO.show(()=>{if(firstVisit)showOnb(0);});
+else if(firstVisit)showOnb(0);
 CITY.snow();
 }

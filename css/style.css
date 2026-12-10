@@ -1432,3 +1432,40 @@ body:has(#settings:not([hidden])) .site-snow,body:has(#onb:not([hidden])) .site-
 @media (orientation:landscape) and (max-height:500px){html body.in-train:not(.x) #btn-home{display:inline-flex!important}}
 #mode-seg button{white-space:nowrap}#mode-seg{flex:none}
 #toast{pointer-events:none}
+
+/* ---------- вступление при первом заходе: история на прокрутке (js/intro.js) ---------- */
+.intro{position:fixed;inset:0;z-index:600;transition:opacity .3s ease-in}
+.intro.out{opacity:0}
+.intro-a{background-color:#f7f7f9;background-image:linear-gradient(rgba(28,28,30,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(28,28,30,.05) 1px,transparent 1px);background-size:22px 22px;color:#1c1c1e}
+.intro-b{background:radial-gradient(130% 70% at 50% 25%,#23204a 0,#0a0a14 72%);color:#f5f5f7}
+.intro-scroll{position:absolute;inset:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.intro-scroll::-webkit-scrollbar{display:none}
+.intro-stage{position:sticky;top:0;height:100dvh;max-width:620px;margin:0 auto}
+.intro-track{height:520vh}
+.intro-cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+.intro-skip{position:absolute;top:max(14px,env(safe-area-inset-top));right:16px;z-index:2;border:0;border-radius:999px;padding:10px 16px;font:600 15px/1 -apple-system,system-ui,'Inter',sans-serif;cursor:pointer;min-height:40px}
+.intro-a .intro-skip{background:rgba(118,118,128,.12);color:#1c1c1e}
+.intro-b .intro-skip{background:rgba(255,255,255,.12);color:#f5f5f7}
+.intro-text{position:absolute;left:24px;right:24px;top:64%}
+.intro-step{position:absolute;left:0;right:0;top:0;opacity:0;transform:translateY(8px);transition:opacity .3s cubic-bezier(.16,1,.3,1),transform .3s cubic-bezier(.16,1,.3,1)}
+.intro-step.on{opacity:1;transform:none}
+.intro-step h2{margin:0 0 8px;font:700 32px/1.1 -apple-system,system-ui,'Inter',sans-serif;letter-spacing:-.02em}
+.intro-step p{margin:0;font:400 17px/1.45 -apple-system,system-ui,'Inter',sans-serif;max-width:34ch}
+.intro-a .intro-step p{color:#6e6e73}.intro-b .intro-step p{color:rgba(245,245,247,.7)}
+.intro-foot{position:absolute;left:24px;right:24px;bottom:max(24px,env(safe-area-inset-bottom));display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px}
+.intro-dots{display:flex;gap:6px}
+.intro-dots i{width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.25;transition:opacity .2s,width .2s}
+.intro-dots i.on{opacity:.9;width:18px;border-radius:3px}
+.intro-hint{display:flex;align-items:center;gap:4px;margin:0;font:500 15px -apple-system,system-ui,sans-serif;opacity:.6;transition:opacity .2s}
+.intro-hint svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.intro:not(.at-start) .intro-hint{opacity:0}
+.intro-go{position:absolute;right:0;min-width:140px;min-height:52px!important;font-size:17px!important;opacity:0;pointer-events:none;transform:translateY(6px);transition:opacity .3s cubic-bezier(.16,1,.3,1),transform .3s cubic-bezier(.16,1,.3,1)}
+.intro.at-end .intro-go{opacity:1;pointer-events:auto;transform:none}
+/* reduced motion: the finished picture and every step at once, no scrolling story */
+.intro.still .intro-track{display:none}
+.intro.still .intro-text{top:56%;bottom:96px;overflow:auto}
+.intro.still .intro-step{position:static;opacity:1;transform:none;margin-bottom:14px}
+.intro.still .intro-step h2{font-size:20px;margin-bottom:2px}
+.intro.still .intro-go{opacity:1;pointer-events:auto;transform:none}
+.intro.still .intro-hint{display:none}
+@media (prefers-reduced-motion: reduce){.intro,.intro-step,.intro-go,.intro-dots i{transition:opacity .1s ease!important;transform:none!important}}
