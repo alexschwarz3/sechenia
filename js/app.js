@@ -29,7 +29,7 @@ let fitSc=null,fitCy=0,fitW=0,fitH=0,fitAnim=false,fitAx=0,fitAy=0;
 // construction animations: lines draw themselves, points pop, the section fills in
 const MOTION=!window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const DUR_LINE=200,DUR_PT=150,DUR_SEC=650;
-let extBorn={},secShown=false,secBorn=0,cutStart=-1e9,cutView=null,liftStart=-1e9;
+let extBorn={},secShown=false,secBorn=0,cutStart=-1e9,cutView=null,liftStart=-1e9,liftSnap=null;
 let cutUp={at:null,v:1};
 // the cut, in calm steps (ms): the section glows, the construction lines fade, the upper piece
 // lifts off along the plane and shows the cut face, floats, settles back, the lines return
@@ -845,7 +845,8 @@ function drawScene(){
     if(t>=0&&t<T3){requestAnimationFrame(()=>draw());
       const eo=x=>1-Math.pow(1-Math.min(1,Math.max(0,x)),3),ei=x=>Math.pow(Math.min(1,Math.max(0,x)),3);
       const k=t<T1?eo(t/T1):t<T2?1:1-ei((t-T2)/(T3-T2));
-      const A=st.truth.map(P),ca=A.reduce((m,p)=>[m[0]+p[0]/A.length,m[1]+p[1]/A.length],[0,0]);
+      if(!liftSnap||liftSnap.at!==liftStart)liftSnap={at:liftStart,A:st.truth.map(P)};
+      const A=liftSnap.A,ca=A.reduce((m,p)=>[m[0]+p[0]/A.length,m[1]+p[1]/A.length],[0,0]);
       // the true shape, in the same scale as the drawing, turned to start where the drawn one starts
       const Q=st.truth,c3=mul(Q.reduce((m,p)=>add(m,p),[0,0,0]),1/Q.length),n3=norm(cross(sub(Q[1],Q[0]),sub(Q[2],Q[0]))),u=norm(sub(Q[0],c3)),v=cross(n3,u);
       let F=Q.map(p=>[dot(sub(p,c3),u)*sc,-dot(sub(p,c3),v)*sc]);
@@ -955,7 +956,7 @@ function drawScene(){
     const F=S.faces[wf].pts;
     ctx.globalAlpha=0.10+0.06*pl;poly(F,C.accent);ctx.globalAlpha=1;}
   const inWF=ei=>S.edges[ei].faces.includes(wf);
-  if(showSec&&!secShown){secShown=true;secBorn=now;if(secLesson&&MOTION){cutStart=now+DUR_SEC+250;liftStart=cutStart+CUT_END+150;}}
+  if(showSec&&!secShown){secShown=true;secBorn=now;if(secLesson&&MOTION){cutStart=now+DUR_SEC+250;liftStart=cutStart+CUT_END+1200;}}
   if(!showSec)secShown=false;
   if(showSec){
     const e=MOTION?ease((now-secBorn)/DUR_SEC):1;if(e<1)animating=true;
@@ -1236,7 +1237,7 @@ $('btn-next').onclick=()=>{
 };
 $('btn-exit').onclick=()=>{closeMore();goLearn();};
 $('btn-x').onclick=()=>{closeMore();goLearn();};
-$('btn-cut').onclick=()=>{cutStart=performance.now();liftStart=MOTION?cutStart+CUT_END+150:-1e9;draw();};
+$('btn-cut').onclick=()=>{cutStart=performance.now();liftStart=MOTION?cutStart+CUT_END+1200:-1e9;draw();};
 $('btn-home').onclick=()=>{closeMore();goLearn();};
 $('btn-photo-q').onclick=()=>{closeMore();location.hash='solve';};
 $('btn-demo').onclick=()=>{
