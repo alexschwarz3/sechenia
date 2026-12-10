@@ -1441,7 +1441,7 @@ body:has(#settings:not([hidden])) .site-snow,body:has(#onb:not([hidden])) .site-
 .intro-scroll{position:absolute;inset:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none}
 .intro-scroll::-webkit-scrollbar{display:none}
 .intro-stage{position:sticky;top:0;height:100dvh;max-width:620px;margin:0 auto}
-.intro-track{height:520vh}
+.intro-track{height:640vh}
 .intro-cv{position:absolute;inset:0;width:100%;height:100%;display:block}
 .intro-skip{position:absolute;top:max(14px,env(safe-area-inset-top));right:16px;z-index:2;border:0;border-radius:999px;padding:10px 16px;font:600 15px/1 -apple-system,system-ui,'Inter',sans-serif;cursor:pointer;min-height:40px}
 .intro-a .intro-skip{background:rgba(118,118,128,.12);color:#1c1c1e}
@@ -1469,3 +1469,25 @@ body:has(#settings:not([hidden])) .site-snow,body:has(#onb:not([hidden])) .site-
 .intro.still .intro-go{opacity:1;pointer-events:auto;transform:none}
 .intro.still .intro-hint{display:none}
 @media (prefers-reduced-motion: reduce){.intro,.intro-step,.intro-go,.intro-dots i{transition:opacity .1s ease!important;transform:none!important}}
+/* вступление на WebGL: рамка камеры и вспышка для шага «Разбор по фото» */
+.intro-3d .intro-stage{max-width:none;overflow:hidden}
+.intro-3d .intro-text,.intro-3d .intro-foot{max-width:560px;margin:0 auto;left:24px;right:24px}
+.intro-3d .intro-step h2{text-shadow:0 2px 18px rgba(0,0,0,.45)}
+.i3-flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+.i3-frame{position:absolute;left:12%;right:12%;top:12%;height:42%;opacity:0;pointer-events:none}
+.i3-frame i{position:absolute;width:34px;height:34px;border:3px solid #fff;border-radius:6px}
+.i3-frame i:nth-child(1){left:0;top:0;border-right:0;border-bottom:0}.i3-frame i:nth-child(2){right:0;top:0;border-left:0;border-bottom:0}
+.i3-frame i:nth-child(3){right:0;bottom:0;border-left:0;border-top:0}.i3-frame i:nth-child(4){left:0;bottom:0;border-right:0;border-top:0}
+.intro-3d .intro-stage::after{content:'';position:absolute;left:0;right:0;bottom:0;height:52%;background:linear-gradient(180deg,rgba(5,5,15,0),rgba(5,5,15,.78));pointer-events:none}
+.intro-3d .intro-text,.intro-3d .intro-foot{z-index:2}
+/* вступление 3D: подписи без шагов — проявляются и тают по ходу прокрутки, как на сайтах Apple */
+.intro-3d .intro-track{height:760vh}
+.i3-caps{position:absolute;left:24px;right:24px;bottom:max(108px,calc(env(safe-area-inset-bottom) + 96px));max-width:560px;margin:0 auto;z-index:2;pointer-events:none}
+.i3-cap{position:absolute;left:0;right:0;bottom:0;opacity:0;will-change:opacity,transform}
+.i3-cap h2{margin:0 0 8px;font:700 34px/1.08 -apple-system,system-ui,'Inter',sans-serif;letter-spacing:-.025em;color:#fff;text-shadow:0 2px 24px rgba(0,0,0,.5)}
+.i3-cap p{margin:0;font:400 17px/1.45 -apple-system,system-ui,'Inter',sans-serif;color:rgba(255,255,255,.82);max-width:34ch;text-shadow:0 1px 12px rgba(0,0,0,.5)}
+.intro-3d .intro-foot{justify-content:center}
+.intro-3d .intro-go{position:static}
+.intro-3d:not(.at-end) .intro-go{display:none}
+.intro-3d.at-end .intro-hint{display:none}
+@media (min-width:900px){.i3-cap h2{font-size:52px}.i3-cap p{font-size:20px}.i3-caps{bottom:120px}}

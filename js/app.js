@@ -2403,7 +2403,8 @@ store.set('sech-visited','1');
 document.querySelectorAll('[data-arrow]').forEach(b=>b.insertAdjacentHTML('beforeend',ICON_ARROW));
 route();
 // first visit: the short story of the site, then the three questions
-if(typeof INTRO!=='undefined'&&(firstVisit||new URLSearchParams(location.search).get('intro'))&&INTRO.should())INTRO.show(()=>{if(firstVisit)showOnb(0);});
+if(typeof INTRO3D!=='undefined'&&new URLSearchParams(location.search).get('intro')==='3d')INTRO3D.show(()=>{if(firstVisit)showOnb(0);});
+else if(typeof INTRO!=='undefined'&&(firstVisit||new URLSearchParams(location.search).get('intro'))&&INTRO.should())INTRO.show(()=>{if(firstVisit)showOnb(0);});
 else if(firstVisit)showOnb(0);
 CITY.snow();
 }
