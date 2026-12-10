@@ -2434,8 +2434,6 @@ window.SECH_TRY=onDone=>{
 };
 // first visit: the short story of the site, then the three questions
 if(typeof WELCOME!=='undefined'&&(new URLSearchParams(location.search).get('intro')==='w'||(firstVisit&&WELCOME.should())))WELCOME.show(()=>{if(firstVisit)showOnb(0);});
-else if(typeof INTRO3D!=='undefined'&&new URLSearchParams(location.search).get('intro')==='3d')INTRO3D.show(()=>{if(firstVisit)showOnb(0);});
-else if(typeof INTRO!=='undefined'&&(firstVisit||new URLSearchParams(location.search).get('intro'))&&INTRO.should())INTRO.show(()=>{if(firstVisit)showOnb(0);});
 else if(firstVisit)showOnb(0);
 CITY.snow();
 }
