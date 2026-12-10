@@ -1332,3 +1332,24 @@ body:has(#settings:not([hidden])) .site-snow,body:has(#onb:not([hidden])) .site-
 .m-ri{border-top:max(1px,.07em) solid currentColor;padding:0 .06em 0 .04em;margin-left:-.04em}
 .m-sup{font-size:.66em;vertical-align:.55em;line-height:0;margin-left:.02em}
 .m-dot{margin:0 .08em}
+
+/* ---------- главная на компьютере: две колонки, а не узкая «телефонная» полоса ---------- */
+/* на телефоне обёртки не видны — блоки идут подряд, как раньше */
+.learn .hc{display:contents}
+@media (min-width:1100px){
+  .learn{display:grid!important;grid-template-columns:minmax(0,1fr) 360px;gap:22px 28px!important;align-items:start;max-width:1160px!important}
+  .learn>.home-top{grid-column:1/-1}
+  .learn .hc{display:flex;flex-direction:column;gap:16px;min-width:0}
+  .learn .hc-main1,.learn .hc-main2{grid-column:1}
+  .learn .hc-side1,.learn .hc-side2{grid-column:2}
+  .learn .hc>*{max-width:none!important;width:100%}
+  .learn .hc-main1 .cont-pic.city{height:300px}
+  .learn .home-tiles{grid-template-columns:1fr 1fr}
+  .learn .hc-side2 .badges{display:grid!important;grid-template-columns:repeat(3,1fr)!important;overflow:visible!important;-webkit-mask-image:none!important;mask-image:none!important;padding:0!important}
+  .learn .hc-side2 .badge{width:auto!important}
+  .learn .hc-side2 .album{display:grid!important;grid-template-columns:repeat(3,1fr);-webkit-mask-image:none!important;mask-image:none!important;overflow:visible}
+  .learn .hc-side2 .alb{width:auto}
+  .learn .sec-title{margin-top:6px!important}
+  body:not(.in-train) .top{padding-left:max(16px,calc((100% - 1128px)/2))!important;padding-right:max(16px,calc((100% - 1128px)/2))!important}
+}
+@media (min-width:1100px){.learn .hc>.more-btn{width:auto!important;align-self:flex-start}}
