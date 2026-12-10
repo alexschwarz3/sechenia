@@ -264,7 +264,7 @@ function recompute(){
   }
   if(isSolved(st)){
     expected=null;totalSteps=stepsDone;
-    if(!solved){solved=true;bankSolved();if(!revealed){solvedCount++;store.set('sech-solved',solvedCount);addActivity(dailyOn===dayKey()?'daily':ownTask?'own':'task');}}
+    if(!solved){solved=true;bankSolved();if(!revealed){solvedCount++;store.set('sech-solved',solvedCount);addActivity(dailyOn===dayKey()?'daily':ownTask?'own':'task');}if(ownTask&&ownTask.ownId)mineDone(ownTask.ownId);}
   }else{
     expected=nextAction(st);
     autoExtendExpected();
@@ -1840,8 +1840,46 @@ function tryStart(){
   const b=buildTask({solid:form.solid,labels:form.labels,points:form.points});
   if(b.error){formIssues=[b.error];setFormOpen(true);return false;}
   b.title=formKind()+' '+labelsToText(form.solid,form.labels);
-  formIssues=[];startWalk(b);return true;
+  formIssues=[];startWalk(b);walk.ownId=mineSave(b.title);return true;
 }
+// «Мои задачи»: every own task that was taken apart is kept (the last 30), with a small picture
+// of the photo it came from; a task built alone afterwards gets a tick
+let photoThumb=null;
+const MINE_N=30;
+const mineAll=()=>{try{return JSON.parse(store.get('sech-mine','[]'))||[];}catch(e){return [];}};
+const mineSet=a=>store.set('sech-mine',JSON.stringify(a.slice(0,MINE_N)));
+function mineSave(title){
+  const a=mineAll(),key=JSON.stringify([form.solid,form.labels,form.points.map(p=>[p.name,p.kind,p.a,p.b,p.p,p.q,p.face])]);
+  const old=a.find(t=>t.key===key);
+  const t={id:old?old.id:Date.now().toString(36),key,title,solid:form.solid,labels:form.labels.slice(),points:form.points.map(p=>({...p})),
+    names:form.points.map(p=>p.name).join(''),photo:photoThumb||(old&&old.photo)||null,at:Date.now(),done:!!(old&&old.done)};
+  mineSet([t,...a.filter(x=>x!==old)]);renderMine();return t.id;
+}
+function mineDone(id){const a=mineAll(),t=a.find(x=>x.id===id);if(t&&!t.done){t.done=true;mineSet(a);renderMine();}}
+function mineWhen(ms){
+  const d=new Date(ms),now=new Date(),days=Math.round((new Date(now.toDateString())-new Date(d.toDateString()))/864e5);
+  if(days===0)return 'сегодня';if(days===1)return 'вчера';
+  return d.toLocaleDateString('ru-RU',{day:'numeric',month:'long'});
+}
+function renderMine(){
+  const a=mineAll(),box=$('mine');if(!box)return;
+  box.hidden=!a.length;if(!a.length)return;
+  $('mine-n').textContent=a.length;
+  $('mine-list').innerHTML=a.map(t=>`<li><button class="mine-open" data-id="${t.id}">
+    <span class="mine-pic">${t.photo?`<img src="${t.photo}" alt="">`:`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7-4 7 4v7l-7 4-7-4z"/><path d="M5 9l7 4 7-4M12 13v7"/></svg>`}</span>
+    <span class="mine-txt"><b>${esc(fmt(({cube:'Куб',prism:'Призма',pyr4:'Пирамида',tetra:'Тетраэдр'}[t.solid]||'')+' '+labelsToText(t.solid,t.labels)))}</b><small>Сечение через ${esc(fmt(t.points.map(p=>p.name).join(', ')))} · ${mineWhen(t.at)}</small></span>
+    ${t.done?'<span class="mine-done" title="Построено самостоятельно"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12.5l4 4 8-9"/></svg></span>':''}
+  </button><button class="mine-del" data-del="${t.id}" aria-label="Удалить"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></button></li>`).join('');
+}
+$('mine-list').addEventListener('click',e=>{
+  const del=e.target.closest('[data-del]');
+  if(del){const li=del.closest('li');li.classList.add('gone');setTimeout(()=>{mineSet(mineAll().filter(t=>t.id!==del.dataset.del));renderMine();},MOTION?220:0);return;}
+  const b=e.target.closest('[data-id]');if(!b)return;
+  const t=mineAll().find(x=>x.id===b.dataset.id);if(!t)return;
+  form.solid=t.solid;form.labels=t.labels.slice();form.points=t.points.map(p=>({...p}));form.kind=null;formIssues=[];
+  photoThumb=t.photo;setSolveStatus('');renderSummary();tryStart();
+});
+renderMine();
 $('solve-read').onclick=()=>{
   const raw=$('solve-text').value.trim();
   if(!raw){setSolveStatus('Вставь или сфотографируй условие — или введи задачу вручную ниже.',true);setFormOpen(true);return;}
@@ -1871,6 +1909,7 @@ $('solve-read').onclick=()=>{
   $('sf-toggle').scrollIntoView({behavior:MOTION?'smooth':'auto',block:'start'});
 };
 $('sf-go').onclick=()=>tryStart();
+$('solve-text').addEventListener('input',()=>{photoThumb=null;});
 function setSolveStatus(t,err){const s=$('solve-status');s.textContent=t;s.classList.toggle('err',!!err);}
 // photo → text, right in the browser (Tesseract.js, loaded on first use).
 // The whole photo is read first; the lines of text are grouped into tasks and the one about a section
@@ -2034,6 +2073,7 @@ async function runOcr(auto){
     $('crop-go').hidden=false;
     if(text.length<15){setSolveStatus('Не вижу текста условия. Обведи рамкой только текст или сфотографируй ближе.',true);return;}
     $('solve-text').value=text;
+    try{const c=photoPartRaw($('solve-img'),crop),k=96/Math.max(c.width,c.height),m=document.createElement('canvas');m.width=Math.round(c.width*k);m.height=Math.round(c.height*k);m.getContext('2d').drawImage(c,0,0,m.width,m.height);photoThumb=m.toDataURL('image/jpeg',.7);}catch(e){photoThumb=null;}
     if(noSection){setSolveStatus('На фото не нашёл задачу на построение сечения: в условии нет куба, призмы, пирамиды или тетраэдра. Если нужное задание на снимке есть — обведи его рамкой и нажми «Распознать выделенное».',true);return;}
     const many=/несколько заданий/.test($('solve-status').textContent);
     if(!many)setSolveStatus('Текст распознан.');
@@ -2054,7 +2094,7 @@ $('solve-photo').onchange=async e=>{
 };
 $('crop-go').onclick=()=>runOcr(false);
 $('crop-all').onclick=()=>{crop={...CROP_ALL};drawCropBox();runOcr(true);};
-$('crop-cancel').onclick=()=>{$('crop-wrap').hidden=true;setSolveStatus('');};
+$('crop-cancel').onclick=()=>{photoThumb=null;$('crop-wrap').hidden=true;setSolveStatus('');};
 function goSolve(){
   lesson=null;$('lcard').hidden=true;
   showView('solve');renderForm();
