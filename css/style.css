@@ -1382,3 +1382,18 @@ body:has(#settings:not([hidden])) .site-snow,body:has(#onb:not([hidden])) .site-
   .learn{grid-template-columns:minmax(0,1fr) 380px!important}
 }
 @media (min-width:1100px){body:not(.in-train) #nav-seg .nav-ic{fill:none!important;stroke:currentColor!important;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round;opacity:1!important;visibility:visible!important}}
+/* очень широкий экран: страница растёт вместе с ним, без пустоты между меню и содержимым */
+@media (min-width:1600px){
+  body:not(.in-train) .top{width:272px}
+  body:not(.in-train) main{margin-left:272px}
+  .learn{max-width:1520px!important;grid-template-columns:minmax(0,1fr) 440px!important;gap:26px 36px!important;padding-left:56px!important;padding-right:56px!important}
+  .learn .hc-main1 .cont-pic.city{height:380px}
+  .learn .home-hi{font-size:48px!important}
+  .learn .home-sub{font-size:17px!important}
+  .learn .cont-title{font-size:30px!important}
+  .learn .home-tile b,.learn .goal-txt b{font-size:18px!important}
+  .learn .topic-title{font-size:21px!important}
+  .learn .lr-main b{font-size:17px!important}
+  .learn .sec-title{font-size:24px!important}
+  body:not(.in-train) #nav-seg button,body:not(.in-train) #btn-settings{font-size:17px!important;padding:14px 16px!important}
+}
