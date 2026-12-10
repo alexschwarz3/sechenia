@@ -176,14 +176,18 @@ let dailyOn=null;
 
 // ---------- отклик: короткая вибрация на верный шаг, двойная — на ошибку ----------
 // Android: navigator.vibrate; iPhone (Safari 18+) его не знает, но «щёлкает» на переключателе <input switch>
-let hapLbl=null;
+// the click must happen right inside the tap (not in a timer), else iOS stays silent
+function iosTick(){
+  const l=document.createElement('label');l.setAttribute('aria-hidden','true');l.style.display='none';
+  const i=document.createElement('input');i.type='checkbox';i.setAttribute('switch','');l.appendChild(i);
+  document.head.appendChild(l);try{l.click();}catch(e){}l.remove();
+}
 function haptic(kind){
   if(store.get('sech-haptic','1')!=='1')return;
   if(navigator.vibrate){try{navigator.vibrate({ok:12,err:[30,60,30],done:[15,50,15,50,40]}[kind]);}catch(e){}return;}
-  if(!/iP(hone|ad|od)/.test(navigator.userAgent)&&!(navigator.maxTouchPoints>1&&/Mac/.test(navigator.userAgent)))return;
-  if(!hapLbl){hapLbl=document.createElement('label');hapLbl.setAttribute('aria-hidden','true');hapLbl.style.cssText='position:fixed;left:-200px;top:0;opacity:0;pointer-events:none';hapLbl.innerHTML='<input type="checkbox" switch tabindex="-1">';document.body.appendChild(hapLbl);}
   const n=kind==='ok'?1:kind==='err'?2:3;
-  for(let i=0;i<n;i++)setTimeout(()=>{try{hapLbl.click();}catch(e){}},i*90);
+  iosTick();
+  for(let k=1;k<n;k++)setTimeout(iosTick,k*110);
 }
 
 // ---------- работа над ошибками: задача с ошибкой возвращается через 1, 3 и 7 дней ----------
