@@ -1431,3 +1431,4 @@ body:has(#settings:not([hidden])) .site-snow,body:has(#onb:not([hidden])) .site-
 }
 @media (orientation:landscape) and (max-height:500px){html body.in-train:not(.x) #btn-home{display:inline-flex!important}}
 #mode-seg button{white-space:nowrap}#mode-seg{flex:none}
+#toast{pointer-events:none}

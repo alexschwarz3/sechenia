@@ -10,13 +10,13 @@ const LINE_R=4.5,VIEW0={yaw:0,pitch:0};
 let solidKey=store.get('sech-solid','cube'),level=+store.get('sech-level','1'),presetKey='',presetTitle='';
 let mode=store.get('sech-mode','guide');
 let st=null,sel=null,undo=[],stepsDone=0,totalSteps=0,expected=null,hintHL=null,solved=false,revealed=false;
-let yaw=VIEW0.yaw,pitch=VIEW0.pitch,zoom=1,hover=null,mouse=null;
+let yaw=VIEW0.yaw,pitch=VIEW0.pitch,zoom=1,hover=null,mouse=null,panX=0,panY=0,panO=[0,0];
 // Motion: the drawing chases the finger (tYaw/tPitch) a little behind, keeps turning after a flick
 // and slows down; while held it steps back a bit («lifted») and settles when let go.
 // morph: 0 = the textbook view at rest, 1 = a plain 3D view once the student turns the solid.
 let tYaw=yaw,tPitch=pitch,vYaw=0,vPitch=0,morph=0,morphT=0,lift=1,liftT=1,lastMv=null;
 const YO=-0.5,PO=0.36;
-function setView0(){yaw=tYaw=VIEW0.yaw;pitch=tPitch=VIEW0.pitch;vYaw=vPitch=0;morph=morphT=0;lift=liftT=1;}
+function setView0(){yaw=tYaw=VIEW0.yaw;pitch=tPitch=VIEW0.pitch;vYaw=vPitch=0;morph=morphT=0;lift=liftT=1;panX=panY=0;cutStart=liftStart=-1e9;}
 function stepMotion(){
   if(!down||!down.moved){if(Math.abs(vYaw)+Math.abs(vPitch)>1e-4){tYaw+=vYaw;tPitch=Math.max(-1.3,Math.min(1.3,tPitch+vPitch));vYaw*=0.92;vPitch*=0.92;}else vYaw=vPitch=0;}
   const tc=performance.now()-cutStart,k=MOTION?(tc>=0&&tc<CUT_END+800?0.05:0.28):1;let moving=false;
@@ -435,9 +435,11 @@ function build(fn,byMe){
   if(solved&&!lesson)setFeedback('ok',`Сечение — ${polyTitle()}.`);
   renderAll();return true;
 }
+const isExpected=(type,a,b)=>!!(expected&&expected.type===type&&(type==='par'?expected.args[0]===a&&expected.args[1]===b
+  :(expected.args[0]===a&&expected.args[1]===b)||(expected.args[0]===b&&expected.args[1]===a)));
 function tryLine(i,j){
   const P=st.points[i],Q=st.points[j];
-  if(strict()){
+  if(strict()&&!isExpected('line',i,j)){
     for(const X of [P,Q]) if(!onPlane(st,X.p)){
       errSeg=[P.p,Q.p];setFeedback('err',`Точка ${fmt(X.name)} не лежит в плоскости сечения. Прямые строим через точки сечения: данные или уже найденные.`);return renderAll();
     }
@@ -451,10 +453,10 @@ function tryLine(i,j){
 }
 function tryPar(i,li){
   const P=st.points[i],l=st.lines[li];
-  if(strict()){
+  if(strict()&&!isExpected('par',i,li)){
     if(!onPlane(st,P.p)){setFeedback('err',`Точка ${fmt(P.name)} не лежит в плоскости сечения.`);return renderAll();}
     // the new line lies in the plane only if the direction is parallel to the plane
-    if(Math.abs(dot(st.plane.n,l.d))>1e-6){setFeedback('err',`Прямая через ${fmt(P.name)}, параллельная ${lname(l)}, вышла бы из плоскости сечения: ${l.kind==='edge'?'ребро':'прямая'} ${lname(l)} не параллельна этой плоскости.`);return renderAll();}
+    if(Math.abs(dot(st.plane.n,l.d))>1e-6){setFeedback('err',`Прямая через ${fmt(P.name)}, параллельная ${lname(l)}, вышла бы из плоскости сечения: ${l.kind==='edge'?'ребро':'прямая'} ${lname(l)} не ${l.kind==='edge'?'параллельно':'параллельна'} этой плоскости.`);return renderAll();}
   }
   build(()=>addPar(st,i,li));
 }
@@ -467,17 +469,23 @@ function doUndo(){
 // ---------- taps ----------
 // where two drawn lines cross on the screen (whether or not they meet in space)
 function crossingAt(x,y,radius){
-  let best=null,bd=radius;
+  let best=null,bd=radius,want=null;
+  const ex=guideOn()&&expected.type==='cross'?expected.args:null;
   for(let a=0;a<screenLines.length;a++)for(let b=a+1;b<screenLines.length;b++){
     const p=screenLines[a],q=screenLines[b];
     const r=[p.b[0]-p.a[0],p.b[1]-p.a[1]],u=[q.b[0]-q.a[0],q.b[1]-q.a[1]],den=r[0]*u[1]-r[1]*u[0];
     if(Math.abs(den)<1e-9)continue;
     const w=[q.a[0]-p.a[0],q.a[1]-p.a[1]],t=(w[0]*u[1]-w[1]*u[0])/den,v=(w[0]*r[1]-w[1]*r[0])/den;
     if(t<0||t>1||v<0||v>1)continue;
+    // two edges that only seem to cross (hidden edge behind a visible one) are never a construction
+    if(st.lines[p.i].kind==='edge'&&st.lines[q.i].kind==='edge'&&lineInter(st.lines[p.i],st.lines[q.i]).type!=='point')continue;
     const cx=p.a[0]+r[0]*t,cy=p.a[1]+r[1]*t,d=Math.hypot(cx-x,cy-y);
     // crossings that sit on an existing point are just that point
     if(d<bd&&!screenPts.some(s=>Math.hypot(s.x-cx,s.y-cy)<6)){bd=d;best={pair:[p.i,q.i],x:cx,y:cy,d};}
+    // «по шагам»: the crossing the hint rings wins a near tie with a crossing next to it
+    if(ex&&d<radius&&((ex[0]===p.i&&ex[1]===q.i)||(ex[0]===q.i&&ex[1]===p.i)))want={pair:[p.i,q.i],x:cx,y:cy,d};
   }
+  if(want&&best&&want.d<=best.d+8)return want;
   return best;
 }
 function tapCrossing(cr){
@@ -516,13 +524,13 @@ function onTap(hit,x,y,touch){
     if(c)return tapCrossing(c);
     setFeedback('','Нажми туда, где две линии на рисунке пересекаются.');return renderAll();
   }
-  const cr=ls&&(ls.type==='vertex'||ls.type==='edge')||(hit&&hit.t==='c')?null:crossingAt(x,y,touch?18:11);
+  const cr=ls&&(ls.type==='vertex'||ls.type==='edge')||(hit&&(hit.t==='c'||hit.g))?null:crossingAt(x,y,touch?18:11);
   if(cr){
     const pd=hit&&hit.t==='p'?Math.hypot(screenPts[hit.i].x-x,screenPts[hit.i].y-y):Infinity;
-    if(cr.d<pd)return tapCrossing(cr);
+    if(cr.d<pd*0.75)return tapCrossing(cr);
   }
   if(hit&&hit.t==='c'){const c=cands[hit.k];sel=null;return build(()=>addCross(st,c.a,c.b));}
-  if(!hit){sel=null;renderAll();return;}
+  if(!hit){if(sel)setFeedback('','Выбор снят.');sel=null;renderAll();return;}
   if(hit.t==='p'){
     const s0=curStep();
     if(s0&&s0.type==='vertex'){
@@ -541,7 +549,7 @@ function onTap(hit,x,y,touch){
       if(lessonCheck('edge',edgeName(hit.i)))return;
       setFeedback('err',`Это ребро ${lname(st.lines[hit.i])}, а нужно ${fmt(s1.name)}.`);return renderAll();
     }
-    if(sel){const a=sel.i;sel=null;return tryPar(a,hit.i);}
+    if(sel){const keep=sel;sel=null;const r=tryPar(keep.i,hit.i);if(fb.kind==='err'){sel=keep;renderAll();}return r;}
     const l=st.lines[hit.i];
     if(l.kind==='edge')return toggleExt(hit.i);
     setFeedback('',`Прямая ${lname(l)}. Чтобы отметить её пересечение с ребром или другой прямой, нажми точно туда, где они пересекаются. Если ребро кончается раньше, сначала продли его: нажми на ребро.`);
@@ -762,6 +770,18 @@ function drawNow(){
   ctx.globalAlpha=1-mix;ctx.drawImage(layerA,0,0);ctx.globalAlpha=mix;ctx.drawImage(layerB,0,0);ctx.globalAlpha=1;
   draw();
 }
+// The panel under the drawing grows when its message gets longer. The drawing is planned for the
+// tallest panel (3 lines of feedback, 2 of the goal), estimated once per layout, so a longer message
+// shrinks only the empty margin and never moves the solid between two taps.
+let gbFit={key:'',max:0};
+function panelReserve(){
+  const gb=document.querySelector('.goalbar'),t=$('goal-text'),f=$('goal-fb');if(!gb||!t||!f)return 0;
+  const g=gb.getBoundingClientRect(),c=cv.getBoundingClientRect();if(g.top<c.bottom-2)return 0; // panel is not under the canvas
+  const now=gb.offsetHeight,key=Math.round(c.width)+'x'+Math.round(c.height+now);
+  if(gbFit.key!==key){const lh=el=>{const cs=getComputedStyle(el),v=parseFloat(cs.lineHeight);return isNaN(v)?parseFloat(cs.fontSize)*1.3:v;};
+    gbFit={key,max:now-f.offsetHeight-t.offsetHeight+3*lh(f)+2*lh(t)};}
+  return Math.max(0,gbFit.max-now);
+}
 function drawScene(){
   const dpr=Math.min(window.devicePixelRatio||1,2),W=cv.clientWidth,H=cv.clientHeight;
   if(!W||!H)return;
@@ -774,7 +794,7 @@ function drawScene(){
   // 1.75·r: a bounding sphere is loose, a solid's outline never spans its full diameter.
   // the answer panel of a question covers the bottom of the sheet: keep the figure above it
   const chp=$('goal-choices'),chH=chp.hidden||getComputedStyle(chp).position==='static'?0:chp.offsetHeight+16;
-  const narrow=W<600,padX=narrow?8:36,padTop=narrow?(document.body.classList.contains('in-train')&&!document.body.classList.contains('focus')&&!lesson?60:18):26,padBot=Math.max(narrow?18:44,chH);
+  const narrow=W<600,padX=narrow?8:36,padTop=narrow?(document.body.classList.contains('in-train')&&!document.body.classList.contains('focus')&&!lesson?60:18):26,padBot=Math.max(narrow?18:44,chH)+panelReserve();
   const box=Math.min(W-2*padX,H-padTop-padBot);
   const rad=Math.max(...Object.values(S.V).map(v=>len(sub(v,S.center))));
   // the camera is fixed for the whole task: it already makes room for the far points
@@ -793,7 +813,8 @@ function drawScene(){
   // the frame is the box around everything drawn, centred on that box: a trace far on one side
   // takes room only on its side, the solid does not shrink on both sides for it
   let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;
-  for(const q of [...Object.values(S.V),...st.points.map(q=>q.p)]){const d=sub(q,S.center),px=d[0]-OB0*d[2],py=d[1]-OB0*d[2];
+  const xtra=[];if(expected&&expected.type==='cross'&&!lesson){const r=lineInter(st.lines[expected.args[0]],st.lines[expected.args[1]]);if(r.type==='point')xtra.push(r.p);}
+  for(const q of [...Object.values(S.V),...st.points.map(q=>q.p),...xtra]){const d=sub(q,S.center),px=d[0]-OB0*d[2],py=d[1]-OB0*d[2];
     x0=Math.min(x0,px);x1=Math.max(x1,px);y0=Math.min(y0,py);y1=Math.max(y1,py);}
   const ex=(x1-x0)/2,ey=(y1-y0)/2,axT=(x1+x0)/2,ayT=(y1+y0)/2;
   const lab=narrow?19:22; // room for the letters around the outermost points
@@ -815,7 +836,8 @@ function drawScene(){
   const OB=0.5*Math.SQRT1_2*(1-morph),ob=r=>[r[0]-OB*r[2],r[1]-OB*r[2]];
   // the frame's centre is a point at the solid's depth, so turning the solid carries it along
   const c0=ob(rot(add(S.center,[fitAx,fitAy,0]))),mx=c0[0],my=c0[1],cyS=fitCy;
-  const P=p=>{const r=ob(rot(p));return [W/2+(r[0]-mx)*sc,cyS-(r[1]-my)*sc];};
+  panO=[W/2,cyS];
+  const P=p=>{const r=ob(rot(p));return [W/2+panX+(r[0]-mx)*sc,cyS+panY-(r[1]-my)*sc];};
   const seg=(a,b)=>{ctx.beginPath();ctx.moveTo(...P(a));ctx.lineTo(...P(b));ctx.stroke();};
   // after the cut the section comes out and turns to face the student: its true shape, with its letters
   const drawLift=now=>{if(scenePass!==3&&st.truth&&(solved||revealed)){const t=now-liftStart,T1=500,T2=1900,T3=2400;
@@ -1029,7 +1051,7 @@ function drawScene(){
     if(wf>=0&&q.kind==='vertex'&&!inFacePlane(S.faces[wf],q.p))ctx.globalAlpha=0.35;
     ctx.beginPath();ctx.arc(s[0],s[1],((q.kind==='vertex'?2.8:5)+(isHover('p',i)?1.6:0))*pop,0,Math.PI*2);ctx.fillStyle=col;ctx.fill();
     ctx.globalAlpha=1;
-    if(isSel('p',i)){ctx.beginPath();ctx.arc(s[0],s[1],11,0,Math.PI*2);ctx.strokeStyle=C.accent;ctx.lineWidth=2.4;ctx.stroke();}
+    if(isSel('p',i)){ctx.beginPath();ctx.arc(s[0],s[1],14,0,Math.PI*2);ctx.globalAlpha=0.28;ctx.fillStyle=C.accent;ctx.fill();ctx.globalAlpha=1;ctx.strokeStyle=C.accent;ctx.lineWidth=3;ctx.stroke();}
     else if(isHint('p',i)){if(MOTION)animating=true;ctx.beginPath();ctx.arc(s[0],s[1],10+5*pl,0,Math.PI*2);ctx.strokeStyle=C.accent;ctx.lineWidth=2.4;ctx.globalAlpha=0.45+0.55*(1-pl);ctx.stroke();ctx.globalAlpha=1;}
   });
   if(wf>=0&&expected.type==='cross'){
@@ -1087,10 +1109,23 @@ function drawScene(){
     ctx.fillStyle=C.ink;ctx.fillText(txt,x,y);
   }
 }
+const guideOn=()=>!!(st&&expected&&!solved&&!lesson&&!walk&&mode==='guide'&&expected.type!=='done');
+// what the hint (already lit on the drawing) asks to tap next
+function guideWant(){const a=expected;if(!a)return [];const P=i=>({t:'p',i}),L=i=>({t:'l',i}),on=i=>sel&&sel.t==='p'&&sel.i===i;
+  if(a.type==='line')return on(a.args[0])?[P(a.args[1])]:on(a.args[1])?[P(a.args[0])]:sel?[]:[P(a.args[0]),P(a.args[1])];
+  if(a.type==='par')return on(a.args[0])?[L(a.args[1])]:sel?[]:[P(a.args[0])];
+  if(a.type==='ext')return sel?[]:[L(a.args[0])];
+  return [];}
 function hitTest(x,y,touch){
   let best=null,bd=Infinity;
-  const rp=touch?20:12,rl=touch?13:7;
+  const rp=touch?24:12,rl=touch?13:7;
   for(const p of screenPts){if(p.hid)continue;const d=Math.hypot(p.x-x,p.y-y);if(d<rp&&d<bd){bd=d;best={t:'p',i:p.i};}}
+  // «по шагам», finger: the lit point or line wins when the tap is nearly as close to it (10 px)
+  if(touch&&guideOn())for(const g of guideWant()){
+    if(g.t==='p'){const p=screenPts[g.i],d=Math.hypot(p.x-x,p.y-y);if(d<rp+10&&d<=(best?bd:Infinity)+10)return {...g,g:1};}
+    else{const s=screenLines.find(q=>q.i===g.i);if(!s)continue;const [ax,ay]=s.a,vx=s.b[0]-ax,vy=s.b[1]-ay,L2=vx*vx+vy*vy||1,u=Math.max(0,Math.min(1,((x-ax)*vx+(y-ay)*vy)/L2)),d=Math.hypot(ax+vx*u-x,ay+vy*u-y);
+      if(d<rl+5&&(!best||d+10<bd||d<6))return {...g,g:1};}
+  }
   if(best)return best;
   for(const c of screenCands){const d=Math.hypot(c.x-x,c.y-y);if(d<rp&&d<bd){bd=d;best={t:'c',k:c.k};}}
   if(best)return best;
@@ -1106,19 +1141,26 @@ function hitTest(x,y,touch){
 // ---------- pointer: drag rotates, tap builds, pinch zooms ----------
 let down=null,pinch=null;const ptrs=new Map();
 const ptrDist=()=>{const [a,b]=[...ptrs.values()];return Math.hypot(a.x-b.x,a.y-b.y)||1;};
-function setZoom(z){zoom=Math.max(0.4,Math.min(3.5,z));draw();}
+function setZoom(z){zoom=Math.max(0.4,Math.min(3.5,z));if(zoom<=1.001)panX=panY=0;draw();}
+// zoom so that the screen spot (cx,cy) stays where it is
+function zoomAt(z,cx,cy){const z1=Math.max(0.4,Math.min(3.5,z)),k=z1/zoom;panX=cx-panO[0]-(cx-panO[0]-panX)*k;panY=cy-panO[1]-(cy-panO[1]-panY)*k;setZoom(z1);}
 cv.addEventListener('pointerdown',e=>{
   cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.offsetX,y:e.offsetY});
-  if(ptrs.size===2){pinch={d0:ptrDist(),z0:zoom};down=null;return;}
-  down={x:e.offsetX,y:e.offsetY,yaw:tYaw,pitch:tPitch,moved:false,touch:e.pointerType!=='mouse'};vYaw=vPitch=0;lastMv=null;
+  if(ptrs.size===2){const [a,b]=[...ptrs.values()];pinch={d0:ptrDist(),z0:zoom,c:[(a.x+b.x)/2,(a.y+b.y)/2]};down=null;vYaw=vPitch=0;return;}
+  // a touch on a spinning solid only stops it
+  const spinning=Math.abs(vYaw)+Math.abs(vPitch)>0.004||Math.abs(tYaw-yaw)+Math.abs(tPitch-pitch)>0.02;
+  down={x:e.offsetX,y:e.offsetY,yaw:tYaw,pitch:tPitch,moved:false,touch:e.pointerType!=='mouse',stop:spinning};vYaw=vPitch=0;lastMv=null;
 });
 cv.addEventListener('pointermove',e=>{
   if(ptrs.has(e.pointerId))ptrs.set(e.pointerId,{x:e.offsetX,y:e.offsetY});
-  if(pinch&&ptrs.size===2){setZoom(pinch.z0*ptrDist()/pinch.d0);return;}
+  if(pinch&&ptrs.size===2){const [a,b]=[...ptrs.values()],c=[(a.x+b.x)/2,(a.y+b.y)/2];
+    panX+=c[0]-pinch.c[0];panY+=c[1]-pinch.c[1];pinch.c=c; // two fingers move the drawing
+    zoomAt(pinch.z0*ptrDist()/pinch.d0,c[0],c[1]);return;}
   mouse={x:e.offsetX,y:e.offsetY};
   if(down){
+    // a finger shakes a little on every tap: up to 12 px it is still a tap; the turn starts from there, without a jump
+    if(!down.moved&&Math.hypot(e.offsetX-down.x,e.offsetY-down.y)>(down.touch?12:5)){down.moved=true;down.x=e.offsetX;down.y=e.offsetY;}
     const dx=e.offsetX-down.x,dy=e.offsetY-down.y;
-    if(Math.hypot(dx,dy)>(down.touch?8:5))down.moved=true;
     if(down.moved){
       const k=0.006*cfg.sens,ny=down.yaw+dx*k,np=Math.max(-1.3,Math.min(1.3,down.pitch+(cfg.invY?-1:1)*dy*k));
       const now=performance.now();
@@ -1140,14 +1182,14 @@ cv.addEventListener('pointerup',e=>{
   ptrs.delete(e.pointerId);
   if(pinch){if(ptrs.size<2)pinch=null;down=null;return;}
   if(!down)return;cv.style.cursor='';
-  if(!down.moved)onTap(hitTest(e.offsetX,e.offsetY,down.touch),e.offsetX,e.offsetY,down.touch);
+  if(!down.moved&&!down.stop)onTap(hitTest(down.x,down.y,down.touch),down.x,down.y,down.touch); // where the finger landed
   else if(Math.abs(tYaw-down.yaw)+Math.abs(tPitch-down.pitch)>0.5)lessonCheck('rotate');
   if(down.moved){liftT=1;if(!lastMv||performance.now()-lastMv.t>90)vYaw=vPitch=0;draw();}
   down=null;
 });
 cv.addEventListener('pointercancel',e=>{ptrs.delete(e.pointerId);down=null;liftT=1;if(ptrs.size<2)pinch=null;});
 cv.addEventListener('pointerleave',()=>{mouse=null;if(hover||hoverCross){hover=null;hoverCross=null;draw();}});
-cv.addEventListener('wheel',e=>{e.preventDefault();setZoom(zoom*Math.exp(-e.deltaY*0.0015));},{passive:false});
+cv.addEventListener('wheel',e=>{e.preventDefault();zoomAt(zoom*Math.exp(-e.deltaY*0.0015),e.offsetX,e.offsetY);},{passive:false});
 // some phone browsers still scroll the page under a canvas with touch-action:none, so block it explicitly
 // (only on the canvas itself, so the zoom buttons on top of it still get taps)
 ['touchstart','touchmove'].forEach(t=>cv.addEventListener(t,e=>{if(e.cancelable)e.preventDefault();},{passive:false}));
@@ -1155,7 +1197,7 @@ cv.addEventListener('wheel',e=>{e.preventDefault();setZoom(zoom*Math.exp(-e.delt
 // ---------- controls ----------
 $('btn-zin').onclick=()=>setZoom(zoom*1.25);
 $('btn-zout').onclick=()=>setZoom(zoom/1.25);
-$('btn-view').onclick=()=>{tYaw=VIEW0.yaw;tPitch=VIEW0.pitch;vYaw=vPitch=0;morphT=0;zoom=1;draw();};
+$('btn-view').onclick=()=>{panX=panY=0;tYaw=VIEW0.yaw;tPitch=VIEW0.pitch;vYaw=vPitch=0;morphT=0;zoom=1;draw();};
 $('btn-undo').onclick=doUndo;
 // the hint is shown in the goal bar, right where the student is already looking
 $('btn-hint').onclick=()=>{
