@@ -1491,3 +1491,13 @@ body:has(#settings:not([hidden])) .site-snow,body:has(#onb:not([hidden])) .site-
 .intro-3d:not(.at-end) .intro-go{display:none}
 .intro-3d.at-end .intro-hint{display:none}
 @media (min-width:900px){.i3-cap h2{font-size:52px}.i3-cap p{font-size:20px}.i3-caps{bottom:120px}}
+/* вступление 3D: настоящие экраны сайта поверх города */
+.intro-3d .intro-track{height:1150vh}
+.i3-dim{position:absolute;inset:0;background:#05050f;opacity:0;pointer-events:none}
+.i3-scr{position:absolute;left:50%;top:max(64px,calc(env(safe-area-inset-top) + 56px));width:min(68vw,290px);opacity:0;pointer-events:none;will-change:opacity,transform;display:flex;flex-direction:column;gap:12px;z-index:1}
+.i3-scr img{display:block;width:100%;height:auto;box-shadow:0 30px 80px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.12)}
+.i3-scr img.i3-phone{border-radius:30px;max-height:52vh;object-fit:cover;object-position:top}
+.i3-scr img.i3-card{border-radius:20px}
+.i3-scr:has(img.i3-card){width:min(86vw,380px)}
+.i3-scr.two img:nth-child(2){width:88%;align-self:flex-end;margin-top:-6px}
+@media (min-width:900px){.i3-scr{width:300px}.i3-scr:has(img.i3-card){width:440px}}

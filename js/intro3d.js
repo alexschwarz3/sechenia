@@ -6,14 +6,19 @@ const INTRO3D=(()=>{
   const qs=new URLSearchParams(location.search);
   const forced=qs.get('intro')==='3d';
   const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const BEATS=[ // [a, b] — where the caption is fully shown; it fades in before a and melts after b
-    {a:.00,b:.10,h:'Сечения',t:'Тренажёр по стереометрии, где сечения строишь сам'},
-    {a:.20,b:.30,h:'Задача как в учебнике',t:'На рёбрах фигуры отмечены точки. Как плоскость её режет?'},
-    {a:.37,b:.45,h:'Режешь сам',t:'Проводишь прямые, продлеваешь рёбра — сайт проверяет каждый шаг'},
-    {a:.52,b:.60,h:'Видно, что внутри',t:'Сечение можно разрезать и рассмотреть с любой стороны'},
-    {a:.64,b:.70,h:'Разбор по фото',t:'Сфотографируй задачу из учебника — получишь построение по шагам'},
-    {a:.77,b:.84,h:'Город растёт с тобой',t:'Каждая тема курса — новое здание. Пройдёшь курс — засветится весь город'},
-    {a:.91,b:1.1,h:'От нуля до ЕГЭ',t:'125 уроков и тысячи задач. Начнём?'},
+  // the story of the whole site: the town plays behind, real screens of the site float in front
+  const BEATS=[ // a..b — fully shown; img — screens of the site (phone or card)
+    {a:.00,b:.06,h:'Сечения',t:'Тренажёр по стереометрии для 10–11 класса и ЕГЭ. Бесплатно'},
+    {a:.10,b:.17,h:'Курс с нуля',t:'13 тем и 125 коротких уроков: от «что такое ребро» до задания 14 ЕГЭ',img:[['path','card']]},
+    {a:.21,b:.27,h:'Понятные уроки',t:'Немного теории, живая фигура, которую можно крутить, и сразу задание',img:[['lesson','phone']]},
+    {a:.32,b:.39,h:'Строишь сам',t:'Ставишь точки и проводишь прямые на 3D-чертеже. Сайт проверяет каждый шаг и подсказывает'},
+    {a:.44,b:.51,h:'Видно, что внутри',t:'Готовое сечение можно разрезать и рассмотреть его настоящую форму'},
+    {a:.56,b:.62,h:'Тысячи задач',t:'Больше 6000 задач на 15 фигурах — 7 ступеней от простого к сложному',img:[['train','phone']]},
+    {a:.66,b:.72,h:'Разбор по фото',t:'Сфотографируй задачу из учебника — сайт найдёт фигуру и покажет решение по шагам',img:[['solve','phone']]},
+    {a:.76,b:.81,h:'Ничего не забудешь',t:'Задачи с ошибками вернутся через 1, 3 и 7 дней, а пройденные темы — на повторение',img:[['redo','card']]},
+    {a:.85,b:.89,h:'Каждый день понемногу',t:'Цель дня, серия, задача дня, достижения и альбом найденных сечений',img:[['goal','card'],['album','card']]},
+    {a:.925,b:.955,h:'Город растёт с тобой',t:'Каждая пройденная тема — новое здание в твоём городе'},
+    {a:.98,b:1.2,h:'Начнём?',t:'Три коротких вопроса — и подберём, с чего начать'},
   ];
   let el,scroller,target=0,p=0,R=null,stop=false,done=null,t0=performance.now();
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),win=(v,a,b)=>clamp((v-a)/(b-a),0,1),ease=t=>t<=0?0:t>=1?1:1-Math.pow(1-t,3),smooth=t=>t*t*(3-2*t);
@@ -46,8 +51,8 @@ const INTRO3D=(()=>{
       vertexShader:'varying vec3 v;void main(){v=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
       fragmentShader:'uniform vec3 c0,c1,c2;varying vec3 v;void main(){float y=max(v.y,0.);vec3 c=mix(c2,c1,smoothstep(0.,.18,y));c=mix(c,c0,smoothstep(.18,.7,y));gl_FragColor=vec4(c,1.);}'}));
     scene.add(dome);
-    scene.fog=new T.FogExp2(fogC,.011-day*.004);r.toneMappingExposure=.85+day*.25;
-    scene.add(new T.HemisphereLight(mixc(0x5866c8,0xdfeeff,day),mixc(0x120e18,0x8a8070,day),.16+day*.8));
+    scene.fog=new T.FogExp2(fogC,.011-day*.004);r.toneMappingExposure=.68+day*.22;
+    scene.add(new T.HemisphereLight(mixc(0x4a56b0,0xdfeeff,day),mixc(0x0c0a12,0x8a8070,day),.1+day*.75));
     const sun=new T.DirectionalLight(mixc(0x8ea6ff,0xfff1dc,day).lerp(new T.Color(0xffb27a),gold*.6),.32+day*1.9);
     sun.position.set(day>0?24:-18,day>0?14+day*20:30,day>0?-10:-12);sun.castShadow=true;sun.shadow.mapSize.set(small?1024:2048,small?1024:2048);
     Object.assign(sun.shadow.camera,{left:-36,right:36,top:36,bottom:-36,near:1,far:110});sun.shadow.bias=-.0006;sun.shadow.normalBias=.02;scene.add(sun);
@@ -81,14 +86,14 @@ const INTRO3D=(()=>{
             wins.push({x:x+(nz?u:nx*(ww/2+.012)),y,z:z+(nx?u:nz*(dd2/2+.012)),ry:nx?Math.PI/2*nx:(nz<0?Math.PI:0),on:rnd()<.7,warm:rnd(),d:dd});}}}});
     // windows: lit ones glow (brighter than white → bloom), switched on from the plaza outwards
     const lit=wins.filter(w=>w.on).sort((a,b)=>a.d-b.d),off=wins.filter(w=>!w.on),o3=new T.Object3D(),wg=new T.PlaneGeometry(.26,.38);
-    const litIM=new T.InstancedMesh(wg,new T.MeshBasicMaterial({toneMapped:false}),lit.length),col=new T.Color(),wb=.42+night*.38;
+    const litIM=new T.InstancedMesh(wg,new T.MeshBasicMaterial({toneMapped:false}),lit.length),col=new T.Color(),wb=.3+night*.22;
     lit.forEach((w,k)=>{o3.position.set(w.x,w.y,w.z);o3.rotation.set(0,w.ry,0);o3.updateMatrix();litIM.setMatrixAt(k,o3.matrix);col.setRGB(2.4*wb,(1.5+w.warm*.45)*wb,(.55+w.warm*.5)*wb);litIM.setColorAt(k,col);});
     scene.add(litIM);
     const offIM=new T.InstancedMesh(wg,new T.MeshStandardMaterial({color:mixc(0x4a5280,0x9fb6d6,day),roughness:.25,metalness:.3}),off.length);
     off.forEach((w,k)=>{o3.position.set(w.x,w.y,w.z);o3.rotation.set(0,w.ry,0);o3.updateMatrix();offIM.setMatrixAt(k,o3.matrix);});scene.add(offIM);
     // street lamps: a ring round the plaza and rows along the streets; light pools on the snow
     const poleMat=new T.MeshStandardMaterial({color:0x2a2e44,roughness:.4}),bulbMat=new T.MeshBasicMaterial({color:new T.Color(3,2.1,1.1).multiplyScalar(.35+night*.65),toneMapped:false});
-    const poolMat=new T.MeshBasicMaterial({map:glow,color:0xffa255,transparent:true,opacity:.35*night+.02,depthWrite:false,blending:T.AdditiveBlending});
+    const poolMat=new T.MeshBasicMaterial({map:glow,color:0xffa255,transparent:true,opacity:.22*night+.02,depthWrite:false,blending:T.AdditiveBlending});
     const lamps=[];for(let k=0;k<8;k++){const a=k/8*Math.PI*2+Math.PI/8;lamps.push([Math.cos(a)*7.6,Math.sin(a)*7.6]);}
     for(let s=12;s<=38;s+=6.5)for(const sg of[-1,1])lamps.push([3.1*sg,s],[3.1*sg,-s],[s,3.1*sg],[-s,3.1*sg]);
     lamps.forEach(([x,z])=>{const pole=new T.Mesh(new T.CylinderGeometry(.05,.07,3.2,6),poleMat);pole.position.set(x,1.6,z);pole.castShadow=true;scene.add(pole);
@@ -98,7 +103,7 @@ const INTRO3D=(()=>{
     // garlands between the plaza lamps
     const gl=[];for(let k=0;k<8;k++){const A=lamps[k],B=lamps[(k+1)%8];for(let j=1;j<14;j++){const t=j/14;gl.push([A[0]+(B[0]-A[0])*t,3.15-Math.sin(Math.PI*t)*.75,A[1]+(B[1]-A[1])*t,j]);}}
     const glIM=new T.InstancedMesh(new T.SphereGeometry(.06,8,6),new T.MeshBasicMaterial({toneMapped:false}),gl.length);
-    gl.forEach(([x,y,z,j],k)=>{o3.position.set(x,y,z);o3.rotation.set(0,0,0);o3.updateMatrix();glIM.setMatrixAt(k,o3.matrix);glIM.setColorAt(k,j%3?new T.Color(1.9,1.3,.6):new T.Color(2,.7,.7));});scene.add(glIM);
+    gl.forEach(([x,y,z,j],k)=>{o3.position.set(x,y,z);o3.rotation.set(0,0,0);o3.updateMatrix();glIM.setMatrixAt(k,o3.matrix);glIM.setColorAt(k,j%3?new T.Color(1.5,1.05,.5):new T.Color(1.6,.55,.55));});scene.add(glIM);
     // the New Year tree at the edge of the plaza: lights in a spiral and a star
     const tree=new T.Group();tree.position.set(-5.2,0,-4.6);scene.add(tree);
     const fir=new T.MeshStandardMaterial({color:0x1f5a43,roughness:.8,flatShading:true});
@@ -143,14 +148,14 @@ const INTRO3D=(()=>{
     const SN=reduce?0:(small?1600:2600),sgeo=new T.BufferGeometry(),sp=new Float32Array(SN*3),sv=new Float32Array(SN);
     for(let k=0;k<SN;k++){sp[k*3]=(rnd()-.5)*70;sp[k*3+1]=rnd()*34;sp[k*3+2]=(rnd()-.5)*70;sv[k]=.6+rnd()*.8;}
     sgeo.setAttribute('position',new T.BufferAttribute(sp,3));
-    const snow=new T.Points(sgeo,new T.PointsMaterial({map:glow,color:0xffffff,size:.22,transparent:true,opacity:.9,depthWrite:false}));scene.add(snow);
+    const snow=new T.Points(sgeo,new T.PointsMaterial({map:glow,color:0xffffff,size:.2,transparent:true,opacity:.6,depthWrite:false}));scene.add(snow);
     // post: bloom makes windows, lamps, garlands and the cut glow
     const comp=new EffectComposer(r);comp.addPass(new RenderPass(scene,cam));
-    const bloom=new UnrealBloomPass(new T.Vector2(256,256),.55+night*.35,.45,1.05);comp.addPass(bloom);comp.addPass(new OutputPass());
+    const bloom=new UnrealBloomPass(new T.Vector2(256,256),.38+night*.22,.4,1.1);comp.addPass(bloom);comp.addPass(new OutputPass());
     // the flight: keyframes spread evenly over the scroll
     const V=a=>new T.Vector3(...a);
-    const path=new T.CatmullRomCurve3([[0,46,64],[0,24,42],[0,7.5,22],[3.4,4.2,11.6],[7.4,4.6,7.8],[5.6,10.6,5.6],[4.6,11.6,3.8],[-7,15,11],[-9,28,26],[0,52,48]].map(V),false,'centripetal');
-    const look=new T.CatmullRomCurve3([[0,0,-12],[0,2,-3],[0,2,0],[0,1.8,0],[0,1.8,0],[0,1.6,0],[0,1.6,0],[0,2,-3],[0,0,-9],[0,0,-16]].map(V),false,'centripetal');
+    const path=new T.CatmullRomCurve3([[0,46,64],[0,32,50],[0,14,30],[3.4,4.4,11.6],[7.4,4.6,7.8],[5.6,10.6,5.6],[2,17,13],[-7,21,17],[-9,28,26],[0,52,48]].map(V),false,'centripetal');
+    const look=new T.CatmullRomCurve3([[0,0,-12],[0,0,-8],[0,1.5,-2],[0,1.8,0],[0,1.8,0],[0,1.6,0],[0,1.4,-2],[0,1,-5],[0,0,-9],[0,0,-16]].map(V),false,'centripetal');
     return {dayK:day,T,r,comp,cam,path,look,cube,halfA,pA,pB,N,secMat,rods,setRod,hex,pts,sheet,sheetM,edgeM,U,snow,sp,sv,SN,litIM,lit,star};
   }
 
@@ -164,25 +169,27 @@ const INTRO3D=(()=>{
     const q=clamp(p,0,1);cam.position.copy(path.getPoint(q));
     if(!reduce){cam.position.x+=Math.sin(time*.35)*.12;cam.position.y+=Math.sin(time*.27)*.08;}
     cam.lookAt(look.getPoint(q));
-    const pin=win(p,.24,.33);pts.forEach((m,i)=>{const e=ease(win(pin,i*.25,i*.25+.5));m.scale.setScalar(e*(1-win(p,.47,.5))*(1+.15*Math.sin(time*3+i)));});
-    const sw=win(p,.36,.48),lead=-3.2+sw*6.4;sheet.position.copy(U).multiplyScalar(lead);
+    const pin=win(p,.31,.36);pts.forEach((m,i)=>{const e=ease(win(pin,i*.25,i*.25+.5));m.scale.setScalar(e*(1-win(p,.46,.48))*(1+.15*Math.sin(time*3+i)));});
+    const sw=win(p,.36,.46),lead=-3.2+sw*6.4;sheet.position.copy(U).multiplyScalar(lead);
     sheetM.material.opacity=.32*Math.sin(Math.PI*sw);edgeM.material.opacity=Math.sin(Math.PI*sw);
     hex.forEach((a,i)=>{const b=hex[(i+1)%6],ua=a.dot(U),ub=b.dot(U),m=rods[i];
       if(sw<=0){m.visible=false;return;}if(ua<=lead&&ub<=lead)setRod(m,a,b);else if(ua<=lead)setRod(m,a,a.clone().lerp(b,(lead-ua)/(ub-ua)));else if(ub<=lead)setRod(m,b,b.clone().lerp(a,(lead-ub)/(ua-ub)));else m.visible=false;});
-    secMat.opacity=ease(win(p,.45,.5));secMat.emissiveIntensity=.5+.5*Math.sin(time*2);
+    secMat.opacity=ease(win(p,.44,.48));secMat.emissiveIntensity=.5+.5*Math.sin(time*2);
     // the top half rises up and away; the bottom one shows its hexagon to the sky (and to us)
-    const open=smooth(win(p,.49,.58))*(1-smooth(win(p,.74,.82)));
+    const open=smooth(win(p,.47,.53))*(1-smooth(win(p,.6,.68)));
     halfA.position.set(-1.5*open,3.3*open,-1.5*open);halfA.rotation.y=open*.5;
     cube.updateMatrixWorld();
     pA.setFromNormalAndCoplanarPoint(N.clone().applyQuaternion(halfA.getWorldQuaternion(new T.Quaternion())),halfA.getWorldPosition(new T.Vector3()));
     pB.setFromNormalAndCoplanarPoint(N.clone().negate(),cube.getWorldPosition(new T.Vector3()));
-    litIM.count=Math.round(lit.length*(R.dayK*.12+(1-R.dayK)*(.42+.58*smooth(win(p,.74,.94)))+R.dayK*.25*smooth(win(p,.74,.94))));
+    litIM.count=Math.round(lit.length*(R.dayK*.12+(1-R.dayK)*(.42+.58*smooth(win(p,.89,.96)))+R.dayK*.25*smooth(win(p,.89,.96))));
     star.rotation.y=time*.6;
     if(SN){const a=snow.geometry.attributes.position;for(let k=0;k<SN;k++){let y=sp[k*3+1]-.03*sv[k];if(y<0)y+=34;sp[k*3+1]=y;sp[k*3]+=Math.sin(time*.6+k)*.004;}a.needsUpdate=true;snow.position.set(cam.position.x,0,cam.position.z);}
-    if(el){el.querySelectorAll('.i3-cap').forEach((n,i)=>{const b=BEATS[i],fi=smooth(win(p,b.a-.035,b.a)),fo=1-smooth(win(p,b.b,b.b+.035)),o=Math.min(fi,fo);
-        n.style.opacity=o.toFixed(3);n.style.transform=`translateY(${((1-fi)*18-(1-fo)*18).toFixed(1)}px)`;});
-      el.querySelector('.i3-frame').style.opacity=(win(p,.62,.64)*(1-win(p,.69,.71))).toFixed(3);
-      el.querySelector('.i3-flash').style.opacity=(Math.max(0,1-Math.abs((p-.665)/.01))*.8).toFixed(3);
+    if(el){let dim=0;
+      el.querySelectorAll('.i3-cap').forEach((n,i)=>{const b=BEATS[i],fi=smooth(win(p,b.a-.03,b.a)),fo=1-smooth(win(p,b.b,b.b+.03)),o=Math.min(fi,fo);
+        n.style.opacity=o.toFixed(3);n.style.transform=`translateY(${((1-fi)*16-(1-fo)*16).toFixed(1)}px)`;
+        const sc=el.querySelector(`.i3-scr[data-i="${i}"]`);if(sc){sc.style.opacity=o.toFixed(3);sc.style.transform=`translate(-50%,${((1-fi)*48-(1-fo)*36).toFixed(1)}px) scale(${(.94+.06*fi).toFixed(3)})`;dim=Math.max(dim,o);}});
+      el.querySelector('.i3-dim').style.opacity=(dim*.62).toFixed(3);
+      el.querySelector('.i3-flash').style.opacity=(Math.max(0,1-Math.abs((p-.668)/.008))*.7).toFixed(3);
       el.classList.toggle('at-end',p>.93);el.classList.toggle('at-start',p<.02);}
     comp.render();
   }
@@ -200,7 +207,7 @@ const INTRO3D=(()=>{
     done=cb;
     el=document.createElement('div');el.className='intro intro-b intro-3d';el.setAttribute('role','dialog');el.setAttribute('aria-label','О сайте');
     el.innerHTML=`<div class="intro-scroll"><div class="intro-stage"><canvas class="intro-cv" aria-hidden="true"></canvas>
-      <div class="i3-frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div class="i3-flash" aria-hidden="true"></div>
+      <div class="i3-dim" aria-hidden="true"></div>${BEATS.map((b,i)=>b.img?`<div class="i3-scr${b.img.length>1?' two':''}" data-i="${i}" aria-hidden="true">${b.img.map(([f,k])=>`<img class="i3-${k}" src="img/intro/${f}.webp" alt="" decoding="async">`).join('')}</div>`:'').join('')}<div class="i3-flash" aria-hidden="true"></div>
       <button class="intro-skip">Пропустить</button>
       <div class="i3-caps">${BEATS.map(s=>`<div class="i3-cap"><h2>${s.h}</h2><p>${s.t}</p></div>`).join('')}</div>
       <div class="intro-foot"><p class="intro-hint">Листай вниз<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></p>
