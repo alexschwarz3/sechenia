@@ -1356,3 +1356,29 @@ body:has(#settings:not([hidden])) .site-snow,body:has(#onb:not([hidden])) .site-
 
 /* скрытая главная не показывается поверх других вкладок (сетка на компьютере перебивала hidden) */
 .learn[hidden],.solve[hidden],.trainer[hidden]{display:none!important}
+
+/* ---------- компьютер: меню слева, как у сайтов-тренажёров (Duolingo, Brilliant), страница на всю ширину ---------- */
+@media (min-width:1100px){
+  body:not(.in-train) .top{position:fixed!important;left:0;top:0;bottom:0;width:248px;height:auto!important;z-index:40;
+    display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:6px!important;padding:26px 16px 20px!important;
+    background:var(--bg)!important;border:none!important;border-right:.5px solid var(--border)!important;box-shadow:none!important}
+  body:not(.in-train) .top .logo{order:0;margin:0 10px 22px!important;font-size:22px!important}
+  body:not(.in-train) #nav-seg{order:1;display:flex!important;flex-direction:column!important;background:none!important;padding:0!important;gap:4px;width:100%;position:static!important;border:none!important}
+  body:not(.in-train) #nav-seg button{display:flex!important;flex-direction:row!important;align-items:center;justify-content:flex-start!important;gap:14px;width:100%;
+    padding:12px 14px!important;font-size:16px!important;font-weight:600;border-radius:14px!important;color:var(--muted)!important;background:none!important;box-shadow:none!important}
+  body:not(.in-train) #nav-seg button span{display:inline!important;font-size:16px!important}
+  body:not(.in-train) #nav-seg .nav-ic{display:block!important;width:24px;height:24px}
+  body:not(.in-train) #nav-seg button:hover{background:var(--chip)!important}
+  body:not(.in-train) #nav-seg button[aria-pressed="true"]{color:var(--accent)!important;background:var(--accent-soft)!important}
+  body:not(.in-train) .top .spacer{order:2;flex:1}
+  body:not(.in-train) #btn-settings{order:3;width:100%!important;height:auto!important;justify-content:flex-start!important;gap:14px;padding:12px 14px!important;border-radius:14px!important;background:none!important;color:var(--muted)!important;font-weight:600;font-size:16px}
+  body:not(.in-train) #btn-settings::after{content:'Настройки'}
+  body:not(.in-train) #btn-settings:hover{background:var(--chip)!important}
+  body:not(.in-train) #btn-home,body:not(.in-train) #btn-photo-q{display:none!important}
+  body:not(.in-train) main{margin-left:248px}
+  .learn{max-width:1180px!important;padding-top:34px!important;padding-left:40px!important;padding-right:40px!important}
+  .solve{padding-top:34px!important}
+  .learn .home-hi{font-size:40px!important}
+  .learn{grid-template-columns:minmax(0,1fr) 380px!important}
+}
+@media (min-width:1100px){body:not(.in-train) #nav-seg .nav-ic{fill:none!important;stroke:currentColor!important;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round;opacity:1!important;visibility:visible!important}}
