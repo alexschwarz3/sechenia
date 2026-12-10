@@ -1584,3 +1584,10 @@ body.demo-mode #btn-view,body.demo-mode #btn-settings,body.demo-mode .goal-more{
 .w3-labels sub{font-size:.62em}
 @media (min-width:900px){.w3-say,.w3-shape,.w3-end{left:8vw}}
 @media (prefers-reduced-motion:reduce){.w3-shape.pop .w3-n,.w3-shape.pop .w3-word{animation:none}}
+/* 3D-сцена в общем стиле сайта: лист в клетку, тёмные линии, малиновое сечение, без свечения */
+.w-3d .w-stage{background-color:#f5f5f7;background-image:linear-gradient(rgba(0,0,0,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(0,0,0,.045) 1px,transparent 1px);background-size:24px 24px;color:#111114}
+.w-3d .w-skip{background:rgba(118,118,128,.14);color:#111114}
+.w3-n{color:#d81e3c;text-shadow:none}
+.w3-sides{color:#6e6e73}
+.w3-say span{color:#d81e3c}
+.w3-drag{color:#6e6e73}

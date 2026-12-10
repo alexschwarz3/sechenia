@@ -33,13 +33,13 @@ const WELCOME3D=(()=>{
         import('three/addons/lines/LineSegments2.js'),import('three/addons/lines/LineSegmentsGeometry.js'),import('three/addons/lines/LineMaterial.js'),
         import('three/addons/postprocessing/EffectComposer.js'),import('three/addons/postprocessing/RenderPass.js'),
         import('three/addons/postprocessing/UnrealBloomPass.js'),import('three/addons/postprocessing/OutputPass.js')]);}catch(e){return null;}
-    let R;try{R=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});}catch(e){return null;}
+    let R;try{R=new T.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance'});R.setClearColor(0,0);}catch(e){return null;}
     const dpr=Math.min(2,devicePixelRatio||1);R.setPixelRatio(dpr);R.localClippingEnabled=true;
     R.domElement.className='w3-canvas';stage.prepend(R.domElement);
     const scene=new T.Scene(),cam=new T.PerspectiveCamera(30,1,.1,100);
-    const DARK=new T.Color('#0b0b12'),PAPER=new T.Color('#f5f5f7');scene.background=DARK.clone();
-    scene.add(new T.HemisphereLight(0xffffff,0x40404a,1.1));const sun=new T.DirectionalLight(0xffffff,1.6);sun.position.set(3,6,4);scene.add(sun);
-    const comp=new EC(R);comp.addPass(new RP(scene,cam));const bloom=new UB(new T.Vector2(256,256),.5,.4,.3);comp.addPass(bloom);comp.addPass(new OP());
+    const DARK=new T.Color('#0b0b12'),PAPER=new T.Color('#f5f5f7');
+    scene.add(new T.HemisphereLight(0xffffff,0x9a9aa4,1.6));const sun=new T.DirectionalLight(0xffffff,1.6);sun.position.set(3,6,4);scene.add(sun);
+    
     const res=new T.Vector2(1,1),edgePos=EDGES.flatMap(([a,b])=>[...V[a],...V[b]]);
     // two halves of the cube, each clipped by the plane; before the cut they make one whole cube
     const halves=[1,-1].map(sg=>{
@@ -62,11 +62,11 @@ const WELCOME3D=(()=>{
     const olM=new LM({color:0xff6b86,linewidth:3.2,transparent:true,depthTest:false});const outline=new LS2(olG,olM);outline.renderOrder=6;outline.frustumCulled=false;scene.add(outline);
     const dots=new T.InstancedMesh(new T.SphereGeometry(.05,16,12),new T.MeshBasicMaterial({color:0xffd0da,depthTest:false,transparent:true}),6);dots.renderOrder=7;dots.frustumCulled=false;scene.add(dots);
     // the plane: a soft sheet in the site's accent colour, with a fine grid and fading edges
-    const plM=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,uniforms:{a:{value:1},col:{value:new T.Color('#f26b3a')}},
-      vertexShader:'varying vec2 vu;void main(){vu=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader:`varying vec2 vu;uniform float a;uniform vec3 col;void main(){vec2 q=vu*2.-1.;float r=length(q),f=1.-smoothstep(.45,1.,r);
-        vec2 g=abs(fract(vu*14.)-.5);float gl=1.-smoothstep(0.,.04,min(g.x,g.y));gl_FragColor=vec4(col*(1.+gl*.5),(.07+gl*.07)*f*a);}`});
-    const plane=new T.Mesh(new T.PlaneGeometry(5.4,5.4),plM);plane.renderOrder=1;scene.add(plane);
+    // the plane: a thin sheet with a clear edge, as in a textbook
+    const plM=new T.MeshBasicMaterial({color:0xf26b3a,transparent:true,opacity:.07,side:T.DoubleSide,depthWrite:false});plM.uniforms={a:{value:1}};
+    const plane=new T.Mesh(new T.PlaneGeometry(3.5,3.5),plM);plane.renderOrder=1;scene.add(plane);
+    const H2=1.75,rimG=new LSG();rimG.setPositions([-H2,-H2,0,H2,-H2,0,H2,-H2,0,H2,H2,0,H2,H2,0,-H2,H2,0,-H2,H2,0,-H2,-H2,0]);
+    const rimM=new LM({color:0xf26b3a,linewidth:1.5,transparent:true,opacity:.7,depthWrite:false});const rim=new LS2(rimG,rimM);rim.renderOrder=1;plane.add(rim);
     // the labels of the vertices: they come in at the end, when the scene turns into our drawing
     const lab=document.createElement('div');lab.className='w3-labels';
     lab.innerHTML=Object.keys(V).map(k=>`<i data-v="${k}">${k[0]}${k[1]?'<sub>1</sub>':''}</i>`).join('');stage.appendChild(lab);
@@ -85,11 +85,11 @@ const WELCOME3D=(()=>{
     let uy=0,vy=0,down=null;const sc=stage.closest('.w-scroll')||stage;
     const pd=e=>{down={x:e.clientX,t:performance.now()};},pm=e=>{if(!down)return;const dx=e.clientX-down.x;down.x=e.clientX;uy+=dx*.008;vy=dx*.008;},pu=()=>{down=null;};
     sc.addEventListener('pointerdown',pd);addEventListener('pointermove',pm);addEventListener('pointerup',pu);addEventListener('pointercancel',pu);
-    const size=()=>{const w=stage.clientWidth,h=stage.clientHeight;R.setSize(w,h,false);comp.setSize(w,h);bloom.resolution.set(w/2,h/2);res.set(w*dpr,h*dpr);
-      [olM,...halves.flatMap(h=>[h.frontM,h.backM])].forEach(m=>m.resolution.set(w*dpr,h*dpr));cam.aspect=w/h;cam.updateProjectionMatrix();};
+    const size=()=>{const w=stage.clientWidth,h=stage.clientHeight;R.setSize(w,h,false);res.set(w*dpr,h*dpr);
+      [olM,rimM,...halves.flatMap(h=>[h.frontM,h.backM])].forEach(m=>m.resolution.set(w*dpr,h*dpr));cam.aspect=w/h;cam.updateProjectionMatrix();};
     size();addEventListener('resize',size);
     let target=0,cur=0,lastN=0,flash=0,raf=0,alive=true;const t0=performance.now();
-    const col=new T.Color(),cWhite=new T.Color('#ffffff'),cInk=new T.Color('#1c1c1e'),cGrey=new T.Color('#8e8e93'),cGlass=new T.Color(0x9aa3c7),cPaperFace=new T.Color('#d6d6dc'),cHot=new T.Color('#ff4d6d'),cSec=new T.Color('#d81e3c'),cSolid=new T.Color('#4a5070');
+    const col=new T.Color(),cWhite=new T.Color('#ffffff'),cInk=new T.Color('#1c1c1e'),cGrey=new T.Color('#8e8e93'),cGlass=new T.Color(0x9aa3c7),cPaperFace=new T.Color('#d6d6dc'),cHot=new T.Color('#ff4d6d'),cSec=new T.Color('#d81e3c'),cSolid=new T.Color('#e4e4e8');
     const m4=new T.Matrix4(),v3=new T.Vector3(),q=new T.Quaternion(),Z=new T.Vector3(0,0,1);
     function frame(now){if(!alive)return;raf=requestAnimationFrame(frame);
       cur+=(target-cur)*.12;if(Math.abs(target-cur)<1e-4)cur=target;const p=cur;
@@ -113,30 +113,30 @@ const WELCOME3D=(()=>{
         const pos=h.capG.attributes.position.array;pos.fill(0);
         for(let i=1;i+1<k;i++){[poly[0],poly[i],poly[i+1]].forEach((pt,j)=>{pos.set(pt,(i-1)*9+j*3);});}
         h.capG.attributes.position.needsUpdate=true;h.capG.setDrawRange(0,Math.max(0,(k-2)*3));h.capG.computeBoundingSphere();
-        h.faceM.opacity=mix(mix(.1,.96,cut),.38,draw);h.faceM.color.copy(cGlass).lerp(cSolid,cut).lerp(cPaperFace,draw);
-        h.frontM.color.copy(cWhite).lerp(cInk,draw);h.frontM.linewidth=mix(2.2,1.8,draw);
-        h.backM.color.copy(cWhite).lerp(cGrey,draw);h.backM.opacity=mix(.32,.6,draw)*(1-cut*(1-draw));
-        h.capM.color.copy(cHot).lerp(cSec,draw);h.capM.opacity=mix(mix(.26,.9,cut),.3,draw)*(k>=3?1:0);});
+        h.faceM.opacity=mix(mix(.32,.97,cut),.32,draw);h.faceM.color.copy(cPaperFace).lerp(cSolid,cut*(1-draw));
+        h.frontM.color.copy(cInk);h.frontM.linewidth=1.9;
+        h.backM.color.copy(cGrey);h.backM.opacity=.65*(1-cut*(1-draw));
+        h.capM.color.copy(cSec);h.capM.opacity=mix(mix(.3,.95,cut),.3,draw)*(k>=3?1:0);});
       const segs=[];for(let i=0;i<k;i++){segs.push(...poly[i],...poly[(i+1)%k]);}
       while(segs.length<36)segs.push(0,0,0,0,0,0);
-      olG.setPositions(segs);olM.color.copy(cHot).lerp(cSec,draw).lerp(cWhite,flash*.6*(1-draw));olM.linewidth=mix(3.2,2.4,draw)+flash*2;olM.opacity=(k>=3?1:0)*(1-cut*(1-draw));
+      olG.setPositions(segs);olM.color.copy(cSec);olM.linewidth=2.6+flash*1.6;olM.opacity=(k>=3?1:0)*(1-cut*(1-draw));
       for(let i=0;i<6;i++){const pt=poly[i];const s=pt?(1+flash*.8)*(1-cut*(1-draw))*mix(1,.7,draw):0;m4.compose(v3.set(...(pt||[0,0,0])),q.identity(),new T.Vector3(s,s,s));dots.setMatrixAt(i,m4);}
-      dots.instanceMatrix.needsUpdate=true;dots.material.color.set(draw>.5?'#d81e3c':'#ffd0da');
+      dots.instanceMatrix.needsUpdate=true;dots.material.color.set('#d81e3c');
       // the sheet lies in the plane, centred at the point of the plane nearest to the centre of the cube
-      plane.position.copy(N).multiplyScalar(d);plane.quaternion.setFromUnitVectors(Z,N);plM.uniforms.a.value=born*(1-cut);
+      plane.position.copy(N).multiplyScalar(d);plane.quaternion.setFromUnitVectors(Z,N);plM.opacity=.07*born*(1-cut);rimM.opacity=.7*born*(1-cut);
       // the whole scene turns from night to paper
-      scene.background.copy(DARK).lerp(PAPER,draw);bloom.strength=.55*(1-draw)+flash*.5;
+      
       halves.forEach(h=>{h.g.scale.setScalar(mix(.6,1,born));});outline.scale.setScalar(mix(.6,1,born));dots.scale.setScalar(mix(.6,1,born));
-      comp.render();
+      R.render(scene,cam);
       // the labels follow the vertices
-      const W=stage.clientWidth,H=stage.clientHeight;lab.style.opacity=draw.toFixed(3);
-      if(draw>0)labs.forEach(e=>{const P=V[e.dataset.v];v3.set(P[0]*1.13,P[1]*1.1,P[2]*1.13).project(cam);e.style.transform=`translate(${((v3.x+1)/2*W).toFixed(1)}px,${((1-v3.y)/2*H).toFixed(1)}px) translate(-50%,-50%)`;});
+      const W=stage.clientWidth,H=stage.clientHeight;lab.style.opacity=Math.max(draw,born*(1-cut)).toFixed(3);
+      if(true)labs.forEach(e=>{const P=V[e.dataset.v];v3.set(P[0]*1.13,P[1]*1.1,P[2]*1.13).project(cam);e.style.transform=`translate(${((v3.x+1)/2*W).toFixed(1)}px,${((1-v3.y)/2*H).toFixed(1)}px) translate(-50%,-50%)`;});
       // the words
       const s0=win(p,.0,.03)*(1-win(p,.07,.1)),sh=win(p,.1,.13)*(1-win(p,.64,.68)),s1=win(p,.72,.76)*(1-win(p,.82,.85)),en=sm(win(p,.9,.97));
       $('.w3-s0').style.opacity=(p<.02?1:s0).toFixed(3);shapeEl.style.opacity=sh.toFixed(3);$('.w3-s1').style.opacity=s1.toFixed(3);
       const end=$('.w3-end');end.style.opacity=en.toFixed(3);end.style.transform=`translateY(${((1-en)*24).toFixed(1)}px)`;end.classList.toggle('on',en>.6);
       $('.w3-drag').style.opacity=(win(p,.12,.16)*(1-win(p,.3,.36))*.8).toFixed(3);
-      stage.classList.toggle('w3-light',draw>.5);
+      
     }
     raf=requestAnimationFrame(frame);
     return {set(p){target=p;},go:cap.querySelector('.w3-go'),
