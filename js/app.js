@@ -1621,7 +1621,7 @@ function renderLearn(){
   // quick entries
   $('tile-photo').onclick=()=>{location.hash='solve';};
   const dd=store.get('sech-daily-done','')===dayKey(),dt=dailyTask();
-  $('daily-sub').textContent=dd?'Решена. Новая — завтра':`${SOLID_NAMES[dt.key]} · ${dt.lv>1?'посложнее':'средняя'}`;
+  $('daily-sub').textContent=dd?'Решена. Новая — завтра':`${SOLID_NAMES[dt.key]}, ${dt.lv>1?'посложнее':'средняя'}`;
   $('tile-daily').classList.toggle('is-done',dd);
   $('tile-daily').onclick=startDaily;
   // the goal: ring, text, week
