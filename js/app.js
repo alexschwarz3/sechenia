@@ -28,8 +28,7 @@ let screenLines=[],screenPts=[],hoverCross=null,screenCands=[],cands=[];
 let fitSc=null,fitCy=0,fitW=0,fitH=0,fitAnim=false,fitAx=0,fitAy=0;
 // construction animations: lines draw themselves, points pop, the section fills in
 const MOTION=!window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-const FXQ=['quiet','mark','shake'].includes(new URLSearchParams(location.search).get('fxs'));
-const DUR_LINE=FXQ?200:420,DUR_PT=FXQ?150:320,DUR_SEC=650;
+const DUR_LINE=200,DUR_PT=150,DUR_SEC=650;
 let extBorn={},secShown=false,secBorn=0,cutStart=-1e9,cutView=null;
 let cutUp={at:null,v:1};
 // the cut, in calm steps (ms): the section glows, the construction lines fade, the upper piece
@@ -385,11 +384,9 @@ function setFeedback(kind,text){fb={kind,text};if((kind==='err'||kind==='warn')&
 // feedback right where the student builds: a green tick pops at the new point or line,
 // a wrong line flashes red, shivers and melts away (nothing flashes over the whole drawing)
 let fx=null,lastTap=null,errSeg=null;
-const FXS=new URLSearchParams(location.search).get('fxs')||'cur'; // preview of feedback styles
 function fxStart(k){const now=performance.now(),tap=lastTap&&now-lastTap.t<1500?lastTap:null;
   fx={k,at:now,tap,seg:k==='err'?errSeg:null};errSeg=null;
   haptic(k==='err'?'err':solved?'done':'ok');
-  if(k==='err'&&FXS==='shake'&&MOTION&&cv.animate)cv.animate([{transform:'translateX(0)'},{transform:'translateX(-6px)'},{transform:'translateX(5px)'},{transform:'translateX(-3px)'},{transform:'translateX(0)'}],{duration:300,easing:'cubic-bezier(.16,1,.3,1)'});
   if(typeof draw==='function')draw();}
 // a short coloured flash over the drawing: green for a right step, red for a mistake
 function flash(){}
@@ -585,7 +582,9 @@ function renderPanel(){
     $('stepper').innerHTML=Array.from({length:totalSteps},(_,k)=>`<i class="${k<stepsDone?'on':k===stepsDone?'now':''}"></i>`).join('');
   }
   // the current goal and the answer to the last action sit right above the drawing
-  $('goal-step').textContent=(presetTitle?presetTitle+' · ':bankCur?'Ступень '+stage+' · ':'')+(solved?(revealed?'Ответ':'Готово'):guide?`Шаг ${Math.min(stepsDone+1,totalSteps)} из ${totalSteps}`:'Свободный режим');
+  // the condition is always in sight: what the plane goes through, then where we are
+  const thru=st.given.filter(g=>g&&g.name&&!g.par).map(g=>fmt(g.name)).join(', ');
+  $('goal-step').textContent=(presetTitle?presetTitle+': ':'')+(thru?`через ${thru}`:'сечение').replace(/^./,c=>presetTitle?c:c.toUpperCase())+(solved?(revealed?' · ответ':' · готово'):guide?` · шаг ${Math.min(stepsDone+1,totalSteps)} из ${totalSteps}`:'');
   $('cond').innerHTML=$('givens').innerHTML;
   $('stamp-title').textContent=SOLID_NAMES[solidKey]+' '+fmt(SOLID_DEFS[solidKey].title.split(' ').filter(w=>/^[A-Z]/.test(w)).pop()||'');$('stamp-kind').textContent=bankCur?'Ступень '+stage:'Задача';
   $('task-plane').innerHTML=`Построй сечение ${esc(planePhrase(st.given))}.`;$('stamp-sheet').textContent=solved?'готово':`шаг ${Math.min(stepsDone+1,totalSteps)}/${totalSteps}`;
@@ -928,7 +927,7 @@ function drawScene(){
       const A=l.p,B=add(l.p,mul(l.d,l.L));
       ctx.setLineDash([6,4]);ctx.strokeStyle=emph||C.muted;ctx.lineWidth=1.5+wide;
       // a fresh extension grows out of the edge's end
-      const ee=MOTION&&extBorn[l.edge]?ease((now-extBorn[l.edge])/DUR_LINE):1;if(ee<1)animating=true;
+      const ee=MOTION&&extBorn[l.edge]?ease((now-extBorn[l.edge])/(walk?420:DUR_LINE)):1;if(ee<1)animating=true;
       if(tmin<-EPS)seg(add(l.p,mul(l.d,tmin*ee)),A);
       if(tmax>l.L+EPS)seg(B,add(l.p,mul(l.d,l.L+(tmax-l.L)*ee)));
       ctx.setLineDash(edgeVis[l.edge]?[]:[6,5]);
@@ -940,7 +939,7 @@ function drawScene(){
       ctx.strokeStyle=emph||(l.kind==='given'?C.given:C.line);ctx.lineWidth=1.4+wide+(emph?1:0)+(l.kind==='given'?0.4:0);
       if(l.kind==='par')ctx.setLineDash([10,4,2,4]);
       // a new line is drawn outward from its first point, like a pencil stroke
-      const e=MOTION&&l.born?ease((now-l.born)/DUR_LINE):1;
+      const e=MOTION&&l.born?ease((now-l.born)/(walk?420:DUR_LINE)):1;
       if(e<1){animating=true;const span=Math.max(-tmin,tmax);seg(add(l.p,mul(l.d,Math.max(tmin,-span*e))),add(l.p,mul(l.d,Math.min(tmax,span*e))));}
       else seg(a,b);
       ctx.setLineDash([]);
@@ -990,10 +989,9 @@ function drawScene(){
     if(truthIdx.has(i))col=C.section;
     // a new point pops in with a short overshoot and a fading ring
     const pe=MOTION&&q.born?Math.min(1,(now-q.born)/DUR_PT):1;if(pe<1)animating=true;
-    const pop=pe<1?(FXQ?.6+.4*(1-Math.pow(1-pe,3)):pe<0.6?pe/0.6*1.35:1.35-(pe-0.6)/0.4*0.35):1;
+    const pop=pe<1?.6+.4*(1-Math.pow(1-pe,3)):1;
     if(wf>=0&&q.kind==='vertex'&&!inFacePlane(S.faces[wf],q.p))ctx.globalAlpha=0.35;
     ctx.beginPath();ctx.arc(s[0],s[1],((q.kind==='vertex'?2.8:5)+(isHover('p',i)?1.6:0))*pop,0,Math.PI*2);ctx.fillStyle=col;ctx.fill();
-    if(pe<1&&!FXQ){ctx.beginPath();ctx.arc(s[0],s[1],6+pe*14,0,Math.PI*2);ctx.strokeStyle=col;ctx.globalAlpha=1-pe;ctx.lineWidth=2;ctx.stroke();ctx.globalAlpha=1;}
     ctx.globalAlpha=1;
     if(isSel('p',i)){ctx.beginPath();ctx.arc(s[0],s[1],11,0,Math.PI*2);ctx.strokeStyle=C.accent;ctx.lineWidth=2.4;ctx.stroke();}
     else if(isHint('p',i)){if(MOTION)animating=true;ctx.beginPath();ctx.arc(s[0],s[1],10+5*pl,0,Math.PI*2);ctx.strokeStyle=C.accent;ctx.lineWidth=2.4;ctx.globalAlpha=0.45+0.55*(1-pl);ctx.stroke();ctx.globalAlpha=1;}
@@ -1001,49 +999,12 @@ function drawScene(){
   if(wf>=0&&expected.type==='cross'){
     const r=lineInter(st.lines[expected.args[0]],st.lines[expected.args[1]]);
     if(r.type==='point'){const s=P(r.p);ctx.beginPath();ctx.arc(s[0],s[1],9+6*pl,0,Math.PI*2);ctx.setLineDash([4,4]);ctx.strokeStyle=C.accent;ctx.lineWidth=2;ctx.globalAlpha=0.4+0.6*(1-pl);ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1;}}
-  if(fx&&scenePass!==3){const t=now-fx.at;
-    // where the new construction is: its newest point, else its newest line (the tap only as a last resort)
-    let ax=null,ay=null,seg=null;
-    if(fx.k==='ok'){
-      const qi=st.points.map((q,i)=>i).filter(i=>st.points[i].born&&now-st.points[i].born<1500).pop();
-      const li=st.lines.map((l,i)=>i).filter(i=>st.lines[i].born&&now-st.lines[i].born<1500).pop();
-      if(li!=null&&screenLines[li]){const sl=screenLines[li];seg=[sl.a,sl.b];ax=(sl.a[0]+sl.b[0])/2;ay=(sl.a[1]+sl.b[1])/2;}
-      if(qi!=null){const q=P(st.points[qi].p);ax=q[0];ay=q[1];seg=null;}
-      if(ax==null&&fx.tap){ax=fx.tap.x;ay=fx.tap.y;}
-    }
-    const V=FXS;
-    const segOf=li=>{const sl=screenLines[li];return sl?[sl.a,sl.b]:null;};
-    if(V==='cur'){
-      if(fx.k==='ok'&&ax!=null&&t<1000){animating=true;const e=t/1000;
-        ctx.globalAlpha=Math.max(0,1-e*1.3);ctx.strokeStyle=C.ok;ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(ax,ay,8+e*24,0,Math.PI*2);ctx.stroke();
-        const k=e<.22?e/.22*1.18:e<.38?1.18-(e-.22)/.16*.18:1,by=ay-28-e*8;
-        ctx.globalAlpha=e<.7?1:Math.max(0,(1-e)/.3);
-        ctx.fillStyle=C.ok;ctx.beginPath();ctx.arc(ax,by,11*k,0,Math.PI*2);ctx.fill();
-        ctx.strokeStyle='#fff';ctx.lineWidth=2.4*k;ctx.lineCap='round';ctx.lineJoin='round';
-        ctx.beginPath();ctx.moveTo(ax-4.6*k,by+.2*k);ctx.lineTo(ax-1.2*k,by+3.6*k);ctx.lineTo(ax+5*k,by-3.4*k);ctx.stroke();ctx.globalAlpha=1;}
-      if(fx.k==='err'&&t<800&&(fx.seg||fx.tap)){animating=true;const e=t/800,sh=Math.sin(e*Math.PI*7)*5*(1-e);
-        ctx.globalAlpha=Math.max(0,1-e);ctx.strokeStyle=C.err;ctx.lineCap='round';
-        if(fx.seg){const a=P(fx.seg[0]),b=P(fx.seg[1]);ctx.lineWidth=3;ctx.setLineDash([]);ctx.beginPath();ctx.moveTo(a[0]+sh,a[1]);ctx.lineTo(b[0]+sh,b[1]);ctx.stroke();}
-        else{const x=fx.tap.x+sh,y=fx.tap.y,r=7;ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x-r,y-r);ctx.lineTo(x+r,y+r);ctx.moveTo(x+r,y-r);ctx.lineTo(x-r,y+r);ctx.stroke();}
-        ctx.globalAlpha=1;}
-    }else{
-      // calm feedback: the construction itself is the answer; 100–300 ms, ease-out in, ease-in out, no bounce
-      const eo=x=>1-Math.pow(1-Math.min(1,Math.max(0,x)),3),ei=x=>Math.pow(Math.min(1,Math.max(0,x)),3);
-      if(fx.k==='ok'&&V==='mark'&&t<450){animating=true;
-        const li=st.lines.map((l,i)=>i).filter(i=>st.lines[i].born&&now-st.lines[i].born<1500).pop(),sg=li!=null&&segOf(li);
-        const al=t<100?eo(t/100):1-ei((t-150)/300);
-        ctx.save();ctx.globalAlpha=Math.max(0,al);ctx.strokeStyle=C.accent;ctx.lineCap='round';
-        if(sg&&t>150){ctx.globalAlpha=Math.max(0,.9*(1-eo((t-150)/300)));ctx.lineWidth=3.4;ctx.beginPath();ctx.moveTo(...sg[0]);ctx.lineTo(...sg[1]);ctx.stroke();}
-        if(ax!=null&&!sg){ctx.lineWidth=1.6;ctx.beginPath();ctx.arc(ax,ay,10,0,Math.PI*2);ctx.stroke();}
-        ctx.restore();}
-      if(fx.k==='err'&&t<400){animating=true;const al=t<100?eo(t/100):1-ei((t-100)/300);
-        ctx.save();ctx.globalAlpha=Math.max(0,al)*(V==='mark'?1:.7);ctx.strokeStyle=C.err;ctx.lineCap='round';ctx.lineWidth=2;
-        if(fx.seg){const a=P(fx.seg[0]),b=P(fx.seg[1]);if(V==='mark')ctx.setLineDash([6,5]);ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.stroke();ctx.setLineDash([]);
-          if(V==='mark'){ctx.lineWidth=1.6;[a,b].forEach(q=>{ctx.beginPath();ctx.arc(q[0],q[1],10,0,Math.PI*2);ctx.stroke();});}}
-        else if(fx.tap&&V==='mark'){ctx.lineWidth=1.6;ctx.beginPath();ctx.arc(fx.tap.x,fx.tap.y,10,0,Math.PI*2);ctx.stroke();}
-        ctx.restore();}
-    }
-  }
+  // a mistake: the attempted line shows grey and dashed for a moment and fades (red belongs to the section only);
+  // a right step needs nothing extra — the new line draws itself, the new point settles
+  if(fx&&scenePass!==3&&fx.k==='err'&&fx.seg){const t=now-fx.at;
+    if(t<400){animating=true;const al=t<100?1-Math.pow(1-t/100,3):1-Math.pow((t-100)/300,3);
+      const a=P(fx.seg[0]),b=P(fx.seg[1]);ctx.save();ctx.globalAlpha=Math.max(0,al);ctx.strokeStyle=C.muted;ctx.lineWidth=2;ctx.lineCap='round';ctx.setLineDash([6,5]);
+      ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.stroke();ctx.restore();}}
   if(revealed)st.truth.forEach(t=>{if(findPoint(st,t)<0){const s=P(t);ctx.beginPath();ctx.arc(s[0],s[1],5,0,Math.PI*2);ctx.fillStyle=C.section;ctx.fill();}});
   // labels: given and built points first, each tries several spots around its dot and takes the first free one
   const placed=[],rank={given:0,built:1,vertex:2};
@@ -1621,7 +1582,7 @@ function renderLearn(){
   const h=new Date().getHours(),q=today(),left=Math.max(0,goal-q.n),sk=streakNow();
   $('home-hi').textContent=h<5?'Доброй ночи!':h<12?'Доброе утро!':h<18?'Добрый день!':'Добрый вечер!';
   $('home-sub').textContent=fresh?'Начнём с первого урока — 5 минут':q.met?'Цель на сегодня выполнена. Так держать!':`До цели дня: ${left} ${left===1?'задание':left<5?'задания':'заданий'}`;
-  $('streak-n').textContent=sk;$('streak-pill').classList.toggle('on',!!q.met);
+  $('streak-n').textContent=sk;$('streak-pill').hidden=!sk;$('streak-pill').classList.toggle('on',!!q.met);
   $('streak-pill').title=sk?`Серия: ${sk} ${daysWord(sk)} подряд`:'Выполни цель дня — начнётся серия';
   $('streak-pill').onclick=()=>$('goal-card').scrollIntoView({behavior:'smooth',block:'center'});
   // continue: the next lesson with its topic picture
@@ -1644,11 +1605,11 @@ function renderLearn(){
    store.set('sech-city-n',nb);
    hp.setAttribute('aria-label',`Город: построено ${nb} из ${LEVELS.length} зданий`);}
   if(fresh){
-    $('cont-kicker').textContent=`Курс с нуля · ${LEVELS.length} тем · ${total} уроков · около ${hrs} ч · бесплатно`;
+    $('cont-kicker').textContent='Курс с нуля, бесплатно';
     $('cont-title').textContent='Сечения многогранников';
   }else if(nl){
     const ids=LESSONS.map((l,i)=>i).filter(i=>LESSONS[i].level===nl.level),k=ids.indexOf(next);
-    $('cont-kicker').textContent=`Тема ${nl.level+1} · ${lv.title} · урок ${k+1} из ${ids.length}`;
+    $('cont-kicker').textContent=`${lv.title}, урок ${k+1} из ${ids.length}`;
     $('cont-title').textContent=nl.title;
   }else{$('cont-kicker').textContent=`Все ${total} уроков пройдены`;$('cont-title').textContent='Курс пройден!';}
   $('cont-bar').style.width=pct+'%';
@@ -1700,7 +1661,9 @@ function renderLearn(){
   checkBadges();
   const got=BADGES.filter(b=>badges[b.id]).length;
   $('badges-count').textContent=`${got} из ${BADGES.length}`;
-  $('badges').innerHTML=BADGES.map(b=>`<div class="badge${badges[b.id]?' got':''}" title="${esc(b.sub)}"><span class="badge-ic">${badgeSvg(b.ic)}${b.n?`<em>${b.n}</em>`:''}</span><b>${esc(b.title)}</b><small>${esc(badges[b.id]?'получено':b.sub)}</small></div>`).join('');
+  const bOrd=[...BADGES.filter(b=>badges[b.id]),...BADGES.filter(b=>!badges[b.id])],bAll=$('badges').classList.contains('all');
+  $('badges-all').hidden=bOrd.length<=got+3;$('badges-all').textContent=bAll?'Свернуть':'Все достижения';$('badges-all').onclick=()=>{$('badges').classList.toggle('all');renderLearn();};
+  $('badges').innerHTML=bOrd.map((b,i)=>`<div class="badge${badges[b.id]?' got':''}${i>=got+3?' more':''}" title="${esc(b.sub)}"><span class="badge-ic">${badgeSvg(b.ic)}${b.n?`<em>${b.n}</em>`:''}</span><b>${esc(b.title)}</b><small>${esc(badges[b.id]?'получено':b.sub)}</small></div>`).join('');
   $('learn-practice').onclick=goPractice;
   renderRedo();renderAlbum();
   // spaced review
@@ -1721,10 +1684,11 @@ function renderLearn(){
   LEVELS.forEach((lv,k)=>{
     const ids=LESSONS.map((l,i)=>i).filter(i=>LESSONS[i].level===k);
     const doneN=ids.filter(i=>done.includes(i)).length,state=doneN===ids.length?'is-done':k===openTopic?'is-current':'';
-    html+=`<details class="topic ${state}"${k===openTopic?' open':''}><summary class="topic-head">
+    const near=k===Math.max(0,openTopic)||k===Math.max(0,openTopic)+1;
+    html+=`<details class="topic ${state}${near?'':' more'}"${k===openTopic?' open':''}><summary class="topic-head">
       <span class="topic-num topic-solid" title="Тема ${k+1}">${SOLIDLOOK.svg(SOLIDLOOK.themeSolid(k),doneN/ids.length,46)}</span>
       <span class="topic-pic">${PICS[lv.pic]||''}</span>
-      <span class="topic-main"><span class="topic-kicker">Тема ${k+1} · ${ids.length} ${ids.length<5?'урока':'уроков'} · ≈ ${ids.reduce((m,i)=>m+lessonMinutes(LESSONS[i]),0)} мин</span>
+      <span class="topic-main"><span class="topic-kicker">Тема ${k+1}${doneN&&doneN<ids.length?`, пройдено ${doneN} из ${ids.length}`:doneN?', пройдена':''}</span>
         <span class="topic-title">${esc(lv.title)}</span><span class="topic-sub">${esc(lv.sub)}</span>
         <span class="topic-bar"><i style="width:${Math.round(100*doneN/ids.length)}%"></i></span></span>
       <span class="topic-chev" aria-hidden="true"></span></summary>
@@ -1735,11 +1699,13 @@ function renderLearn(){
       const status=q.done?'<span class="chip-s ok">пройден</span>':q.tested?'<span class="chip-s">зачтён по тесту</span>':isNext?'<span class="chip-s next">дальше</span>':'';
       html+=`<li><button class="lesson-row${q.done||q.tested?' is-done':''}${isNext?' is-next':''}" data-lesson="${i}">
         <span class="lr-num">${q.done||q.tested?ICON_CHECK:i+1}</span>
-        <span class="lr-main"><b>${esc(l.title)}</b><small>${esc(l.sub)}${l.steps.length?` · ${l.steps.length} ${stepsWord(l.steps.length)}`:''} · ≈ ${lessonMinutes(l)} мин</small></span>${status}</button></li>`;
+        <span class="lr-main"><b>${esc(l.title)}</b><small>${esc(l.sub)}</small></span>${status}</button></li>`;
     }
     html+='</ol></div></details>';
   });
   $('learn-list').innerHTML=html;
+  {const n=$('learn-list').querySelectorAll('.topic.more').length,b=$('topics-all'),all=$('learn-list').classList.contains('all');
+   b.hidden=!n;b.textContent=all?'Свернуть':`Все темы (${LEVELS.length})`;b.onclick=()=>{$('learn-list').classList.toggle('all');renderLearn();};}
   $('learn-list').querySelectorAll('[data-lesson]').forEach(b=>b.onclick=()=>startLesson(+b.dataset.lesson));
 }
 

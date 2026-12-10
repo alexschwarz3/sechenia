@@ -1297,3 +1297,14 @@ body:has(#settings:not([hidden])) .site-snow,body:has(#onb:not([hidden])) .site-
 .more-menu:not([hidden]),#settings.menu:not(.settings){box-shadow:0 10px 30px rgba(0,0,0,.16),0 0 0 .5px rgba(0,0,0,.06)!important}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .more-menu{box-shadow:0 10px 30px rgba(0,0,0,.6),0 0 0 .5px rgba(255,255,255,.12)!important}}
 :root[data-theme="dark"] .more-menu{box-shadow:0 10px 30px rgba(0,0,0,.6),0 0 0 .5px rgba(255,255,255,.12)!important}
+
+/* ---------- переделка по проверке (декабрь 2026): главная короче, без лишних плашек ---------- */
+/* темы: в поле зрения текущая и следующая, остальные — по кнопке «Все темы» */
+#learn-list:not(.all) .topic.more{display:none}
+.badges:not(.all) .badge.more{display:none}
+.more-btn{align-self:flex-start;margin-top:-4px;color:var(--accent)!important;background:none!important;padding-left:4px!important;font-weight:600}
+/* «До Нового года» — обычная строка, а не плашка */
+.season-pill{background:none!important;padding:0!important;margin-top:6px;color:var(--muted)!important;font-weight:500!important;font-size:15px!important}
+.season-pill svg{color:var(--accent)}
+/* компьютер: шапка главной и разбора стоит по той же колонке, что и всё остальное */
+@media (min-width:761px){body:not(.in-train) .top{padding-left:max(16px,calc((100% - 648px)/2))!important;padding-right:max(16px,calc((100% - 648px)/2))!important}}
