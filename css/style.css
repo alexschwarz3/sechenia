@@ -1544,3 +1544,14 @@ body:has(#settings:not([hidden])) .site-snow,body:has(#onb:not([hidden])) .site-
 /* the try-out: the drawing on its own, no menus around it */
 body.try-mode #nav-seg,body.try-mode #mode-seg,body.try-mode #btn-menu,body.try-mode #btn-more,body.try-mode .more-wrap{display:none!important}
 @media (prefers-reduced-motion: reduce){.welcome,.w-line,.w-lead,.w-end{transition:none!important}}
+/* знакомство: показ разбора — прокрутка поверх настоящего чертежа */
+.w-demo{background:transparent}
+.w-demo .w-stage{pointer-events:none}.w-demo .w-skip,.w-demo .w-next.on{pointer-events:auto}
+.w-demo .w-skip{background:rgba(118,118,128,.16);color:#111114}
+.w-tag{position:absolute;left:16px;right:16px;top:max(64px,calc(env(safe-area-inset-top) + 56px));margin:0 auto;max-width:520px;background:rgba(17,17,20,.86);color:#fff;border-radius:18px;padding:14px 16px;display:flex;flex-direction:column;gap:3px}
+.w-tag b{font-size:17px}.w-tag span{font-size:14px;color:rgba(255,255,255,.75)}
+.w-next{position:absolute;left:16px;right:16px;bottom:max(16px,env(safe-area-inset-bottom));opacity:0;display:flex;justify-content:center}
+.w-next .w-try{min-height:52px;padding:0 28px;font-size:17px;box-shadow:0 10px 30px rgba(242,107,58,.35)}
+.w-story .w-track{height:640vh}
+body.demo-mode .goal-actions{visibility:hidden}
+body.demo-mode #btn-view,body.demo-mode #btn-settings,body.demo-mode .goal-more{visibility:hidden}

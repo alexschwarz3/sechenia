@@ -16,8 +16,13 @@ let yaw=VIEW0.yaw,pitch=VIEW0.pitch,zoom=1,hover=null,mouse=null,panX=0,panY=0,p
 // morph: 0 = the textbook view at rest, 1 = a plain 3D view once the student turns the solid.
 let tYaw=yaw,tPitch=pitch,vYaw=0,vPitch=0,morph=0,morphT=0,lift=1,liftT=1,lastMv=null;
 const YO=-0.5,PO=0.36;
-function setView0(){yaw=tYaw=VIEW0.yaw;pitch=tPitch=VIEW0.pitch;vYaw=vPitch=0;morph=morphT=0;lift=liftT=1;panX=panY=0;cutStart=liftStart=-1e9;}
+function setView0(){cutCam=null;yaw=tYaw=VIEW0.yaw;pitch=tPitch=VIEW0.pitch;vYaw=vPitch=0;morph=morphT=0;lift=liftT=1;panX=panY=0;cutStart=liftStart=-1e9;}
+// the camera of the cut moves along a smooth curve (slow start, slow stop) — no jerk when the cut begins
+let cutCam=null;
 function stepMotion(){
+  if(cutCam&&MOTION){const u=(performance.now()-cutCam.t0)/cutCam.dur;
+    if(u<1&&!(down&&down.moved)){const e=easeIO(u);yaw=cutCam.y0+(cutCam.y1-cutCam.y0)*e;pitch=cutCam.p0+(cutCam.p1-cutCam.p0)*e;morph=cutCam.m0+(cutCam.m1-cutCam.m0)*e;return true;}
+    cutCam=null;}
   if(!down||!down.moved){if(Math.abs(vYaw)+Math.abs(vPitch)>1e-4){tYaw+=vYaw;tPitch=Math.max(-1.3,Math.min(1.3,tPitch+vPitch));vYaw*=0.92;vPitch*=0.92;}else vYaw=vPitch=0;}
   const tc=performance.now()-cutStart,k=MOTION?(tc>=0&&tc<CUT_END+800?0.05:0.28):1;let moving=false;
   const go=(v,t,e)=>{const d=t-v;if(Math.abs(d)>e){moving=true;return v+d*k;}return t;};
@@ -893,13 +898,14 @@ function drawScene(){
      const yf=Math.atan2(-n[0],n[2]),z1=-Math.sin(yf)*n[0]+Math.cos(yf)*n[2],pf=Math.atan2(n[1],z1);
      const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)),cy0=tYaw+YO,cp0=tPitch+PO;
      tYaw=cy0+0.3*wrap(yf-cy0)-YO;tPitch=Math.max(-1.3,Math.min(1.3,cp0+0.3*(pf-cp0)-PO));morphT=1;vYaw=vPitch=0;
-   }else if(cutView&&(t<0||t>=CUT_GLOW+CUT_FADE+CUT_OUT+CUT_HOLD)){tYaw=cutView.y;tPitch=cutView.p;morphT=cutView.m;cutView=null;}}
+     cutCam={t0:performance.now(),dur:CUT_FADE+CUT_OUT,y0:yaw,p0:pitch,m0:morph,y1:tYaw,p1:tPitch,m1:1};
+   }else if(cutView&&(t<0||t>=CUT_GLOW+CUT_FADE+CUT_OUT+CUT_HOLD)){tYaw=cutView.y;tPitch=cutView.p;morphT=cutView.m;cutCam={t0:performance.now(),dur:CUT_IN+CUT_FADE,y0:yaw,p0:pitch,m0:morph,y1:tYaw,p1:tPitch,m1:morphT};cutView=null;}}
   {const nowc=performance.now(),ca=cutAmount(nowc);
    if(scenePass>=2&&st.truth&&st.truth.length>=3){
     const {n,d}=st.plane,EPSc=1e-7;
     // a slow float while it hangs in the air
     const tH=nowc-cutStart-CUT_GLOW-CUT_FADE-CUT_OUT,bob=tH>0&&tH<CUT_HOLD?0.04*Math.sin(Math.PI*tH/CUT_HOLD):0;
-    const delta=rad*(0.75*ca+bob);
+    const delta=rad*((lesson&&lesson.intro?1.2:0.75)*ca+bob);
     // the piece that goes: the one above the plane (towards the screen's top), as a lid comes off
     // which piece lifts is chosen once, when the cut starts: turning the solid later must not swap them
     if(cutUp.at!==cutStart){const nr=rot(n);cutUp={at:cutStart,v:-(nr[1]-OB*nr[2])>=0?1:-1};}
@@ -957,7 +963,7 @@ function drawScene(){
     const F=S.faces[wf].pts;
     ctx.globalAlpha=0.10+0.06*pl;poly(F,C.accent);ctx.globalAlpha=1;}
   const inWF=ei=>S.edges[ei].faces.includes(wf);
-  if(showSec&&!secShown){secShown=true;secBorn=now;if(secLesson&&MOTION){cutStart=now+DUR_SEC+250;liftStart=cutStart+CUT_END+1200;}}
+  if(showSec&&!secShown){secShown=true;secBorn=now;if(secLesson&&MOTION&&!document.body.classList.contains('demo-mode')){cutStart=now+DUR_SEC+250;liftStart=cutStart+CUT_END+1200;}}
   if(!showSec)secShown=false;
   if(showSec){
     const e=MOTION?ease((now-secBorn)/DUR_SEC):1;if(e<1)animating=true;
@@ -1515,7 +1521,7 @@ function finishLesson(){
     setTimeout(()=>{if(lesson!==tok)return;showCard({stamp:'Получилось',count:'Твоё первое сечение',title:'Это треугольник KLM',
       paras:['Плоскость прошла через три точки и разрезала куб — вот такой треугольник получился внутри.','На сайте так же, шаг за шагом, ты научишься строить любые сечения: от треугольника до шестиугольника.'],
       go:'Дальше',onGo:()=>{const f=tok.onDone;lesson=null;$('lcard').hidden=true;document.body.classList.remove('try-mode');f&&f();},alt:'',onAlt:null});
-      $('lcard-alt').hidden=true;},MOTION?3600:600);
+      $('lcard-alt').hidden=true;},MOTION?CUT_END+700:600);
     return;}
   if(lesson.placement)return finishPlacement();
   if(lesson.def.quiz)return finishQuiz();
@@ -2410,12 +2416,19 @@ const firstVisit=!lessonsDone().length&&store.get('sech-visited','')!=='1'&&stor
 store.set('sech-visited','1');
 document.querySelectorAll('[data-arrow]').forEach(b=>b.insertAdjacentHTML('beforeend',ICON_ARROW));
 route();
+// the demo of the welcome screen: the real walkthrough of a task by the trace method, driven by the scroll
+window.SECH_DEMO={start(){form.solid='cube';form.labels=solidDefLabels('cube');form.kind=null;
+    form.points=[{name:'K',kind:'edge',a:'A',b:'A1',p:1,q:1},{name:'L',kind:'edge',a:'B',b:'C',p:1,q:2},{name:'M',kind:'edge',a:'C1',b:'D1',p:1,q:1}];
+    const b=buildTask({solid:form.solid,labels:form.labels,points:form.points});if(b.error)return 0;b.title='Куб ABCDA1B1C1D1';
+    document.body.classList.add('try-mode','demo-mode');startWalk(b);return walk&&walk.solvable?walk.acts.length:0;},
+  go(k){if(walk&&walk.solvable&&k!==walk.k)walkGo(k,k>walk.k);},
+  stop(){walk=null;document.body.classList.remove('demo-mode');}};
 // the try-out of the welcome screen: a real drawing, a real (very easy) task, guided step by step
 window.SECH_TRY=onDone=>{
-  const def={title:'Первое сечение',level:0,solid:'cube',given:[['A','A1',[2,3],'K'],['A','B',[2,3],'L'],['A','D',[2,3],'M']],
-    steps:[{type:'line',pts:['K','L'],text:'Соедини K и L',hint:'Обе точки в передней грани. Нажми K, потом L.',ok:'Верно! Это первая сторона сечения.',hl:{points:['K','L']}},
-      {type:'line',pts:['L','M'],text:'Теперь L и M',hint:'Они лежат в нижней грани ABCD.',ok:'Верно! Ещё одна сторона.',hl:{points:['L','M']}},
-      {type:'line',pts:['M','K'],text:'Замкни: соедини M и K',hint:'M и K — в левой грани.',ok:'Сечение построено!',hl:{points:['M','K']}}]};
+  const def={title:'Первое сечение',level:0,solid:'cube',given:[['B1','A1',[2,3],'K'],['B1','C1',[2,3],'L'],['B1','B',[1,3],'M']],
+    steps:[{type:'line',pts:['K','L'],text:'Соедини K и L',hint:'Обе точки в верхней грани. Нажми K, потом L.',ok:'Верно! Это первая сторона сечения.',hl:{points:['K','L']}},
+      {type:'line',pts:['L','M'],text:'Теперь L и M',hint:'Они лежат в правой грани BB1C1C.',ok:'Верно! Ещё одна сторона.',hl:{points:['L','M']}},
+      {type:'line',pts:['M','K'],text:'Замкни: соедини M и K',hint:'M и K — в передней грани.',ok:'Сечение построено!',hl:{points:['M','K']}}]};
   document.body.classList.add('try-mode');
   showView('train');beginRun({i:-1,def,step:0,finished:false,secDone:false,results:[],intro:true,onDone},def.given,'#try');
 };

@@ -15,13 +15,13 @@ const WELCOME=(()=>{
       <button class="w-skip">Пропустить</button>
       <p class="w-kick"><span class="w-logo">${LOGO}</span>Тренажёр по стереометрии</p>
       <div class="w-word" aria-label="Сечения"><span class="w-half w-top">СЕЧЕНИЯ</span><span class="w-half w-bot">СЕЧЕНИЯ</span><i class="w-cut"></i><i class="w-plane"></i></div>
-      <div class="w-lead"><h2>Сечение — это след плоскости внутри фигуры</h2><p>Научим строить любые сечения. Попробуй прямо сейчас — это 30 секунд</p>
-        <button class="btn primary w-try">Попробовать</button></div>
+      <div class="w-lead"><h2>Сечение — это след плоскости внутри фигуры</h2><p>Сайт научит строить любые сечения — шаг за шагом, с объяснением каждого хода. Смотри, как это выглядит</p>
+        <button class="btn primary w-try">Показать</button></div>
       <p class="w-hint">Листай вниз<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></p>
     </div><div class="w-track"></div></div>`;
     document.body.appendChild(el);
     el.querySelector('.w-skip').onclick=finish;
-    el.querySelector('.w-try').onclick=tryIt;
+    el.querySelector('.w-try').onclick=demo;
     const top=el.querySelector('.w-top'),bot=el.querySelector('.w-bot'),cut=el.querySelector('.w-cut'),pl=el.querySelector('.w-plane'),lead=el.querySelector('.w-lead'),hint=el.querySelector('.w-hint'),kick=el.querySelector('.w-kick');
     // the cut line and the edge of the halves are the same line: compute it from the real size of the word
     const ANG=8,fit=()=>{const w=el.querySelector('.w-word'),W=w.clientWidth*1.2,H=w.clientHeight,pc=Math.min(48,W*Math.tan(ANG*Math.PI/180)/H*50);
@@ -38,17 +38,37 @@ const WELCOME=(()=>{
       hint.style.opacity=(1-win(p,0,.06)).toFixed(3);kick.style.opacity=(1-sp*.3).toFixed(3);
     });
   }
-  // 2) the try-out on the real drawing
-  function tryIt(){const e=el;el=null;e.classList.add('out');setTimeout(()=>e.remove(),300);
+  // 2) the demo: the real «разбор по шагам» of a task by the trace method; the scroll turns the steps
+  function demo(){const e=el;el=null;e.classList.add('out');setTimeout(()=>e.remove(),300);
+    const n=window.SECH_DEMO?window.SECH_DEMO.start():0;if(!n){tryIt();return;}
+    el=document.createElement('div');el.className='welcome w-demo';el.setAttribute('aria-label','Как строится сечение');
+    el.innerHTML=`<div class="w-scroll"><div class="w-stage">
+      <button class="w-skip">Пропустить</button>
+      <div class="w-tag"><b>Так сайт объясняет построение</b><span>Листай — каждый шаг появляется с объяснением</span></div>
+      <div class="w-next"><button class="btn primary w-try">Теперь попробуй сам</button></div>
+    </div><div class="w-track" style="height:${(n+1)*55}vh"></div></div>`;
+    document.body.appendChild(el);
+    el.querySelector('.w-skip').onclick=()=>{window.SECH_DEMO.stop();finish();};
+    el.querySelector('.w-try').onclick=()=>{window.SECH_DEMO.stop();tryIt();};
+    const tag=el.querySelector('.w-tag'),nx=el.querySelector('.w-next');let last=-1;
+    scrolly(el,p=>{const k=Math.min(n,Math.floor(p*(n+.999)));if(k!==last){last=k;window.SECH_DEMO.go(k);}
+      tag.style.opacity=(1-smooth(win(p,.04,.12))).toFixed(3);const e2=smooth(win(p,.9,.98));nx.style.opacity=e2.toFixed(3);nx.classList.toggle('on',e2>.6);});
+  }
+  // 3) the try-out on the real drawing
+  function tryIt(){if(el){const e=el;el=null;e.classList.add('out');setTimeout(()=>e.remove(),300);}
     if(window.SECH_TRY)window.SECH_TRY(story);else story();}
   // 3) what else the site does — big lines that appear with the scroll
   const LINES=[
-    ['Это был первый шаг из 125 уроков','Курс с нуля: от «что такое ребро» до задания 14 профильного ЕГЭ','steps'],
-    ['Застрял на домашке?','Сфотографируй задачу из учебника — сайт найдёт фигуру и покажет решение по шагам','cam'],
-    ['6000 задач','15 фигур, 7 ступеней от простого к сложному. Ошибки сами вернутся на повтор','stack'],
+    ['Курс с нуля','13 тем и 125 коротких уроков: от «что такое ребро» до задания 14 профильного ЕГЭ','steps'],
+    ['Подсказка, когда застрял','Сайт видит, на каком ты шаге, и подсказывает именно следующий ход — а не готовый ответ','hint'],
+    ['Застрял на домашке?','Сфотографируй задачу из учебника — сайт найдёт фигуру и покажет такой же разбор по шагам','cam'],
+    ['6000 задач','15 фигур, 7 ступеней: от одной параллельной до внутреннего проектирования','stack'],
+    ['Задание 14 и задание 3','Доказательство, площадь сечения, углы и расстояния — с новыми числами в каждой задаче','exam'],
+    ['Ничего не забудешь','Задачи с ошибками вернутся через 1, 3 и 7 дней, пройденные темы — на повторение','redo'],
     ['Каждый день понемногу','Цель дня, серия, альбом найденных сечений и город, который растёт вместе с тобой','city'],
   ];
   const ICON={steps:'<path d="M4 20h4v-4h4v-4h4V8h4"/><path d="M4 20V8"/>',cam:'<rect x="3" y="7" width="18" height="13" rx="3"/><circle cx="12" cy="13.5" r="3.6"/><path d="M8.5 7l1.6-2.5h3.8L15.5 7"/>',
+    hint:'<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>',exam:'<path d="M6 3h9l3 3v15H6z"/><path d="M9 12l2 2 4-4M9 17h6"/>',redo:'<path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4.5h4.5"/>',
     stack:'<path d="M12 3l8 4.5-8 4.5-8-4.5z"/><path d="M4 12l8 4.5 8-4.5"/><path d="M4 16.5l8 4.5 8-4.5"/>',city:'<path d="M3 21h18"/><path d="M5 21V10l4-3v14"/><path d="M11 21V5h5v16"/><path d="M18 21v-8l2 1.5V21"/>'};
   function story(){
     el=document.createElement('div');el.className='welcome w-story';el.setAttribute('role','dialog');el.setAttribute('aria-label','Что умеет сайт');
@@ -62,9 +82,9 @@ const WELCOME=(()=>{
     el.querySelector('.w-skip').onclick=finish;el.querySelector('.w-go').onclick=finish;
     const lines=[...el.querySelectorAll('.w-line')],end=el.querySelector('.w-end'),hint=el.querySelector('.w-hint');
     scrolly(el,p=>{
-      lines.forEach((n,i)=>{const a=i*.2,fi=smooth(win(p,a,a+.08)),fo=1-smooth(win(p,a+.17,a+.22)),o=Math.min(fi,fo);
+      lines.forEach((n,i)=>{const a=i*.118,fi=smooth(win(p,a,a+.05)),fo=1-smooth(win(p,a+.1,a+.13)),o=Math.min(fi,fo);
         n.style.opacity=o.toFixed(3);n.style.transform=`translateY(${((1-fi)*40-(1-fo)*40).toFixed(1)}px) scale(${(.96+.04*fi).toFixed(3)})`;});
-      const e=smooth(win(p,.82,.92));end.style.opacity=e.toFixed(3);end.style.transform=`translateY(${((1-e)*30).toFixed(1)}px)`;end.classList.toggle('on',e>.6);
+      const e=smooth(win(p,.86,.94));end.style.opacity=e.toFixed(3);end.style.transform=`translateY(${((1-e)*30).toFixed(1)}px)`;end.classList.toggle('on',e>.6);
       hint.style.opacity=(1-win(p,0,.05)).toFixed(3);
     });
   }
