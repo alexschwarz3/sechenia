@@ -1257,3 +1257,24 @@ p.goal-step{background:transparent!important;padding:0!important;border:none!imp
 .mine-del{flex:none;width:44px;height:44px;background:none;border:0;color:var(--muted);cursor:pointer;display:grid;place-items:center}
 .mine-del svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
 .mine-del:hover{color:var(--section)}
+
+/* ---------- альбом сечений и работа над ошибками (главная) ---------- */
+.album{display:flex;overflow-x:auto;gap:10px;scroll-snap-type:x proximity;padding:2px 0 6px;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent)}
+.album::-webkit-scrollbar{display:none}
+.alb{flex:none;width:118px;scroll-snap-align:start;background:var(--panel);border-radius:20px;padding:12px 10px 10px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:2px}
+.alb svg{width:64px;height:64px;margin-bottom:6px;overflow:visible}
+.alb polygon{fill:none;stroke:var(--muted);stroke-width:2.5;stroke-dasharray:6 5;stroke-linejoin:round;opacity:.55}
+.alb.got polygon{fill:var(--section-fill,rgba(216,30,60,.14));stroke:var(--section);stroke-dasharray:none;opacity:1;stroke-width:3.5}
+.alb.got svg{animation:alb-in .5s cubic-bezier(.3,1.5,.5,1) both}
+@keyframes alb-in{from{transform:scale(.6);opacity:0}}
+.alb.secret polygon{stroke-dasharray:2 6;stroke-linecap:round}
+.alb text{font:700 30px/1 -apple-system,system-ui,sans-serif;fill:var(--muted);text-anchor:middle;opacity:.6}
+.alb b{font-size:13px;font-weight:600;line-height:1.2;-webkit-hyphens:auto;hyphens:auto}
+.alb small{font-size:11.5px;color:var(--muted);line-height:1.2}
+.alb:not(.got) b{color:var(--muted)}
+@media (min-width:900px){.album{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));overflow:visible;-webkit-mask-image:none;mask-image:none}.alb{width:auto}}
+.redo-box p b{display:block;font-weight:600;margin-bottom:2px}
+.redo-box .review-ico{background:var(--accent-soft)}
+.redo-box .review-ico .ic{stroke:var(--accent)}
+.redo-box p{font-size:15px;line-height:1.4;color:var(--muted)}
+.redo-box p b{color:var(--ink);font-size:17px}

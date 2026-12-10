@@ -153,6 +153,7 @@ const BADGE_IC={
   target:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".8"/>',
   star:'<path d="M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.8l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/>',
   check:'<path d="M5 12.5l4.2 4.2L19 7"/>',
+  poly:'<path d="M12 3.5l8 5.8-3 9.7H7L4 9.3z"/>',
   cam:'<rect x="3" y="6" width="18" height="13" rx="3"/><circle cx="12" cy="12.5" r="3.5"/><path d="M9 6l1.5-2h3L15 6"/>',
   trace:'<path d="M4 18h11M15 18l5-1"/><path d="M4 9l16 9" /><circle cx="17.5" cy="17.5" r="1.6"/>',
   cup:'<path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4.5a2.5 2.5 0 0 0 2.6 3.5M17 6h2.5a2.5 2.5 0 0 1-2.6 3.5M12 14v3M8.5 20h7l-1-3h-5z"/>',
@@ -172,10 +173,110 @@ function seeded(str){let h=1779033703^str.length;for(let i=0;i<str.length;i++){h
 const DAILY_SOLIDS=['cube','prism','pyr4','tetra'];
 function dailyTask(){const r=seeded('sech-'+dayKey()),key=DAILY_SOLIDS[Math.floor(r()*4)],lv0=1+Math.floor(r()*2),lv=store.get('sech-aim','')==='exam'?2:lv0;return {key,lv,given:makeTask(key,lv,r)};}
 let dailyOn=null;
+
+// ---------- отклик: короткая вибрация на верный шаг, двойная — на ошибку ----------
+// Android: navigator.vibrate; iPhone (Safari 18+) его не знает, но «щёлкает» на переключателе <input switch>
+let hapLbl=null;
+function haptic(kind){
+  if(store.get('sech-haptic','1')!=='1')return;
+  if(navigator.vibrate){try{navigator.vibrate({ok:12,err:[30,60,30],done:[15,50,15,50,40]}[kind]);}catch(e){}return;}
+  if(!/iP(hone|ad|od)/.test(navigator.userAgent)&&!(navigator.maxTouchPoints>1&&/Mac/.test(navigator.userAgent)))return;
+  if(!hapLbl){hapLbl=document.createElement('label');hapLbl.setAttribute('aria-hidden','true');hapLbl.style.cssText='position:fixed;left:-200px;top:0;opacity:0;pointer-events:none';hapLbl.innerHTML='<input type="checkbox" switch tabindex="-1">';document.body.appendChild(hapLbl);}
+  const n=kind==='ok'?1:kind==='err'?2:3;
+  for(let i=0;i<n;i++)setTimeout(()=>{try{hapLbl.click();}catch(e){}},i*90);
+}
+
+// ---------- работа над ошибками: задача с ошибкой возвращается через 1, 3 и 7 дней ----------
+const REDO_DAYS=[1,3,7];
+let taskErr=false,redoOn=null,redoRun=false;
+const redoAll=()=>loadJSON('sech-redo',[]);
+const redoSet=a=>store.set('sech-redo',JSON.stringify(a.slice(0,20)));
+const dueRedo=()=>redoAll().filter(t=>t.due<=Date.now());
+function redoAfter(clean){
+  if(lesson||walk||ownTask||customSolid)return;
+  const a=redoAll(),now=Date.now();
+  if(redoOn){
+    const t=a.find(x=>x.id===redoOn);redoOn=null;
+    if(!t)return;
+    if(clean){t.box++;
+      if(t.box>=REDO_DAYS.length){redoSet(a.filter(x=>x!==t));showToast({ic:'check',t:'Ошибка побеждена',s:'Эта задача трижды решена без ошибок'});return;}
+      t.due=now+REDO_DAYS[t.box]*DAY;showToast({ic:'check',t:'Без ошибок!',s:`Задача вернётся через ${REDO_DAYS[t.box]} ${daysWord(REDO_DAYS[t.box])} — для закрепления`});}
+    else{t.box=0;t.due=now+DAY;}
+    redoSet(a);return;
+  }
+  if(clean)return;
+  const key=solidKey+JSON.stringify(st.given);
+  if(a.some(x=>x.key===key))return;
+  redoSet([{id:now.toString(36),key,solid:solidKey,given:st.given,box:0,due:now+DAY,at:now},...a]);
+}
+function startRedo(){
+  const t=dueRedo()[0];if(!t)return goLearn();
+  $('lcard').hidden=true;lesson=null;walk=null;ownTask=null;customSolid=null;presetKey='';dailyOn=null;bankCur=null;
+  history.replaceState(null,'',location.pathname+location.search);
+  solidKey=t.solid;loadTask(t.given);redoOn=t.id;redoRun=true;presetTitle='Работа над ошибками';
+  setFeedback('hint','Здесь в прошлый раз была ошибка. Реши без подсказок — и задача вернётся реже.');
+  showView('train');renderAll();
+}
+function renderRedo(){
+  const box=$('learn-redo'),a=redoAll(),due=a.filter(t=>t.due<=Date.now());
+  box.hidden=!a.length;if(!a.length)return;
+  const n=due.length;
+  if(n){$('redo-text').innerHTML=`<b>Работа над ошибками</b>${n} ${n%10===1&&n%100!==11?'задача':n%10>=2&&n%10<=4&&(n%100<10||n%100>=20)?'задачи':'задач'}, где была ошибка. Решишь чисто — вернётся через 3 дня, потом через неделю.`;}
+  else{const d=Math.max(1,Math.ceil((Math.min(...a.map(t=>t.due))-Date.now())/DAY));$('redo-text').innerHTML=`<b>Работа над ошибками</b>Следующая задача с ошибкой вернётся через ${d} ${daysWord(d)}.`;}
+  $('redo-go').hidden=!n;$('redo-go').onclick=startRedo;
+}
+
+// ---------- альбом сечений: каждая новая форма сечения ложится в коллекцию ----------
+const ALBUM=[
+  {k:'tri',t:'Треугольник',s:[[50,10],[90,85],[10,85]]},
+  {k:'quad',t:'Четырёх00adугольник',s:[[20,15],[85,30],[75,85],[10,70]]},
+  {k:'trap',t:'Трапеция',s:[[30,20],[70,20],[92,80],[8,80]]},
+  {k:'par',t:'Параллелограмм',s:[[30,20],[95,20],[70,80],[5,80]]},
+  {k:'rect',t:'Прямоугольник',s:[[5,25],[95,25],[95,75],[5,75]]},
+  {k:'rhomb',t:'Ромб',s:[[50,5],[88,50],[50,95],[12,50]]},
+  {k:'pent',t:'Пятиугольник',s:[[50,8],[92,40],[76,90],[24,90],[8,40]]},
+  {k:'hex',t:'Шестиугольник',s:[[28,12],[78,18],[95,52],[72,88],[22,82],[5,48]]},
+  {k:'tri-eq',t:'Правильный треугольник',s:[[50,8],[93,83],[7,83]],secret:1},
+  {k:'square',t:'Квадрат',s:[[15,15],[85,15],[85,85],[15,85]],secret:1},
+  {k:'hex-reg',t:'Правильный шестиугольник',s:[[27,10],[73,10],[96,50],[73,90],[27,90],[4,50]],secret:1},
+];
+function sectionKind(P){
+  const n=P.length,E=(i)=>sub(P[(i+1)%n],P[i]),L=P.map((p,i)=>len(E(i))),eq=(a,b)=>Math.abs(a-b)<1e-4*Math.max(1,a,b);
+  const par=(i,j)=>len(cross(norm(E(i)),norm(E(j))))<1e-4,allEq=L.every(l=>eq(l,L[0]));
+  if(n===3)return allEq?'tri-eq':'tri';
+  if(n===4){const a=par(0,2),b=par(1,3);
+    if(a&&b){const right=Math.abs(dot(norm(E(0)),norm(E(1))))<1e-4;return right&&allEq?'square':right?'rect':allEq?'rhomb':'par';}
+    return a||b?'trap':'quad';}
+  if(n===5)return 'pent';
+  if(n===6)return allEq&&eq(len(sub(P[0],P[3])),2*L[0])&&eq(len(sub(P[1],P[4])),2*L[0])?'hex-reg':'hex';
+  return null;
+}
+// the real shape, flat: in the plane of the section, fitted into 100×100
+function sectionFlat(P){
+  const c=mul(P.reduce((s,p)=>add(s,p),[0,0,0]),1/P.length),n=norm(cross(sub(P[1],P[0]),sub(P[2],P[0]))),u=norm(sub(P[0],c)),v=cross(n,u);
+  const q=P.map(p=>[dot(sub(p,c),u),dot(sub(p,c),v)]),xs=q.map(p=>p[0]),ys=q.map(p=>p[1]);
+  const x0=Math.min(...xs),y0=Math.min(...ys),k=86/Math.max(Math.max(...xs)-x0,Math.max(...ys)-y0,1e-9);
+  const ox=(100-(Math.max(...xs)-x0)*k)/2,oy=(100-(Math.max(...ys)-y0)*k)/2;
+  return q.map(p=>[Math.round(ox+(p[0]-x0)*k),Math.round(oy+(p[1]-y0)*k)]);
+}
+function albumAdd(){
+  const k=sectionKind(st.truth);if(!k)return;
+  const al=loadJSON('sech-album',{});if(al[k])return;
+  al[k]={s:sectionFlat(st.truth),solid:st.solid.key||solidKey,at:Date.now()};store.set('sech-album',JSON.stringify(al));
+  const it=ALBUM.find(x=>x.k===k);
+  setTimeout(()=>showToast({ic:'poly',t:`Новое в альбоме: ${it.t.toLowerCase()}`,s:`${Object.keys(al).length} из ${ALBUM.length} форм сечений собрано`}),900);
+}
+function renderAlbum(){
+  const al=loadJSON('sech-album',{}),got=ALBUM.filter(x=>al[x.k]).length;
+  $('album-count').textContent=`${got} из ${ALBUM.length}`;
+  const pts=s=>s.map(p=>p.join(',')).join(' ');
+  $('album').innerHTML=[...ALBUM.filter(x=>al[x.k]),...ALBUM.filter(x=>!al[x.k])].map(x=>{const g=al[x.k];
+    return `<div class="alb${g?' got':''}${x.secret&&!g?' secret':''}"><svg viewBox="0 0 100 100" aria-hidden="true"><polygon points="${pts(g?g.s:x.s)}"/>${x.secret&&!g?'<text x="50" y="62">?</text>':''}</svg><b>${x.secret&&!g?'Секрет':x.t}</b><small>${g?(SOLID_NAMES[g.solid]||'найдено'):x.secret?'редкое сечение':'ещё не найдено'}</small></div>`;}).join('');
+}
 // ---------- task lifecycle ----------
 function loadTask(given){
   st=newState(customSolid||SOLIDS[solidKey],given);
-  sel=null;undo=[];stepsDone=0;hintHL=null;solved=false;revealed=false;bankHelp=false;
+  sel=null;undo=[];stepsDone=0;hintHL=null;solved=false;revealed=false;bankHelp=false;taskErr=false;
   setView0();zoom=1;fitSc=null;labels={};extBorn={};secShown=false;
   setFeedback('',mode==='guide'?'':'Строй сечение сам. Когда найдёшь все вершины, оно закрасится.');
   recompute();renderAll();
@@ -225,12 +326,13 @@ function bankSolved(){
 }
 let bankHelp=false;
 function newTask(){
-  dailyOn=null;customSolid=null;ownTask=null;presetKey='';presetTitle='';
+  redoOn=null;redoRun=false;dailyOn=null;customSolid=null;ownTask=null;presetKey='';presetTitle='';
   const r=bankPick();
   if(r){bankCur=r;solidKey=r[0];loadTask(bankDecode(r));}
   else{bankCur=null;if(bankSolid!=='any')solidKey=bankSolid;loadTask(makeTask(solidKey,Math.min(2,Math.floor((stage-1)/2))));}
 }
 function loadPreset(key){
+  redoOn=null;redoRun=false;
   const pr=PRESETS[key];if(!pr)return newTask();
   bankCur=null;
   presetKey=key;presetTitle=pr.title;solidKey=pr.solid;customSolid=null;
@@ -264,7 +366,7 @@ function recompute(){
   }
   if(isSolved(st)){
     expected=null;totalSteps=stepsDone;
-    if(!solved){solved=true;bankSolved();if(!revealed){solvedCount++;store.set('sech-solved',solvedCount);addActivity(dailyOn===dayKey()?'daily':ownTask?'own':'task');}if(ownTask&&ownTask.ownId)mineDone(ownTask.ownId);}
+    if(!solved){solved=true;bankSolved();if(!revealed){solvedCount++;store.set('sech-solved',solvedCount);addActivity(dailyOn===dayKey()?'daily':ownTask?'own':'task');}if(ownTask&&ownTask.ownId)mineDone(ownTask.ownId);redoAfter(!revealed&&!bankHelp&&!taskErr);}
   }else{
     expected=nextAction(st);
     autoExtendExpected();
@@ -274,13 +376,13 @@ function recompute(){
 
 // ---------- building with feedback ----------
 let fb={kind:'',text:''};
-function setFeedback(kind,text){fb={kind,text};if(kind==='err'||kind==='warn')fxStart('err');else if(kind==='ok')fxStart('ok');}
+function setFeedback(kind,text){fb={kind,text};if((kind==='err'||kind==='warn')&&!lesson)taskErr=true;if(kind==='err'||kind==='warn')fxStart('err');else if(kind==='ok')fxStart('ok');}
 // feedback right where the student builds: a green tick pops at the new point or line,
 // a wrong line flashes red, shivers and melts away (nothing flashes over the whole drawing)
 let fx=null,lastTap=null,errSeg=null;
 function fxStart(k){const now=performance.now(),tap=lastTap&&now-lastTap.t<1500?lastTap:null;
   fx={k,at:now,tap,seg:k==='err'?errSeg:null};errSeg=null;
-  if(k==='err'&&navigator.vibrate)try{navigator.vibrate(35);}catch(e){}
+  haptic(k==='err'?'err':solved?'done':'ok');
   if(typeof draw==='function')draw();}
 // a short coloured flash over the drawing: green for a right step, red for a mistake
 function flash(){}
@@ -324,6 +426,7 @@ function build(fn,byMe){
   else if(st.ext.length>snap.ext.length)setFeedback(strict()?'warn':'',res.msg+(strict()?' Но сейчас это ребро не помогает. Продлевать стоит ребро, которое лежит в одной плоскости с уже построенной прямой сечения.':''));
   else setFeedback('warn',res.msg+' Но к сечению это не приближает: построение не лежит в его плоскости.');
   recompute();
+  if(!revealed&&!walk&&isSolved(st))albumAdd();
   if(lesson&&lessonCheck('build'))return true;
   if(solved&&!lesson)setFeedback('ok',`Сечение — ${polyTitle()}.`);
   renderAll();return true;
@@ -1055,10 +1158,11 @@ $('btn-step').onclick=()=>{
   if(build(()=>runAction(st,a),true)&&!solved){setFeedback('ok','Сделано за тебя. '+narrate(a.why));renderAll();}
 };
 $('btn-reset').onclick=()=>{closeMore();if(lesson)return lesson.placement?startPlacement():lesson.review?startReview():startLesson(lesson.i,false);loadTask(st.given);setFeedback('','Чертёж очищен, задача та же.');renderPanel();};
-$('btn-answer').onclick=()=>{closeMore();revealed=true;if(!solved)bankSolved();solved=true;expected=null;setFeedback('','');renderAll();};
+$('btn-answer').onclick=()=>{closeMore();revealed=true;if(!solved){bankSolved();if(!lesson)redoAfter(false);}solved=true;expected=null;setFeedback('','');renderAll();};
 $('btn-next').onclick=()=>{
   if(lesson){if(lesson.i<0)return goLearn();const n=lesson.i+1;if(n<LESSONS.length)startLesson(n);else goLearn();}
   else if(ownTask){ownTask=null;customSolid=null;location.hash='solve';}
+  else if(redoRun&&dueRedo().length)startRedo();
   else newTask();
   if(document.activeElement)document.activeElement.blur();
 };
@@ -1143,6 +1247,7 @@ $('btn-settings').onclick=e=>{e.stopPropagation();renderSettings();setPanel.hidd
 document.addEventListener('click',e=>{if(!setPanel.hidden&&!setPanel.contains(e.target)&&!$('btn-settings').contains(e.target)){setPanel.hidden=true;$('btn-settings').setAttribute('aria-expanded','false');}});
 $('set-close').onclick=()=>{setPanel.hidden=true;};
 const bindCheck=(id,key)=>$(id).onchange=e=>{cfg[key]=e.target.checked;saveCfg();renderAll();};
+$('set-haptic').checked=store.get('sech-haptic','1')==='1';$('set-haptic').onchange=e=>{store.set('sech-haptic',e.target.checked?'1':'0');if(e.target.checked)haptic('ok');};
 bindCheck('set-autopts','autoPts');bindCheck('set-autoext','autoExt');bindCheck('set-invy','invY');bindCheck('set-big','bigLabels');
 $('set-grid').onchange=e=>{cfg.grid=e.target.checked;saveCfg();applyGrid();};
 $('set-sens').oninput=e=>{cfg.sens=+e.target.value;saveCfg();renderSettings();};
@@ -1358,6 +1463,7 @@ function scheduleReview(i,ok){
 }
 const dueReviews=()=>LESSONS.map((l,i)=>i).filter(i=>LESSONS[i].review&&prog[i]&&prog[i].due!=null&&prog[i].due<=Date.now());
 function beginRun(run,given,hash){
+  redoOn=null;redoRun=false;
   walk=null;customSolid=null;ownTask=null;
   lesson=run;bankCur=null;solidKey=run.def.solid;presetKey='';presetTitle='';
   loadTask(given.map(g=>givenOf(SOLIDS[run.def.solid],g)));
@@ -1566,6 +1672,7 @@ function renderLearn(){
   $('badges-count').textContent=`${got} из ${BADGES.length}`;
   $('badges').innerHTML=BADGES.map(b=>`<div class="badge${badges[b.id]?' got':''}" title="${esc(b.sub)}"><span class="badge-ic">${badgeSvg(b.ic)}${b.n?`<em>${b.n}</em>`:''}</span><b>${esc(b.title)}</b><small>${esc(badges[b.id]?'получено':b.sub)}</small></div>`).join('');
   $('learn-practice').onclick=goPractice;
+  renderRedo();renderAlbum();
   // spaced review
   const due=dueReviews(),planned=LESSONS.map((l,i)=>prog[i]&&prog[i].due).filter(Boolean);
   const box=$('learn-review');
@@ -1665,6 +1772,7 @@ function walkActions(st0){
   return acts;
 }
 function startWalk(b){
+  redoOn=null;redoRun=false;
   walk={title:b.title||b.solid.def.title,solid:b.solid,given:b.st.given,acts:b.solvable?walkActions(b.st):null,k:0,turned:b.turned};
   walk.solvable=!!walk.acts;
   lesson=null;customSolid=null;
@@ -2122,6 +2230,7 @@ function showView(v){
 }
 function goLearn(){$('lcard').hidden=true;lesson=null;walk=null;ownTask=null;history.replaceState(null,'','#learn');showView('learn');}
 function startDaily(){
+  redoOn=null;redoRun=false;
   $('lcard').hidden=true;lesson=null;walk=null;ownTask=null;customSolid=null;presetKey='';
   history.replaceState(null,'',location.pathname+location.search);
   const d=dailyTask();bankCur=null;solidKey=d.key;loadTask(d.given);dailyOn=dayKey();presetTitle='Задача дня';

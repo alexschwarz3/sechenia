@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
-<link rel="stylesheet" href="css/style.css?v=121">
+<link rel="stylesheet" href="css/style.css?v=122">
 </head>
 <body>
 <div class="onb" id="onb" hidden role="dialog" aria-modal="true" aria-labelledby="onb-title">
@@ -55,6 +55,7 @@
     </section>
     <section><h3>Вид</h3>
       <div class="chips"><button class="chip" data-theme-opt="system">Как в системе</button><button class="chip" data-theme-opt="light">Светлая</button><button class="chip" data-theme-opt="dark">Тёмная</button></div>
+      <label class="set-row"><span><b>Вибрация</b><small>Лёгкий щелчок на верный шаг, двойной — на ошибку.</small></span><input type="checkbox" id="set-haptic"></label>
       <label class="set-row"><span><b>Клетка на чертеже</b></span><input type="checkbox" id="set-grid"></label>
       <label class="set-row"><span><b>Крупные подписи вершин</b></span><input type="checkbox" id="set-big"></label>
     </section>
@@ -114,6 +115,12 @@
     <button class="btn" id="exam-go">Задача уровня ЕГЭ</button>
   </div>
 
+  <div class="review-box redo-box" id="learn-redo" hidden>
+    <span class="review-ico" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4.5h4.5"/><path d="M9.5 12.2l2 2 3.5-4"/></svg></span>
+    <p id="redo-text"></p>
+    <button class="btn primary" id="redo-go">Решить</button>
+  </div>
+
   <div class="review-box" id="learn-review" hidden>
     <span class="review-ico" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 8a7.5 7.5 0 0 0-13.4 1M5 16a7.5 7.5 0 0 0 13.4-1"/><path d="M19 3.5V8h-4.5M5 20.5V16h4.5"/></svg></span>
     <p id="review-text"></p>
@@ -144,6 +151,9 @@
 
   <h2 class="sec-title">Достижения <small id="badges-count"></small></h2>
   <div class="badges" id="badges"></div>
+
+  <h2 class="sec-title">Альбом сечений <small id="album-count"></small></h2>
+  <div class="album" id="album"></div>
 
   <h2 class="sec-title">Твой путь</h2>
   <div class="topics" id="learn-list"></div>
@@ -357,16 +367,16 @@
 </section>
 </main>
 
-<script src="js/lessons.js?v=121"></script>
-<script src="js/drills.js?v=121"></script>
-<script src="js/bank.js?v=121"></script>
-<script src="js/core.js?v=121"></script>
-<script src="js/calc.js?v=121"></script>
-<script src="js/look.js?v=121"></script>
-<script src="js/city.js?v=121"></script>
-<script src="js/parse.js?v=121"></script>
-<script src="js/ocr.js?v=121"></script>
-<script src="js/app.js?v=121"></script>
+<script src="js/lessons.js?v=122"></script>
+<script src="js/drills.js?v=122"></script>
+<script src="js/bank.js?v=122"></script>
+<script src="js/core.js?v=122"></script>
+<script src="js/calc.js?v=122"></script>
+<script src="js/look.js?v=122"></script>
+<script src="js/city.js?v=122"></script>
+<script src="js/parse.js?v=122"></script>
+<script src="js/ocr.js?v=122"></script>
+<script src="js/app.js?v=122"></script>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 </body>
 </html>
