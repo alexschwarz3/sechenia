@@ -29,7 +29,8 @@ let fitSc=null,fitCy=0,fitW=0,fitH=0,fitAnim=false,fitAx=0,fitAy=0;
 // construction animations: lines draw themselves, points pop, the section fills in
 const MOTION=!window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const DUR_LINE=200,DUR_PT=150,DUR_SEC=650;
-let extBorn={},secShown=false,secBorn=0,cutStart=-1e9,cutView=null;
+let extBorn={},secShown=false,secBorn=0,cutStart=-1e9,cutView=null,liftStart=-1e9;
+const LIFT=+new URLSearchParams(location.search).get('lift')||0;
 let cutUp={at:null,v:1};
 // the cut, in calm steps (ms): the section glows, the construction lines fade, the upper piece
 // lifts off along the plane and shows the cut face, floats, settles back, the lines return
@@ -815,6 +816,41 @@ function drawScene(){
   const c0=ob(rot(add(S.center,[fitAx,fitAy,0]))),mx=c0[0],my=c0[1],cyS=fitCy;
   const P=p=>{const r=ob(rot(p));return [W/2+(r[0]-mx)*sc,cyS-(r[1]-my)*sc];};
   const seg=(a,b)=>{ctx.beginPath();ctx.moveTo(...P(a));ctx.lineTo(...P(b));ctx.stroke();};
+  // prototype «вынуть сечение» (?lift=1 — лицом к тебе по центру, ?lift=2 — выезжает вверх из фигуры)
+  const drawLift=now=>{if(LIFT&&scenePass!==3&&st.truth&&(solved||revealed)){const t=now-liftStart,T1=500,T2=1900,T3=2400;
+    if(t>=0&&t<T3){requestAnimationFrame(()=>draw());
+      const eo=x=>1-Math.pow(1-Math.min(1,Math.max(0,x)),3),ei=x=>Math.pow(Math.min(1,Math.max(0,x)),3);
+      const k=t<T1?eo(t/T1):t<T2?1:1-ei((t-T2)/(T3-T2));
+      const A=st.truth.map(P),ca=A.reduce((m,p)=>[m[0]+p[0]/A.length,m[1]+p[1]/A.length],[0,0]);
+      // the true shape, in the same scale as the drawing, turned to start where the drawn one starts
+      const Q=st.truth,c3=mul(Q.reduce((m,p)=>add(m,p),[0,0,0]),1/Q.length),n3=norm(cross(sub(Q[1],Q[0]),sub(Q[2],Q[0]))),u=norm(sub(Q[0],c3)),v=cross(n3,u);
+      let F=Q.map(p=>[dot(sub(p,c3),u)*sc,-dot(sub(p,c3),v)*sc]);
+      const area=pp=>pp.reduce((m,p,i)=>{const q=pp[(i+1)%pp.length];return m+p[0]*q[1]-q[0]*p[1];},0);
+      if(Math.sign(area(F))!==Math.sign(area(A.map(p=>[p[0]-ca[0],p[1]-ca[1]]))))F=F.map(p=>[p[0],-p[1]]);
+      const a0=Math.atan2(A[0][1]-ca[1],A[0][0]-ca[0]),f0=Math.atan2(F[0][1],F[0][0]),r=a0-f0;
+      F=F.map(p=>[p[0]*Math.cos(r)-p[1]*Math.sin(r),p[0]*Math.sin(r)+p[1]*Math.cos(r)]);
+      const fx0=Math.min(...F.map(p=>p[0])),fx1=Math.max(...F.map(p=>p[0])),fy0=Math.min(...F.map(p=>p[1])),fy1=Math.max(...F.map(p=>p[1]));
+      const fit=Math.min(1,W*0.7/(fx1-fx0),H*(LIFT===2?0.32:0.5)/(fy1-fy0));
+      const tc=LIFT===2?[W/2,Math.max(70+(fy1-fy0)*fit/2,Math.min(...A.map(p=>p[1]))-(fy1-fy0)*fit/2-30)]:[W/2,H*0.42];
+      const B=F.map(p=>[tc[0]+p[0]*fit,tc[1]+p[1]*fit]);
+      // lift 2 first rises keeping its drawn look, then lies flat; lift 1 turns straight to you
+      const rise=LIFT===2?eo(Math.min(1,k*1.6)):k,flat=LIFT===2?eo(Math.max(0,k*1.6-.6)):k;
+      const up=LIFT===2?(tc[1]-ca[1])*rise:0;
+      const cur=A.map((p,i)=>{const q=[p[0],p[1]+up];return [q[0]+(B[i][0]-q[0])*flat,q[1]+(B[i][1]-q[1])*flat];});
+      ctx.save();
+      if(LIFT===1){ctx.globalAlpha=.78*k;ctx.fillStyle=C.paper;ctx.fillRect(0,0,W,H);ctx.globalAlpha=1;}
+      else{ctx.globalAlpha=.6*k;ctx.strokeStyle=C.section;ctx.setLineDash([5,5]);ctx.lineWidth=1.4;ctx.beginPath();A.forEach((p,i)=>i?ctx.lineTo(...p):ctx.moveTo(...p));ctx.closePath();ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1;}
+      ctx.shadowColor='rgba(0,0,0,.18)';ctx.shadowBlur=24*k;ctx.shadowOffsetY=10*k;
+      ctx.beginPath();cur.forEach((p,i)=>i?ctx.lineTo(...p):ctx.moveTo(...p));ctx.closePath();
+      ctx.fillStyle=C.paper;ctx.fill();ctx.shadowColor='transparent';ctx.fillStyle=C.sfill;ctx.fill();ctx.strokeStyle=C.section;ctx.lineWidth=2.6;ctx.lineJoin='round';ctx.stroke();
+      // names of its vertices ride along
+      const names=Q.map(q=>{const i=findPoint(st,q);return i>=0?fmt(st.points[i].name):'';});
+      ctx.font='italic 600 15px "Times New Roman",Georgia,serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=C.section;
+      const cc=cur.reduce((m,p)=>[m[0]+p[0]/cur.length,m[1]+p[1]/cur.length],[0,0]);
+      cur.forEach((p,i)=>{const dx=p[0]-cc[0],dy=p[1]-cc[1],d=Math.hypot(dx,dy)||1;ctx.fillText(names[i],p[0]+dx/d*15,p[1]+dy/d*15);});
+      if(k>.5){ctx.globalAlpha=(k-.5)*2;ctx.font='600 15px -apple-system,system-ui,sans-serif';ctx.fillStyle=C.ink;
+        ctx.fillText(`Настоящая форма: ${polyTitle()}`,W/2,Math.max(...cur.map(p=>p[1]))+38);}
+      ctx.restore();}}};
   const poly=(pts,fill,stroke,lw)=>{ctx.beginPath();pts.forEach((p,i)=>{const q=P(p);i?ctx.lineTo(...q):ctx.moveTo(...q);});ctx.closePath();if(fill){ctx.fillStyle=fill;ctx.fill();}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=lw;ctx.stroke();}};
   const faceVis=S.faces.map(f=>{const n=rot(f.n);return n[0]*OB+n[1]*OB+n[2]>0;});
   const edgeVis=S.edges.map(e=>e.faces.some(fi=>faceVis[fi]));
@@ -873,6 +909,7 @@ function drawScene(){
     if(ca>0.05){const top=halves.flatMap(h=>h.parts.filter(q=>q.cap&&vis(q.n)));
       for(const q of top){ctx.globalAlpha=0.18*ca;poly(q.pts,'#fff');ctx.globalAlpha=1;}}
     screenLines=[];screenPts=[];screenCands=[];cands=[];
+    drawLift(performance.now());
     if(scenePass===2)draw();return;
    }}
   // glass faces: every face lit by its own angle to the light, far faces first. The back ones show
@@ -999,6 +1036,7 @@ function drawScene(){
   if(wf>=0&&expected.type==='cross'){
     const r=lineInter(st.lines[expected.args[0]],st.lines[expected.args[1]]);
     if(r.type==='point'){const s=P(r.p);ctx.beginPath();ctx.arc(s[0],s[1],9+6*pl,0,Math.PI*2);ctx.setLineDash([4,4]);ctx.strokeStyle=C.accent;ctx.lineWidth=2;ctx.globalAlpha=0.4+0.6*(1-pl);ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1;}}
+  drawLift(now);
   // a mistake: the attempted line shows grey and dashed for a moment and fades (red belongs to the section only);
   // a right step needs nothing extra — the new line draws itself, the new point settles
   if(fx&&scenePass!==3&&fx.k==='err'&&fx.seg){const t=now-fx.at;
@@ -1157,7 +1195,7 @@ $('btn-next').onclick=()=>{
 };
 $('btn-exit').onclick=()=>{closeMore();goLearn();};
 $('btn-x').onclick=()=>{closeMore();goLearn();};
-$('btn-cut').onclick=()=>{cutStart=performance.now();draw();};
+$('btn-cut').onclick=()=>{if(LIFT)liftStart=performance.now();else cutStart=performance.now();draw();};
 $('btn-home').onclick=()=>{closeMore();goLearn();};
 $('btn-photo-q').onclick=()=>{closeMore();location.hash='solve';};
 $('btn-demo').onclick=()=>{
