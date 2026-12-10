@@ -1397,3 +1397,14 @@ body:has(#settings:not([hidden])) .site-snow,body:has(#onb:not([hidden])) .site-
   .learn .sec-title{font-size:24px!important}
   body:not(.in-train) #nav-seg button,body:not(.in-train) #btn-settings{font-size:17px!important;padding:14px 16px!important}
 }
+/* очень большие мониторы: в задаче и уроке панели шире, текст крупнее (без масштаба страницы — он ломает чертёж) */
+@media (min-width:1900px){
+  .trainer{grid-template-columns:minmax(0,1fr) 420px!important;gap:20px!important}
+  .goal-text{font-size:22px!important}.goal-step{font-size:16px!important}.goal-fb{font-size:17px!important}
+  .goal-actions .btn{font-size:16px!important;min-height:44px}
+  aside.panel{font-size:17px}
+  .slide-inner{max-width:760px!important}
+  .slide-title{font-size:30px!important}.slide-text{font-size:19px!important}
+  .top .seg button,.top .btn{font-size:16px!important}
+}
+@media (min-width:1900px){.slide-text p,.slide-text li{font-size:19px!important;line-height:1.5}}
