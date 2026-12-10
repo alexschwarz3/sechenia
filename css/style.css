@@ -1427,6 +1427,7 @@ body:has(#settings:not([hidden])) .site-snow,body:has(#onb:not([hidden])) .site-
   html body.in-train:not(.x) .sheet>.lessonbar{position:absolute!important;top:0;left:0;right:300px;z-index:21}
   html body.in-train:not(.x) .sheet>.choice-list{position:absolute!important;left:8px;right:308px;bottom:8px;z-index:15;display:grid;grid-template-columns:1fr 1fr;gap:6px}
   html body.in-train:not(.x) .sheet>.view-ctl{right:308px!important;left:auto!important;bottom:8px!important;top:auto!important}
-  html body.in-train:not(.x) .sheet>.slide{right:300px!important}
+  html body.in-train:not(.x) .sheet>.slide{right:0!important;z-index:30}
 }
 @media (orientation:landscape) and (max-height:500px){html body.in-train:not(.x) #btn-home{display:inline-flex!important}}
+#mode-seg button{white-space:nowrap}#mode-seg{flex:none}
