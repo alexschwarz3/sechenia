@@ -6,6 +6,7 @@ const WELCOME=(()=>{
 
   const qs=new URLSearchParams(location.search),reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),win=(v,a,b)=>clamp((v-a)/(b-a),0,1),smooth=t=>t*t*(3-2*t);
+  const sm=t=>t*t*(3-2*t);
   let el=null,done=null;
   const LOGO='<svg viewBox="0 0 100 100" aria-hidden="true"><polygon points="50,14 17.1,33 17.1,71 50,90 82.9,71 82.9,33" fill="none" stroke="currentColor" stroke-width="8" stroke-linejoin="round"/><polygon points="50,14 82.9,33 50,52" fill="#f26b3a"/><path d="M17.1,33 50,52 50,90" fill="none" stroke="currentColor" stroke-width="8" stroke-linejoin="round"/></svg>';
   function scrolly(root,onP){const sc=root.querySelector('.w-scroll'),f=()=>{const m=sc.scrollHeight-sc.clientHeight;onP(m>0?clamp(sc.scrollTop/m,0,1):1);};sc.addEventListener('scroll',f,{passive:true});addEventListener('resize',f);f();if(reduce)onP(1);}
@@ -55,7 +56,7 @@ const WELCOME=(()=>{
     scrolly(me,p=>ctl.set(p));
   }
   // 3) the demo: the real «разбор по шагам» of a task by the trace method; the scroll turns the steps
-  function demo(){const e=el;el=null;e.classList.add('out');setTimeout(()=>e.remove(),300);
+  function demo(){const e=el;el=null;if(e){e.classList.add("out");setTimeout(()=>e.remove(),300);}
     const n=window.SECH_DEMO?window.SECH_DEMO.start():0;if(!n){tryIt();return;}
     el=document.createElement('div');el.className='welcome w-demo';el.setAttribute('aria-label','Как строится сечение');
     el.innerHTML=`<div class="w-scroll"><div class="w-stage">
@@ -73,39 +74,109 @@ const WELCOME=(()=>{
   // 3) the try-out on the real drawing
   function tryIt(){if(el){const e=el;el=null;e.classList.add('out');setTimeout(()=>e.remove(),300);}
     if(window.SECH_TRY)window.SECH_TRY(story);else story();}
-  // 3) what else the site does — big lines that appear with the scroll
-  const LINES=[
-    ['Курс с нуля','13 тем и 125 коротких уроков: от «что такое ребро» до задания 14 профильного ЕГЭ','steps'],
-    ['Подсказка, когда застрял','Сайт видит, на каком ты шаге, и подсказывает именно следующий ход — а не готовый ответ','hint'],
-    ['Застрял на домашке?','Сфотографируй задачу из учебника — сайт найдёт фигуру и покажет такой же разбор по шагам','cam'],
-    ['6000 задач','15 фигур, 7 ступеней: от одной параллельной до внутреннего проектирования','stack'],
-    ['Задание 14 и задание 3','Доказательство, площадь сечения, углы и расстояния — с новыми числами в каждой задаче','exam'],
-    ['Ничего не забудешь','Задачи с ошибками вернутся через 1, 3 и 7 дней, пройденные темы — на повторение','redo'],
-    ['Каждый день понемногу','Цель дня, серия, альбом найденных сечений и город, который растёт вместе с тобой','city'],
+  // 4) what the site does — chapters; each has a small live scene drawn by the site itself (no screenshots), driven by the scroll
+  const svgOf=(key,t,size)=>typeof SOLIDLOOK!=='undefined'?SOLIDLOOK.svg(key,t,size):'';
+  const solidOf=k=>typeof SOLIDLOOK!=='undefined'?SOLIDLOOK.themeSolid(k):'cube';
+  const MT=s=>typeof MATHTEXT!=='undefined'?MATHTEXT.html(s):s;
+  // a cube drawn as on the site (front face straight, the depth at an angle)
+  const CUBE={A:[40,196],B:[168,196],C:[222,146],D:[94,146],A1:[40,68],B1:[168,68],C1:[222,18],D1:[94,18]};
+  const seg=(a,b,cls)=>`<path class="${cls||''}" d="M${CUBE[a]}L${CUBE[b]}"/>`;
+  const cubeSvg=extra=>`<svg class="wc-cube" viewBox="0 0 262 226" aria-hidden="true"><g class="wc-hid">${seg('A','D')+seg('D','C')+seg('D','D1')}</g>
+    <g class="wc-ink">${['AB','BC','AA1','BB1','CC1','A1B1','B1C1','C1D1','D1A1'].map(e=>{const m=e.match(/[A-D]1?/g);return seg(m[0],m[1]);}).join('')}</g>${extra||''}
+    <g class="wc-lab">${Object.entries(CUBE).map(([k,[x,y]])=>`<text x="${x+(x<100?-14:10)}" y="${y+(y>150?18:-6)}">${k[0]}${k[1]?'<tspan dy="4" font-size="10">1</tspan>':''}</text>`).join('')}</g></svg>`;
+  const lerp2=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
+  const CH=[
+    {k:'Курс',h:'Курс с нуля до ЕГЭ',t:'13 тем и 125 коротких уроков по 3–5 минут. Каждая тема — своя фигура: пройденное закрашивается сечением',
+     build(v){const L=typeof LEVELS!=='undefined'?LEVELS:[];
+       v.innerHTML=`<div class="wc-course">${[0,1,2,3,4].map(k=>`<div class="wc-row"><span class="wc-fig" data-k="${k}"></span><span class="wc-tt"><b>Тема ${k+1}</b>${(L[k]||{}).title||''}</span><i class="wc-bar"><i></i></i></div>`).join('')}<p class="wc-more">и ещё 8 тем — до задания 14</p></div>`;
+       const figs=[...v.querySelectorAll('.wc-fig')],bars=[...v.querySelectorAll('.wc-bar i')],last=[];
+       return a=>figs.forEach((f,k)=>{const t=Math.round(clamp(a*5.4-k,0,1)*25)/25;if(last[k]!==t){last[k]=t;f.innerHTML=svgOf(solidOf(k),t,52);bars[k].style.width=(t*100)+'%';f.parentNode.classList.toggle('wc-done',t>=1);}});}},
+    {k:'Урок',h:'Строишь сам, а сайт подсказывает',t:'Нажимаешь на точки — проводишь прямые. Застрял — подсказка ровно про твой шаг, а не готовый ответ',
+     build(v){const K=lerp2(CUBE.A,CUBE.A1,.5),L=lerp2(CUBE.A,CUBE.B,.5),M=lerp2(CUBE.B,CUBE.B1,.5);
+       v.innerHTML=`<div class="wc-lesson">${cubeSvg(`<path class="wc-sec wc-kl" d="M${K}L${L}"/><path class="wc-sec wc-lm" d="M${L}L${M}"/><path class="wc-sec wc-mk" d="M${M}L${K}"/>
+         <polygon class="wc-fill" points="${K} ${L} ${M}"/><circle class="wc-tap" r="14"/>${[['K',K],['L',L],['M',M]].map(([n,p])=>`<circle class="wc-pt" cx="${p[0]}" cy="${p[1]}" r="5"/><text class="wc-pn" x="${p[0]+(n==='K'?-18:8)}" y="${p[1]+(n==='L'?20:-8)}">${n}</text>`).join('')}`)}
+         <div class="wc-hint"><b>Подсказка</b>K и L лежат в одной грани — передней. Соедини их</div><div class="wc-ok">Верно! Это первая сторона</div></div>`;
+       const kl=v.querySelector('.wc-kl'),lm=v.querySelector('.wc-lm'),mk=v.querySelector('.wc-mk'),fill=v.querySelector('.wc-fill'),tap=v.querySelector('.wc-tap'),hint=v.querySelector('.wc-hint'),ok=v.querySelector('.wc-ok');
+       [kl,lm,mk].forEach(p=>{const n=p.getTotalLength?p.getTotalLength()||200:200;p.style.strokeDasharray=n;p._n=n;});
+       return a=>{const h=sm(win(a,.08,.2))*(1-sm(win(a,.5,.58))),d1=sm(win(a,.3,.45)),d2=sm(win(a,.6,.7)),d3=sm(win(a,.72,.82));
+         hint.style.opacity=h;hint.style.transform=`translateY(${(1-h)*14}px)`;
+         kl.style.strokeDashoffset=kl._n*(1-d1);lm.style.strokeDashoffset=lm._n*(1-d2);mk.style.strokeDashoffset=mk._n*(1-d3);
+         fill.style.opacity=sm(win(a,.82,.92))*.9;const o=win(a,.42,.48)*(1-win(a,.6,.66));ok.style.opacity=o;
+         const tp=a<.3?K:a<.6?L:M,ta=(a<.3?win(a,.22,.3):a<.6?win(a,.52,.6):win(a,.64,.72));tap.setAttribute('cx',tp[0]);tap.setAttribute('cy',tp[1]);tap.style.opacity=(Math.sin(Math.PI*ta)).toFixed(2);};}},
+    {k:'Фото',h:'Задача из учебника? Сфотографируй',t:'Сайт сам прочитает условие, найдёт фигуру и точки и покажет разбор по шагам. Без интернета и платного ИИ',
+     build(v){const W=['В','кубе','ABCDA₁B₁C₁D₁','точка','K','—','середина','ребра','AA₁,','точка','L','—','середина','ребра','AB,','точка','M','лежит','на','ребре','B₁C₁.','Постройте','сечение','куба','плоскостью','KLM.'];
+       const key=new Set([1,2,4,6,7,8,10,12,15,16,20,25]);
+       v.innerHTML=`<div class="wc-photo"><div class="wc-paper"><span class="wc-num">412.</span>${W.map((w,i)=>`<span class="wc-w${key.has(i)?' key':''}">${w}</span>`).join(' ')}<i class="wc-scan"></i><i class="wc-cn c1"></i><i class="wc-cn c2"></i><i class="wc-cn c3"></i><i class="wc-cn c4"></i></div>
+         <div class="wc-chips"><span>Куб</span><span>K — середина AA₁</span><span>L — середина AB</span><span>M на B₁C₁</span></div><div class="wc-ready">Разбор готов · 6 шагов</div></div>`;
+       const sc=v.querySelector('.wc-scan'),ws=[...v.querySelectorAll('.wc-w')],paper=v.querySelector('.wc-paper'),chips=[...v.querySelectorAll('.wc-chips span')],ready=v.querySelector('.wc-ready');
+       return a=>{const s=win(a,.1,.5);sc.style.top=(s*100)+'%';sc.style.opacity=(s>0&&s<1?1:0);
+         const H=paper.clientHeight||1;ws.forEach(w=>w.classList.toggle('seen',w.offsetTop/H<s));
+         chips.forEach((c,i)=>{const o=sm(win(a,.52+i*.06,.6+i*.06));c.style.opacity=o;c.style.transform=`translateY(${(1-o)*10}px)`;});
+         const r=sm(win(a,.8,.88));ready.style.opacity=r;ready.style.transform=`scale(${.9+.1*r})`;};}},
+    {k:'Практика',h:'6000 задач на 15 фигурах',t:'Куб, призмы, пирамиды, тетраэдр, усечённая пирамида. Каждый раз новые точки — выучить ответы не получится',
+     build(v){const S=typeof SOLIDS!=='undefined'?Object.keys(SOLIDS):[];
+       v.innerHTML=`<div class="wc-bank"><b class="wc-count">0</b><div class="wc-grid">${S.map(k=>`<span>${svgOf(k,.5,56)}</span>`).join('')}</div></div>`;
+       const c=v.querySelector('.wc-count'),cells=[...v.querySelectorAll('.wc-grid span')];
+       return a=>{c.textContent=Math.round(sm(win(a,.05,.6))*6000).toLocaleString('ru-RU');
+         cells.forEach((e,i)=>{const o=sm(win(a,.1+i*.035,.2+i*.035));e.style.opacity=o;e.style.transform=`scale(${.6+.4*o})`;});};}},
+    {k:'Ступени',h:'7 ступеней — от простого к сложному',t:'Сначала одна параллельная, в конце — внутреннее проектирование. Сайт сам поднимает тебя, когда готов',
+     build(v){const S=((window.SECH_DATA||{}).STAGES||[]).slice(1);
+       v.innerHTML=`<div class="wc-stairs">${S.map((s,i)=>`<div class="wc-st" style="--i:${i}"><i style="height:${18+i*11}%"></i><b>${i+1}</b><span>${s.t}</span></div>`).join('')}</div>`;
+       const st=[...v.querySelectorAll('.wc-st')];
+       return a=>{const k=a*8.2-1;st.forEach((e,i)=>{const o=sm(clamp(k-i+1,0,1));e.style.opacity=.25+.75*o;e.querySelector('i').style.transform=`scaleY(${o})`;e.classList.toggle('cur',k>=i&&k<i+1);});};}},
+    {k:'ЕГЭ',h:'Задание 14 и задание 3',t:'Доказать, найти площадь сечения, угол или расстояние. Числа каждый раз новые, а разбор — готовый и по шагам',
+     build(v){v.innerHTML=`<div class="wc-exam"><div class="wc-card"><span class="wc-tag">Задание 14</span><p>В кубе с ребром <b class="wc-a">6</b> через середины рёбер провели сечение.</p><p>а) Докажите, что это правильный шестиугольник.</p><p>б) Найдите его площадь.</p>
+         <div class="wc-ans">Ответ: <span class="wc-s"></span></div></div><div class="wc-card sm"><span class="wc-tag">Задание 3</span><p>Угол между прямыми <b>AB₁</b> и <b>BC₁</b> — методом координат</p><div class="wc-ans">${MT('φ = 60°')}</div></div></div>`;
+       const A=[2,4,6,8,10,12],av=v.querySelector('.wc-a'),sv=v.querySelector('.wc-s'),cards=[...v.querySelectorAll('.wc-card')];let last=-1;
+       return a=>{const i=Math.min(A.length-1,Math.floor(win(a,.1,.85)*A.length));if(i!==last){last=i;const x=A[i],k=3*x*x/4;av.textContent=x;sv.innerHTML=MT(`S = ${k%1?k*4+'√3/4':k+'√3'}`);av.classList.remove('roll');void av.offsetWidth;av.classList.add('roll');}
+         cards.forEach((c,j)=>{const o=sm(win(a,j*.25,j*.25+.12));c.style.opacity=o;c.style.transform=`translateY(${(1-o)*16}px)`;});};}},
+    {k:'Повтор',h:'Ошибки не теряются',t:'Задача, где ошибся, сама вернётся завтра, через 3 дня и через неделю — пока не запомнится',
+     build(v){v.innerHTML=`<div class="wc-rep"><div class="wc-line"><i class="wc-prog"></i>${['Сегодня','Завтра','Через 3 дня','Через неделю'].map((d,i)=>`<span class="wc-node" style="left:${i*33.3}%"><i></i><em>${d}</em></span>`).join('')}</div>
+         <div class="wc-task"><span>${svgOf('pyr4',.45,44)}</span><b>Задача с ошибкой</b><em class="wc-state">Ошибка в шаге 3</em></div></div>`;
+       const pr=v.querySelector('.wc-prog'),nodes=[...v.querySelectorAll('.wc-node')],task=v.querySelector('.wc-task'),state=v.querySelector('.wc-state');
+       return a=>{const x=sm(win(a,.1,.8));pr.style.width=(x*100)+'%';task.style.transform=`translateX(${(x*Math.max(0,task.parentNode.clientWidth-task.offsetWidth)).toFixed(1)}px)`;nodes.forEach((n,i)=>n.classList.toggle('on',x*3>=i-.02));
+         const t=x>=.99?'Запомнилось':x>.6?'Повтор: верно':x>.3?'Повтор: верно':'Ошибка в шаге 3';if(state.textContent!==t)state.textContent=t;task.classList.toggle('good',x>.3);};}},
+    {k:'Альбом',h:'Альбом найденных сечений',t:'Каждая новая форма сечения попадает в альбом. Три формы секретные — их ещё нужно найти',
+     build(v){const AL=(window.SECH_DATA||{}).ALBUM||[];
+       v.innerHTML=`<div class="wc-album"><b class="wc-got">0 из ${AL.length}</b><div class="wc-tiles">${AL.map(s=>`<span class="${s.secret?'sec':''}"><svg viewBox="-4 -4 108 108" aria-hidden="true"><polygon points="${s.s.map(p=>p.join(',')).join(' ')}"/></svg><em>${s.secret?'?':s.t.replace('­','')}</em></span>`).join('')}</div></div>`;
+       const tiles=[...v.querySelectorAll('.wc-tiles span')],got=v.querySelector('.wc-got');
+       return a=>{const n=Math.round(sm(win(a,.08,.85))*tiles.length);tiles.forEach((e,i)=>{e.classList.toggle('on',i<n);if(e.classList.contains('sec'))e.querySelector('em').textContent=i<n?AL[i].t:'?';});got.textContent=`${n} из ${tiles.length}`;};}},
+    {k:'Каждый день',h:'Цель дня и серия',t:'Пара задач в день — и серия растёт. Пропустил день? Есть заморозка, серия не сгорит',
+     build(v){v.innerHTML=`<div class="wc-day"><svg class="wc-ring" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="50"/><circle class="wc-arc" cx="60" cy="60" r="50"/></svg><div class="wc-in"><b class="wc-pct">0</b><span>из 3 задач</span></div>
+         <div class="wc-week">${['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(d=>`<span><i></i>${d}</span>`).join('')}</div><p class="wc-streak"><b>0</b> дней подряд</p></div>`;
+       const arc=v.querySelector('.wc-arc'),pct=v.querySelector('.wc-pct'),days=[...v.querySelectorAll('.wc-week span')],sk=v.querySelector('.wc-streak b');const C=2*Math.PI*50;arc.style.strokeDasharray=C;
+       return a=>{const g=sm(win(a,.05,.45));arc.style.strokeDashoffset=C*(1-g);pct.textContent=Math.floor(g*3+.001);
+         const w=win(a,.45,.9);days.forEach((d,i)=>d.classList.toggle('on',w*7>i));sk.textContent=Math.round(5+w*7);};}},
+    {k:'Город',h:'И город, который растёт',t:'Каждая пройденная тема — новый дом. Город живёт по времени суток, а в праздники наряжается',
+     build(v){v.innerHTML=`<div class="wc-city"></div>`;const host=v.querySelector('.wc-city');let city=null,last=-1;
+       return a=>{if(!city&&a>0&&typeof CITY!=='undefined'){try{city=CITY.mount(host,{onTap:()=>{}});}catch(e){city=null;}}
+         const n=Math.round(sm(win(a,.05,.85))*13);if(city&&n!==last){last=n;city.update({built:Array.from({length:13},(_,k)=>k<n),cur:n<13?n:-1,curFrac:.5,goalMet:n>=13});if(n>0)city.grow&&city.grow(n-1);}};}},
   ];
-  const ICON={steps:'<path d="M4 20h4v-4h4v-4h4V8h4"/><path d="M4 20V8"/>',cam:'<rect x="3" y="7" width="18" height="13" rx="3"/><circle cx="12" cy="13.5" r="3.6"/><path d="M8.5 7l1.6-2.5h3.8L15.5 7"/>',
-    hint:'<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>',exam:'<path d="M6 3h9l3 3v15H6z"/><path d="M9 12l2 2 4-4M9 17h6"/>',redo:'<path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4.5h4.5"/>',
-    stack:'<path d="M12 3l8 4.5-8 4.5-8-4.5z"/><path d="M4 12l8 4.5 8-4.5"/><path d="M4 16.5l8 4.5 8-4.5"/>',city:'<path d="M3 21h18"/><path d="M5 21V10l4-3v14"/><path d="M11 21V5h5v16"/><path d="M18 21v-8l2 1.5V21"/>'};
   function story(){
+    const N=CH.length;
     el=document.createElement('div');el.className='welcome w-story';el.setAttribute('role','dialog');el.setAttribute('aria-label','Что умеет сайт');
     el.innerHTML=`<div class="w-scroll"><div class="w-stage">
       <button class="w-skip">Пропустить</button>
-      <div class="w-lines">${LINES.map(([h,t,ic])=>`<div class="w-line"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[ic]}</svg><h2>${h}</h2><p>${t}</p></div>`).join('')}</div>
-      <div class="w-end"><h2>Бесплатно. Начнём?</h2><p>Три коротких вопроса — и подберём, с чего начать</p><button class="btn primary w-go">Начать</button></div>
+      <div class="wc-dots">${CH.map(()=>'<i></i>').join('')}</div>
+      ${CH.map((c,i)=>`<section class="wc-ch" data-i="${i}"><div class="wc-vis"></div><div class="wc-txt"><span class="wc-k">${c.k}</span><h2>${c.h}</h2><p>${c.t}</p></div></section>`).join('')}
+      <div class="w-end"><h2>Всё это — бесплатно</h2><p>Три коротких вопроса — и подберём, с чего начать</p><button class="btn primary w-go">Начать</button></div>
       <p class="w-hint">Листай вниз<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></p>
-    </div><div class="w-track"></div></div>`;
+    </div><div class="w-track" style="height:${N*95+120}vh"></div></div>`;
     document.body.appendChild(el);
     el.querySelector('.w-skip').onclick=finish;el.querySelector('.w-go').onclick=finish;
-    const lines=[...el.querySelectorAll('.w-line')],end=el.querySelector('.w-end'),hint=el.querySelector('.w-hint');
+    const secs=[...el.querySelectorAll('.wc-ch')],dots=[...el.querySelectorAll('.wc-dots i')],end=el.querySelector('.w-end'),hint=el.querySelector('.w-hint');
+    const ups=secs.map((s,i)=>CH[i].build(s.querySelector('.wc-vis')));
+    const SPAN=.92/N;
     scrolly(el,p=>{
-      lines.forEach((n,i)=>{const a=i*.118,fi=smooth(win(p,a,a+.05)),fo=1-smooth(win(p,a+.1,a+.13)),o=Math.min(fi,fo);
-        n.style.opacity=o.toFixed(3);n.style.transform=`translateY(${((1-fi)*40-(1-fo)*40).toFixed(1)}px) scale(${(.96+.04*fi).toFixed(3)})`;});
-      const e=smooth(win(p,.86,.94));end.style.opacity=e.toFixed(3);end.style.transform=`translateY(${((1-e)*30).toFixed(1)}px)`;end.classList.toggle('on',e>.6);
-      hint.style.opacity=(1-win(p,0,.05)).toFixed(3);
+      secs.forEach((s,i)=>{const a0=i*SPAN,q=win(p,a0,a0+SPAN),fi=i===0?1:sm(win(q,0,.14)),fo=i===N-1?1-sm(win(p,.9,.94)):1-sm(win(q,.88,1)),o=Math.min(fi,fo);
+        s.style.opacity=o.toFixed(3);s.style.visibility=o>0.001?'visible':'hidden';s.style.transform=`translateY(${((1-fi)*36-(1-fo)*36).toFixed(1)}px)`;
+        if(o>0.001)ups[i](win(q,.08,.86));dots[i].classList.toggle('on',p>=a0&&p<a0+SPAN||(i===N-1&&p>=a0));});
+      const e=sm(win(p,.93,.98));end.style.opacity=e.toFixed(3);end.style.transform=`translateY(${((1-e)*30).toFixed(1)}px)`;end.classList.toggle('on',e>.6);
+      el.querySelector('.wc-dots').style.opacity=(1-e).toFixed(3);hint.style.opacity=(1-win(p,0,.03)).toFixed(3);
     });
   }
   function finish(){try{localStorage.setItem('sech-intro','1');}catch(e){}
     if(el){const e=el;el=null;e.classList.add('out');setTimeout(()=>e.remove(),300);}if(done)done();done=null;}
   const should=()=>{try{return !localStorage.getItem('sech-intro');}catch(e){return false;}};
-  return {show:cb=>{done=cb;cover();},should};
+  return {show:cb=>{done=cb;cover();},should,story:cb=>{done=cb;story();}};
 })();
