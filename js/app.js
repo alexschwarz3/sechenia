@@ -562,6 +562,8 @@ function ratioText(g){
   return `∈ ${fmt(a)}${fmt(b)}, ${fmt(a)}${g.name} : ${g.name}${fmt(b)} = ${p} : ${q-p}`;
 }
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// text with formulas set as in a textbook (fractions, roots, powers)
+const mt=s=>typeof MATHTEXT!=='undefined'?MATHTEXT.html(esc(s)):esc(s);
 function polyTitle(){
   const kind=POLY_NAMES[st.truth.length]||'многоугольник',nm=sectionName(st);
   return nm.includes('?')?kind:`${kind} ${nm}`;
@@ -593,7 +595,7 @@ function renderPanel(){
   // with nothing to report, the space says how to do the current step
   const TIP={line:'Нажми одну точку, потом другую.',cross:'Нажми туда, где линии пересекаются.',ext:'Нажми на нужное ребро.',par:'Нажми точку, потом прямую, которой новая будет параллельна.'};
   const tip=!fb.text&&!solved&&guide&&expected&&TIP[expected.type];
-  const f=$('goal-fb');f.className='goal-fb'+(tip?' tip':fb.kind?' '+fb.kind:'');f.textContent=tip||fb.text;
+  const f=$('goal-fb');f.className='goal-fb'+(tip?' tip':fb.kind?' '+fb.kind:'');f.innerHTML=mt(tip||fb.text);
   $('btn-hint').hidden=$('btn-undo').hidden=solved;$('btn-next').hidden=!solved;$('btn-next').classList.toggle('go',solved);if(solved)$('btn-next').textContent='Продолжить';$('btn-cut').hidden=!solved||!MOTION;
   $('done').hidden=!solved;
   if(solved){
@@ -627,7 +629,7 @@ function renderLessonPanel(){
   $('stepper').innerHTML=Array.from({length:cnt},(_,k)=>`<i class="${k<cur||lesson.finished?'on':k===cur?'now':''}"></i>`).join('');
   const where=kind==='test'?'Входной тест · задание':kind==='review'?'Повторение · задача':d.quiz?'Тест по теории · вопрос':`Урок ${lesson.i+1} · шаг`;
   $('goal-step').textContent=lesson.finished?(kind==='lesson'?`Урок ${lesson.i+1} пройден`:'Готово'):`${where} ${Math.min(cur+1,cnt)} из ${cnt}`;
-  $('goal-text').textContent=lesson.finished?'Готово!':lesson.pending?'Сейчас будет новая задача…':x&&x.type==='theory'?x.title:guided?(expected?expected.goal:x.text):x.text;
+  $('goal-text').innerHTML=mt(lesson.finished?'Готово!':lesson.pending?'Сейчас будет новая задача…':x&&x.type==='theory'?x.title:guided?(expected?expected.goal:x.text):x.text);
   let tip='';
   if(!fb.text&&x){
     if(guided&&expected)tip=TIP[expected.type]||'';
@@ -637,7 +639,7 @@ function renderLessonPanel(){
     else if(x.type==='solve'&&kind==='test')tip='Строй сам. Не получается — нажми «Не знаю».';
     else if(x.type==='solve'&&x.free)tip='Целей шагов нет. Подсказка есть, но тогда задача засчитается как решённая с помощью.';
   }
-  const f=$('goal-fb');f.className='goal-fb'+(tip?' tip':fb.kind?' '+fb.kind:'');f.textContent=tip||fb.text;
+  const f=$('goal-fb');f.className='goal-fb'+(tip?' tip':fb.kind?' '+fb.kind:'');f.innerHTML=mt(tip||fb.text);
   // a "look" step explains what is highlighted on the drawing
   if(x&&x.type==='look'&&fb.kind!=='err'&&!lesson.pending){f.className='goal-fb look';f.textContent=x.body||'';}
   renderSlide(x&&(x.type==='theory'||(x.type==='number'&&x.pic))&&!lesson.pending?x:null);
@@ -646,11 +648,11 @@ function renderLessonPanel(){
   if(x&&x.type==='choice'){
     ch.hidden=false;
     // both verdicts are shown above the options; the bar keeps one fixed line, so nothing moves
-    const why=(fb.kind==='err'||fb.kind==='ok')&&fb.text?`<p class="choice-why${fb.kind==='ok'?' ok':''}">${esc(fb.text)}</p>`:'';
+    const why=(fb.kind==='err'||fb.kind==='ok')&&fb.text?`<p class="choice-why${fb.kind==='ok'?' ok':''}">${mt(fb.text)}</p>`:'';
     const ans=lesson.answered;
     ch.innerHTML=why+x.options.map((o,k)=>{
       const cls=ans?(k===x.correct?' is-right':k===ans.k?' is-wrong':' is-other'):'';
-      return `<button class="choice-btn${cls}" data-k="${k}"${ans||(lesson.tried||[]).includes(k)?' disabled':''}>${esc(o.t)}</button>`;}).join('')
+      return `<button class="choice-btn${cls}" data-k="${k}"${ans||(lesson.tried||[]).includes(k)?' disabled':''}>${mt(o.t)}</button>`;}).join('')
       // «Дальше» lives in the answer panel, so the bar above the drawing keeps its height
       +(ans?'<button class="btn primary choice-next" id="choice-next">Дальше'+ICON_ARROW+'</button>':'');
     f.className='goal-fb tip';f.textContent=lesson.answered?'Нажми «Дальше», когда прочитаешь.':'Выбери ответ на панели внизу.';
@@ -1239,7 +1241,7 @@ function renderSlide(x){
   if(live){$('slide-pic').innerHTML='<p class="slide-pic-hint">Можно крутить</p>';SOLIDLOOK.spin($('slide-pic'),x.pic==='cube'?'cube':ls.solid,0,{labels:true,pad:26});}
   else $('slide-pic').innerHTML=x.pic&&PICS[x.pic]?PICS[x.pic]:'';
   $('slide-pic').hidden=!(live||x.pic&&PICS[x.pic]);
-  $('slide-text').innerHTML=x.text.map(t=>t.startsWith('• ')?`<p class="slide-li">${esc(t.slice(2))}</p>`:t.startsWith('! ')?`<p class="slide-rule">${esc(t.slice(2))}</p>`:`<p>${esc(t)}</p>`).join('');
+  $('slide-text').innerHTML=x.text.map(t=>t.startsWith('• ')?`<p class="slide-li">${mt(t.slice(2))}</p>`:t.startsWith('! ')?`<p class="slide-rule">${mt(t.slice(2))}</p>`:`<p>${mt(t)}</p>`).join('');
   el.scrollTop=0;
 }
 $('slide-next').onclick=()=>lessonCheck('continue');
@@ -1596,7 +1598,7 @@ function showCard(o){
    else if(box){box.hidden=true;box.querySelectorAll('canvas').forEach(c=>{c._stop&&c._stop();c.remove();});}}
   $('lcard-count').textContent=o.count;
   $('lcard-title').textContent=o.title;
-  $('lcard-text').innerHTML=o.paras.map(t=>`<p>${esc(t)}</p>`).join('');
+  $('lcard-text').innerHTML=o.paras.map(t=>`<p>${mt(t)}</p>`).join('');
   $('lcard-go').textContent=o.go;$('lcard-alt').textContent=o.alt;
   cardGo=o.onGo||null;
   $('lcard-alt').onclick=()=>{$('lcard').hidden=true;o.onAlt&&o.onAlt();};
