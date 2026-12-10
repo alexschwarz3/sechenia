@@ -26,7 +26,7 @@ const SOLIDLOOK=(()=>{
     const vis=S.faces.map(f=>rot(f.n,yaw,pitch)[2]>1e-6);
     const edges=S.edges.map(e=>({a:P[e.a],b:P[e.b],vis:e.faces.some(fi=>vis[fi])}));
     const tt=t>0&&t<1?Math.min(0.96,Math.max(0.05,t)):t;
-    return {edges,faces:S.faces.map((f,i)=>vis[i]?f.names.map(n=>P[n]):null).filter(Boolean),sec:tt>0&&tt<1?sectionAt(S,tt).map(tp):[],full:t>=1};
+    return {P,c:tp(c),edges,faces:S.faces.map((f,i)=>vis[i]?f.names.map(n=>P[n]):null).filter(Boolean),sec:tt>0&&tt<1?sectionAt(S,tt).map(tp):[],full:t>=1};
   }
   const f1=v=>v.toFixed(1),pts=a=>a.map(p=>f1(p[0])+','+f1(p[1])).join(' ');
   function svg(key,t,size=44,yaw=YAW,pitch=PITCH){
@@ -64,6 +64,11 @@ const SOLIDLOOK=(()=>{
         ctx.fillStyle=col('--section-fill');ctx.fill();ctx.strokeStyle=col('--section');ctx.lineWidth=2.4;ctx.stroke();}
       ctx.strokeStyle=col('--ink');ctx.lineWidth=1.8;
       for(const s of sc.edges)if(s.vis){ctx.beginPath();ctx.moveTo(...s.a);ctx.lineTo(...s.b);ctx.stroke();}
+      // vertex names, pushed a little outward from the middle of the figure
+      if(o.labels){ctx.font='italic 600 15px "Times New Roman",Georgia,serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=col('--ink');
+        for(const n in sc.P){const p=sc.P[n],dx=p[0]-sc.c[0],dy=p[1]-sc.c[1],d=Math.hypot(dx,dy)||1;
+          ctx.beginPath();ctx.arc(p[0],p[1],2.2,0,Math.PI*2);ctx.fill();
+          ctx.fillText(n.replace(/1/g,'₁'),p[0]+dx/d*13,p[1]+dy/d*13);}}
       if(drag||vel||e<1)raf=requestAnimationFrame(frame);
     }
     const kick=()=>{if(!raf)raf=requestAnimationFrame(frame);};

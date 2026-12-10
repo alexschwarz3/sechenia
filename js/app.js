@@ -1198,8 +1198,12 @@ function renderSlide(x){
   $('slide').classList.toggle('slide-task',task);$('slide-next').hidden=task;
   if(task)x={title:'Задача',pic:x.pic,text:[x.cond]};
   $('slide-title').textContent=x.title;
-  $('slide-pic').innerHTML=x.pic&&PICS[x.pic]?PICS[x.pic]:'';
-  $('slide-pic').hidden=!(x.pic&&PICS[x.pic]);
+  // the figures themselves are live: on «what a cube / prism / pyramid is» the solid turns under the finger
+  const ls=lesson&&LESSONS[lesson.i],live=!task&&ls&&SOLIDS[ls.solid]&&(x.pic==='cube'||(!x.pic&&ls.level===0));
+  $('slide-pic').classList.toggle('is-live',!!live);
+  if(live){$('slide-pic').innerHTML='<p class="slide-pic-hint">Можно крутить</p>';SOLIDLOOK.spin($('slide-pic'),x.pic==='cube'?'cube':ls.solid,0,{labels:true,pad:26});}
+  else $('slide-pic').innerHTML=x.pic&&PICS[x.pic]?PICS[x.pic]:'';
+  $('slide-pic').hidden=!(live||x.pic&&PICS[x.pic]);
   $('slide-text').innerHTML=x.text.map(t=>t.startsWith('• ')?`<p class="slide-li">${esc(t.slice(2))}</p>`:t.startsWith('! ')?`<p class="slide-rule">${esc(t.slice(2))}</p>`:`<p>${esc(t)}</p>`).join('');
   el.scrollTop=0;
 }

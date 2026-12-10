@@ -1308,3 +1308,8 @@ body:has(#settings:not([hidden])) .site-snow,body:has(#onb:not([hidden])) .site-
 .season-pill svg{color:var(--accent)}
 /* компьютер: шапка главной и разбора стоит по той же колонке, что и всё остальное */
 @media (min-width:761px){body:not(.in-train) .top{padding-left:max(16px,calc((100% - 648px)/2))!important;padding-right:max(16px,calc((100% - 648px)/2))!important}}
+/* живая фигура на шаге теории: крутится пальцем, вершины подписаны */
+.slide-pic.is-live{position:relative;padding:0}
+.slide-pic.is-live canvas.look-spin{width:100%;height:230px;touch-action:pan-y;cursor:grab;display:block}
+.slide-pic.is-live canvas.look-spin:active{cursor:grabbing}
+.slide-pic-hint{position:absolute;right:12px;bottom:8px;margin:0;font-size:13px;color:var(--muted);pointer-events:none}
