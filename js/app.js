@@ -384,9 +384,11 @@ function setFeedback(kind,text){fb={kind,text};if((kind==='err'||kind==='warn')&
 // feedback right where the student builds: a green tick pops at the new point or line,
 // a wrong line flashes red, shivers and melts away (nothing flashes over the whole drawing)
 let fx=null,lastTap=null,errSeg=null;
+const FXS=new URLSearchParams(location.search).get('fxs')||'cur'; // preview of feedback styles
 function fxStart(k){const now=performance.now(),tap=lastTap&&now-lastTap.t<1500?lastTap:null;
   fx={k,at:now,tap,seg:k==='err'?errSeg:null};errSeg=null;
   haptic(k==='err'?'err':solved?'done':'ok');
+  if(k==='err'&&FXS==='sheen'&&MOTION&&cv.animate)cv.animate([{transform:'translateX(0)'},{transform:'translateX(-9px)'},{transform:'translateX(8px)'},{transform:'translateX(-6px)'},{transform:'translateX(4px)'},{transform:'translateX(-2px)'},{transform:'translateX(0)'}],{duration:460,easing:'ease-out'});
   if(typeof draw==='function')draw();}
 // a short coloured flash over the drawing: green for a right step, red for a mistake
 function flash(){}
@@ -999,26 +1001,52 @@ function drawScene(){
     const r=lineInter(st.lines[expected.args[0]],st.lines[expected.args[1]]);
     if(r.type==='point'){const s=P(r.p);ctx.beginPath();ctx.arc(s[0],s[1],9+6*pl,0,Math.PI*2);ctx.setLineDash([4,4]);ctx.strokeStyle=C.accent;ctx.lineWidth=2;ctx.globalAlpha=0.4+0.6*(1-pl);ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1;}}
   if(fx&&scenePass!==3){const t=now-fx.at;
-    if(fx.k==='ok'&&t<1000){
-      let ax=null,ay=null;
-      if(fx.tap){ax=fx.tap.x;ay=fx.tap.y;}
-      else{const qi=st.points.map((q,i)=>i).filter(i=>st.points[i].born&&now-st.points[i].born<1500).pop();
-        if(qi!=null){const q=P(st.points[qi].p);ax=q[0];ay=q[1];}
-        else{const li=st.lines.map((l,i)=>i).filter(i=>st.lines[i].born&&now-st.lines[i].born<1500).pop();
-          if(li!=null&&screenLines[li]){const sl=screenLines[li];ax=(sl.a[0]+sl.b[0])/2;ay=(sl.a[1]+sl.b[1])/2;}}}
-      if(ax!=null){animating=true;const e=t/1000;
+    // where the new construction is: its newest point, else its newest line (the tap only as a last resort)
+    let ax=null,ay=null,seg=null;
+    if(fx.k==='ok'){
+      const qi=st.points.map((q,i)=>i).filter(i=>st.points[i].born&&now-st.points[i].born<1500).pop();
+      const li=st.lines.map((l,i)=>i).filter(i=>st.lines[i].born&&now-st.lines[i].born<1500).pop();
+      if(li!=null&&screenLines[li]){const sl=screenLines[li];seg=[sl.a,sl.b];ax=(sl.a[0]+sl.b[0])/2;ay=(sl.a[1]+sl.b[1])/2;}
+      if(qi!=null){const q=P(st.points[qi].p);ax=q[0];ay=q[1];seg=null;}
+      if(ax==null&&fx.tap){ax=fx.tap.x;ay=fx.tap.y;}
+    }
+    const V=FXS;
+    const segOf=li=>{const sl=screenLines[li];return sl?[sl.a,sl.b]:null;};
+    if(V==='cur'){
+      if(fx.k==='ok'&&ax!=null&&t<1000){animating=true;const e=t/1000;
         ctx.globalAlpha=Math.max(0,1-e*1.3);ctx.strokeStyle=C.ok;ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(ax,ay,8+e*24,0,Math.PI*2);ctx.stroke();
         const k=e<.22?e/.22*1.18:e<.38?1.18-(e-.22)/.16*.18:1,by=ay-28-e*8;
         ctx.globalAlpha=e<.7?1:Math.max(0,(1-e)/.3);
         ctx.fillStyle=C.ok;ctx.beginPath();ctx.arc(ax,by,11*k,0,Math.PI*2);ctx.fill();
         ctx.strokeStyle='#fff';ctx.lineWidth=2.4*k;ctx.lineCap='round';ctx.lineJoin='round';
         ctx.beginPath();ctx.moveTo(ax-4.6*k,by+.2*k);ctx.lineTo(ax-1.2*k,by+3.6*k);ctx.lineTo(ax+5*k,by-3.4*k);ctx.stroke();ctx.globalAlpha=1;}
+      if(fx.k==='err'&&t<800&&(fx.seg||fx.tap)){animating=true;const e=t/800,sh=Math.sin(e*Math.PI*7)*5*(1-e);
+        ctx.globalAlpha=Math.max(0,1-e);ctx.strokeStyle=C.err;ctx.lineCap='round';
+        if(fx.seg){const a=P(fx.seg[0]),b=P(fx.seg[1]);ctx.lineWidth=3;ctx.setLineDash([]);ctx.beginPath();ctx.moveTo(a[0]+sh,a[1]);ctx.lineTo(b[0]+sh,b[1]);ctx.stroke();}
+        else{const x=fx.tap.x+sh,y=fx.tap.y,r=7;ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x-r,y-r);ctx.lineTo(x+r,y+r);ctx.moveTo(x+r,y-r);ctx.lineTo(x-r,y+r);ctx.stroke();}
+        ctx.globalAlpha=1;}
+    }else{
+      // ok: nothing is added — the new line itself gets a quiet finish
+      if(fx.k==='ok'&&t<1300){
+        const li=st.lines.map((l,i)=>i).filter(i=>st.lines[i].born&&now-st.lines[i].born<1500).pop(),sg=li!=null&&segOf(li);
+        if(V==='sheen'&&sg){const e=(t-380)/520;if(e<1)animating=true;
+          if(e>0&&e<1){const [A,B]=sg,ee=1-(1-e)*(1-e),h=.16,u0=Math.max(0,ee*(1+h)-h),u1=Math.min(1,ee*(1+h));
+            const L=(u)=>[A[0]+(B[0]-A[0])*u,A[1]+(B[1]-A[1])*u],p0=L(u0),p1=L(u1);
+            const g=ctx.createLinearGradient(p0[0],p0[1],p1[0],p1[1]);g.addColorStop(0,'rgba(255,255,255,0)');g.addColorStop(.5,'rgba(255,255,255,.95)');g.addColorStop(1,'rgba(255,255,255,0)');
+            ctx.strokeStyle=g;ctx.lineWidth=2.2;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(...p0);ctx.lineTo(...p1);ctx.stroke();}}
+        if(V==='ink'){const e=t/1300;animating=true;const g=e<.3?e/.3:Math.max(0,1-(e-.3)/.7);
+          ctx.save();ctx.globalAlpha=.5*g;ctx.shadowColor=C.section;ctx.shadowBlur=14;ctx.strokeStyle=C.section;ctx.lineCap='round';ctx.lineWidth=3;
+          if(sg){ctx.beginPath();ctx.moveTo(...sg[0]);ctx.lineTo(...sg[1]);ctx.stroke();}
+          else if(ax!=null){ctx.fillStyle=C.section;ctx.beginPath();ctx.arc(ax,ay,6,0,Math.PI*2);ctx.fill();}
+          ctx.restore();}
+      }
+      // a mistake: the wrong line is drawn and pulled back (sheen) — or dissolves like ink in water (ink)
+      if(fx.k==='err'&&t<700&&fx.seg){animating=true;const e=t/700,a=P(fx.seg[0]),b=P(fx.seg[1]);ctx.save();ctx.strokeStyle=C.err;ctx.lineCap='round';ctx.lineWidth=2.6;
+        if(V==='sheen'){const out=e<.3?1-Math.pow(1-e/.3,3):1-Math.pow((e-.3)/.7,2)*1;const u=Math.max(0,out);
+          ctx.globalAlpha=e<.85?1:(1-e)/.15;ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u);ctx.stroke();}
+        else{ctx.globalAlpha=Math.max(0,1-e)*.9;ctx.filter=`blur(${(e*6).toFixed(1)}px)`;ctx.lineWidth=2.6+e*5;ctx.beginPath();ctx.moveTo(a[0],a[1]+e*6);ctx.lineTo(b[0],b[1]+e*6);ctx.stroke();}
+        ctx.restore();}
     }
-    if(fx.k==='err'&&t<800&&(fx.seg||fx.tap)){animating=true;const e=t/800,sh=Math.sin(e*Math.PI*7)*5*(1-e);
-      ctx.globalAlpha=Math.max(0,1-e);ctx.strokeStyle=C.err;ctx.lineCap='round';
-      if(fx.seg){const a=P(fx.seg[0]),b=P(fx.seg[1]);ctx.lineWidth=3;ctx.setLineDash([]);ctx.beginPath();ctx.moveTo(a[0]+sh,a[1]);ctx.lineTo(b[0]+sh,b[1]);ctx.stroke();}
-      else{const x=fx.tap.x+sh,y=fx.tap.y,r=7;ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x-r,y-r);ctx.lineTo(x+r,y+r);ctx.moveTo(x+r,y-r);ctx.lineTo(x-r,y+r);ctx.stroke();}
-      ctx.globalAlpha=1;}
   }
   if(revealed)st.truth.forEach(t=>{if(findPoint(st,t)<0){const s=P(t);ctx.beginPath();ctx.arc(s[0],s[1],5,0,Math.PI*2);ctx.fillStyle=C.section;ctx.fill();}});
   // labels: given and built points first, each tries several spots around its dot and takes the first free one
