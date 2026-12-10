@@ -3,6 +3,7 @@
 // 2) проба: настоящий чертёж сайта и очень простая задача — человек сам строит первое сечение (app.js: SECH_TRY);
 // 3) коротко о сайте: крупные строки проявляются по ходу прокрутки — и три вопроса.
 const WELCOME=(()=>{
+
   const qs=new URLSearchParams(location.search),reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),win=(v,a,b)=>clamp((v-a)/(b-a),0,1),smooth=t=>t*t*(3-2*t);
   let el=null,done=null;
@@ -21,7 +22,7 @@ const WELCOME=(()=>{
     </div><div class="w-track"></div></div>`;
     document.body.appendChild(el);
     el.querySelector('.w-skip').onclick=finish;
-    el.querySelector('.w-try').onclick=demo;
+    el.querySelector('.w-try').onclick=plane;
     const top=el.querySelector('.w-top'),bot=el.querySelector('.w-bot'),cut=el.querySelector('.w-cut'),pl=el.querySelector('.w-plane'),lead=el.querySelector('.w-lead'),hint=el.querySelector('.w-hint'),kick=el.querySelector('.w-kick');
     // the cut line and the edge of the halves are the same line: compute it from the real size of the word
     const ANG=8,fit=()=>{const w=el.querySelector('.w-word'),W=w.clientWidth*1.2,H=w.clientHeight,pc=Math.min(48,W*Math.tan(ANG*Math.PI/180)/H*50);
@@ -38,7 +39,22 @@ const WELCOME=(()=>{
       hint.style.opacity=(1-win(p,0,.06)).toFixed(3);kick.style.opacity=(1-sp*.3).toFixed(3);
     });
   }
-  // 2) the demo: the real «разбор по шагам» of a task by the trace method; the scroll turns the steps
+  // 2) the plane: a real 3D cube, the scroll moves a plane through it and the section changes — then the cut and our drawing
+  async function plane(){const e=el;el=null;
+    if(typeof WELCOME3D==='undefined'){e.remove();demo();return;}
+    const me=document.createElement('div');me.className='welcome w-3d';me.setAttribute('role','dialog');me.setAttribute('aria-label','Как плоскость режет куб');
+    me.innerHTML=`<div class="w-scroll"><div class="w-stage"><button class="w-skip">Пропустить</button></div><div class="w-track"></div></div>`;
+    document.body.appendChild(me);
+    const ctl=await WELCOME3D.create(me.querySelector('.w-stage'));
+    e.classList.add('out');setTimeout(()=>e.remove(),300);
+    if(!ctl){me.remove();demo();return;}
+    el=me;
+    const close=()=>{ctl.dispose();};
+    me.querySelector('.w-skip').onclick=()=>{close();finish();};
+    ctl.go.onclick=()=>{const x=el;el=null;close();x.classList.add('out');setTimeout(()=>x.remove(),300);demo();};
+    scrolly(me,p=>ctl.set(p));
+  }
+  // 3) the demo: the real «разбор по шагам» of a task by the trace method; the scroll turns the steps
   function demo(){const e=el;el=null;e.classList.add('out');setTimeout(()=>e.remove(),300);
     const n=window.SECH_DEMO?window.SECH_DEMO.start():0;if(!n){tryIt();return;}
     el=document.createElement('div');el.className='welcome w-demo';el.setAttribute('aria-label','Как строится сечение');
