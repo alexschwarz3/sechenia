@@ -838,7 +838,7 @@ function drawScene(){
       const up=0;
       const cur=A.map((p,i)=>{const q=[p[0],p[1]+up];return [q[0]+(B[i][0]-q[0])*flat,q[1]+(B[i][1]-q[1])*flat];});
       ctx.save();
-      ctx.globalAlpha=.9*k;ctx.fillStyle=C.paper;ctx.fillRect(0,0,W,H);ctx.globalAlpha=1;
+      ctx.globalAlpha=k;ctx.fillStyle=C.paper;ctx.fillRect(0,0,W,H);ctx.globalAlpha=1;
       ctx.shadowColor='rgba(0,0,0,.18)';ctx.shadowBlur=24*k;ctx.shadowOffsetY=10*k;
       ctx.beginPath();cur.forEach((p,i)=>i?ctx.lineTo(...p):ctx.moveTo(...p));ctx.closePath();
       ctx.fillStyle=C.paper;ctx.fill();ctx.shadowColor='transparent';ctx.fillStyle=C.sfill;ctx.fill();ctx.strokeStyle=C.section;ctx.lineWidth=2.6;ctx.lineJoin='round';ctx.stroke();
@@ -847,8 +847,6 @@ function drawScene(){
       ctx.font='italic 600 15px "Times New Roman",Georgia,serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=C.section;
       const cc=cur.reduce((m,p)=>[m[0]+p[0]/cur.length,m[1]+p[1]/cur.length],[0,0]);
       cur.forEach((p,i)=>{const dx=p[0]-cc[0],dy=p[1]-cc[1],d=Math.hypot(dx,dy)||1;ctx.fillText(names[i],p[0]+dx/d*15,p[1]+dy/d*15);});
-      if(k>.5){ctx.globalAlpha=(k-.5)*2;ctx.font='600 15px -apple-system,system-ui,sans-serif';ctx.fillStyle=C.ink;
-        ctx.fillText(`Настоящая форма: ${polyTitle()}`,W/2,Math.max(...cur.map(p=>p[1]))+38);}
       ctx.restore();}}};
   const poly=(pts,fill,stroke,lw)=>{ctx.beginPath();pts.forEach((p,i)=>{const q=P(p);i?ctx.lineTo(...q):ctx.moveTo(...q);});ctx.closePath();if(fill){ctx.fillStyle=fill;ctx.fill();}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=lw;ctx.stroke();}};
   const faceVis=S.faces.map(f=>{const n=rot(f.n);return n[0]*OB+n[1]*OB+n[2]>0;});
@@ -1035,7 +1033,6 @@ function drawScene(){
   if(wf>=0&&expected.type==='cross'){
     const r=lineInter(st.lines[expected.args[0]],st.lines[expected.args[1]]);
     if(r.type==='point'){const s=P(r.p);ctx.beginPath();ctx.arc(s[0],s[1],9+6*pl,0,Math.PI*2);ctx.setLineDash([4,4]);ctx.strokeStyle=C.accent;ctx.lineWidth=2;ctx.globalAlpha=0.4+0.6*(1-pl);ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1;}}
-  drawLift(now);
   // a mistake: the attempted line shows grey and dashed for a moment and fades (red belongs to the section only);
   // a right step needs nothing extra — the new line draws itself, the new point settles
   if(fx&&scenePass!==3&&fx.k==='err'&&fx.seg){const t=now-fx.at;
@@ -1073,6 +1070,7 @@ function drawScene(){
     const col=q.kind==='vertex'?C.ink:q.kind==='given'?C.given:C.built;
     drawLabel(q.name,pos.x,pos.y,truthIdx.has(i)?C.section:col,C.paper);
   }
+  drawLift(now); // drawn last, over the labels too: nothing but the section while it faces you
   if(labMoving||animating||motionOn)draw();
   if(mouse&&(hoverCross||(hover&&hover.t==='l'))){
     let txt;
