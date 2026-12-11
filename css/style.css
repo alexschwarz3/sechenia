@@ -1833,3 +1833,8 @@ html.w-light,html.w-light body{background:#f5f5f7!important}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) #menu:not([hidden]){box-shadow:0 10px 30px rgba(0,0,0,.6),0 0 0 .5px rgba(255,255,255,.12)!important}}
 :root[data-theme=dark] #menu:not([hidden]),:root[data-theme=dark] .more-menu:not([hidden]){box-shadow:0 10px 30px rgba(0,0,0,.6),0 0 0 .5px rgba(255,255,255,.12)!important}
 @media (max-width:760px){body.in-train:not(.focus) #menu{max-height:calc(100dvh - 56px - 42px - env(safe-area-inset-bottom,0px) - 10px)}}
+/* ---- телефон боком: картинка слайда ниже, чтобы текст не прятался под кнопкой «Дальше» ---- */
+@media (orientation:landscape) and (max-height:520px){
+  .slide-pic.is-live canvas.look-spin{height:150px}
+  .slide-pic svg{max-height:38vh}
+}
