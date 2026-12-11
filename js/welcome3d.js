@@ -90,7 +90,7 @@ const WELCOME3D=(()=>{
       // on a wide screen the words take the left side: the cube moves to the right
       if(w/h>1.25)cam.setViewOffset(w,h,-Math.round(w*.2),0,w,h);else cam.clearViewOffset();cam.updateProjectionMatrix();};
     size();addEventListener('resize',size);
-    let target=0,cur=0,lastN=0,flash=0,raf=0,alive=true;const t0=performance.now();
+    let target=0,cur=0,lastN=0,flash=0,raf=0,alive=true,zk=1,shift=0;const t0=performance.now();
     const col=new T.Color(),cWhite=new T.Color('#ffffff'),cInk=new T.Color('#1c1c1e'),cGrey=new T.Color('#8e8e93'),cGlass=new T.Color(0x9aa3c7),cPaperFace=new T.Color('#d6d6dc'),cHot=new T.Color('#ff4d6d'),cSec=new T.Color('#d81e3c'),cSolid=new T.Color('#e4e4e8');
     const m4=new T.Matrix4(),v3=new T.Vector3(),q=new T.Quaternion(),Z=new T.Vector3(0,0,1);
     function frame(now){if(!alive)return;raf=requestAnimationFrame(frame);
@@ -98,7 +98,7 @@ const WELCOME3D=(()=>{
       if(!down){uy+=vy;vy*=.92;}
       const cut=sm(win(p,.68,.8)),draw=sm(win(p,.84,.96)),born=sm(win(p,0,.06));
       // the camera: a slow turn with the scroll, plus the finger; at the end — our usual view of the drawing
-      const fit=Math.max(cam.aspect>1.25?1.12:1,.72/cam.aspect),yaw=mix(.62+p*1.1-cut*.35+Math.sin((now-t0)/4000)*.04,.48,draw)+uy*(1-draw*.6),pitch=mix(.44+.12*cut,.36,draw),dist=(mix(mix(10.5,9.4,born),10.6,draw)+cut*1.6)*fit;
+      const fit=Math.max(cam.aspect>1.25?1.12:1,.72/cam.aspect),yaw=mix(.62+p*1.1-cut*.35+Math.sin((now-t0)/4000)*.04,.48,draw)+uy*(1-draw*.6),pitch=mix(.44+.12*cut,.36,draw),dist=(mix(mix(10.5,9.4,born),10.6,draw)+cut*1.6)*fit*mix(1,zk,draw);
       cam.fov=mix(30,24,draw);cam.updateProjectionMatrix();
       cam.position.set(Math.sin(yaw)*Math.cos(pitch)*dist,Math.sin(pitch)*dist+mix(.15,0,draw),Math.cos(yaw)*Math.cos(pitch)*dist);cam.lookAt(0,mix(-.75,-.6,draw)*Math.min(1.4,fit*.8)+cut*.35*(1-draw),0);
       // the plane and the section
@@ -132,7 +132,13 @@ const WELCOME3D=(()=>{
       R.render(scene,cam);
       // the labels follow the vertices
       const W=stage.clientWidth,H=stage.clientHeight;lab.style.opacity=Math.max(draw,born*(1-cut)).toFixed(3);
-      if(true)labs.forEach(e=>{const P=V[e.dataset.v];v3.set(P[0]*1.13,P[1]*1.1,P[2]*1.13).project(cam);e.style.transform=`translate(${((v3.x+1)/2*W).toFixed(1)}px,${((1-v3.y)/2*H).toFixed(1)}px) translate(-50%,-50%)`;});
+      if(true)labs.forEach(e=>{const P=V[e.dataset.v];v3.set(P[0]*1.13,P[1]*1.1,P[2]*1.13).project(cam);e.style.transform=`translate(${((v3.x+1)/2*W).toFixed(1)}px,${((1-v3.y)/2*H).toFixed(1)}px) translate(-50%,-50%)`;e._y=(1-v3.y)/2*H;});
+      // at the end the cube with its letters stays clear of the words below and of the skip button above: smaller and higher if needed
+      if(draw>0&&cam.aspect<=1.25){const endEl=$('.w3-end'),sk=stage.querySelector('.w-skip'),ys=labs.map(e=>e._y);
+        const lo=(sk?sk.offsetTop+sk.offsetHeight:56)+10,hi=endEl.offsetTop-14,y0=Math.min(...ys)-14,y1=Math.max(...ys)+14,avail=Math.max(80,hi-lo);
+        const zt=Math.min(1.7,Math.max(1,zk*(y1-y0)/avail));zk+=(zt-zk)*.15;
+        const want=Math.max(0,Math.min(y1-hi,y0-lo));shift+=(want-shift)*.2;}
+      {const t=`translateY(${(-shift*draw).toFixed(1)}px)`;R.domElement.style.transform=t;lab.style.transform=t;}
       // the words
       const s0=win(p,.0,.03)*(1-win(p,.07,.1)),sh=win(p,.1,.13)*(1-win(p,.64,.68)),s1=win(p,.72,.76)*(1-win(p,.82,.85)),en=sm(win(p,.9,.97));
       $('.w3-s0').style.opacity=(p<.02?1:s0).toFixed(3);shapeEl.style.opacity=sh.toFixed(3);$('.w3-s1').style.opacity=s1.toFixed(3);

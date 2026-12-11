@@ -1838,3 +1838,8 @@ html.w-light,html.w-light body{background:#f5f5f7!important}
   .slide-pic.is-live canvas.look-spin{height:150px}
   .slide-pic svg{max-height:38vh}
 }
+
+/* v166 — знакомство всегда закрывает экран целиком: свой сплошной фон у слоя (не только у сцены высотой 100dvh — в Safari при смене панели снизу открывалась главная),
+   и главная под ним не прокручивается */
+.welcome.w-cover,.welcome.w-3d,.welcome.w-story{background-color:#f5f5f7;background-image:linear-gradient(rgba(0,0,0,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(0,0,0,.045) 1px,transparent 1px);background-size:24px 24px}
+html:has(body > .welcome:not(.w-demo):not(.out)),html:has(body > .welcome:not(.w-demo):not(.out)) body{overflow:hidden;overscroll-behavior:none}

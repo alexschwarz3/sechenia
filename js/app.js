@@ -2463,6 +2463,10 @@ window.SECH_TRY=onDone=>{
       {type:'line',pts:['M','K'],text:'Замкни: соедини M и K',hint:'M и K — в передней грани.',ok:'Сечение построено!',hl:{points:['M','K']}}]};
   document.body.classList.add('try-mode');
   showView('train');beginRun({i:-1,def,step:0,finished:false,secDone:false,results:[],intro:true,onDone},def.given,'#try');
+  // safety net: the triangle is closed but the try-out still waits (whatever stopped it) — finish it a moment later
+  const run=lesson;let seen=0;
+  const watch=setInterval(()=>{if(lesson!==run||run.finished){clearInterval(watch);return;}
+    try{if(run.step>=1&&!run.pending&&st&&isSolved(st)&&!sideMissing()){if(++seen>=2){clearInterval(watch);run.step=run.def.steps.length-1;advanceStep(true);}}else seen=0;}catch(e){clearInterval(watch);}},400);
 };
 // first visit: the short story of the site, then the three questions
 if(typeof WELCOME!=='undefined'&&(new URLSearchParams(location.search).get('intro')==='w'||(firstVisit&&WELCOME.should())))WELCOME.show(()=>{if(firstVisit){showOnb(0);const o=$('onb');o.classList.remove('soft');void o.offsetWidth;o.classList.add('soft');setTimeout(()=>o.classList.remove('soft'),900);}});
