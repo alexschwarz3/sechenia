@@ -5,6 +5,15 @@
 const {parseTask,buildTask}=require('../js/parse.js');
 const mid=(a,b)=>[a,b,1,1];
 const cases=[
+ // pentagonal and hexagonal prisms and pyramids (the solver keeps a prism's letters in pairs: A, A1, B, B1, …)
+ ['В правильной шестиугольной призме ABCDEFA1B1C1D1E1F1 точка M лежит на ребре BB1, BM:MB1=1:2. Постройте сечение плоскостью, проходящей через точки M, D и F1.',
+  'prism6',{M:['B','B1',1,2],D:'vertex',F1:'vertex'}],
+ ['В правильной пятиугольной призме ABCDEA1B1C1D1E1 точка K — середина AA1, L — середина CD, M — середина D1E1. Постройте сечение плоскостью KLM.',
+  'prism5',{K:mid('A','A1'),L:mid('C','D'),M:mid('D1','E1')}],
+ ['В правильной шестиугольной пирамиде SABCDEF точка M — середина ребра SA, N — середина SC, K — середина DE. Постройте сечение пирамиды плоскостью MNK.',
+  'pyr6',{M:mid('S','A'),N:mid('S','C'),K:mid('D','E')}],
+ ['Постройте сечение правильной пятиугольной пирамиды SABCDE плоскостью, проходящей через середины рёбер SA, SB и CD.',
+  'pyr5',{K:mid('S','A'),L:mid('S','B'),M:mid('C','D')}],
  // edges named before the points
  ['Изобразите тетраэдр DABC и на рёбрах DA, DC и BC отметьте соответственно точки M, N и K. Постройте сечение тетраэдра плоскостью MNK.',
   'tetra',{M:['D','A',1,1],N:['D','C',1,1],K:['B','C',1,1]}],

@@ -9,7 +9,14 @@ const LOOK={'А':'A','В':'B','С':'C','Е':'E','Н':'H','К':'K','М':'M','О':
 const TYPED={'Д':'D','Л':'L','Ф':'F'};
 const SUB={'₀':'0','₁':'1','₂':'2','₃':'3','₄':'4'};
 const FRAC={'½':'1/2','⅓':'1/3','⅔':'2/3','¼':'1/4','¾':'3/4'};
-const DEF_LABELS={cube:['A','B','C','D','A1','B1','C1','D1'],prism:['A','B','C','A1','B1','C1'],pyr4:['A','B','C','D','S'],tetra:['A','B','C','S']};
+const DEF_LABELS={cube:['A','B','C','D','A1','B1','C1','D1'],prism:['A','B','C','A1','B1','C1'],pyr4:['A','B','C','D','S'],tetra:['A','B','C','S'],
+  prism5:['A','A1','B','B1','C','C1','D','D1','E','E1'],prism6:['A','A1','B','B1','C','C1','D','D1','E','E1','F','F1'],
+  pyr5:['A','B','C','D','E','S'],pyr6:['A','B','C','D','E','F','S']};
+// pentagonal and hexagonal prisms and pyramids. The solver keeps a prism's vertices in pairs (A, A1, B, B1, …),
+// a textbook writes them ABCDE A1B1C1D1E1: inter/deinter turn one order into the other. A pyramid: base, then S.
+const PRISM_N={prism5:5,prism6:6},PYR_N={pyr5:5,pyr6:6};
+const inter=L=>{const n=L.length/2;return L.slice(0,n).flatMap((x,i)=>[x,L[n+i]]);};
+const deinter=L=>[...L.filter((x,i)=>i%2===0),...L.filter((x,i)=>i%2===1)];
 
 // Latin letters inside Russian words (rus+eng reads «на» as «Ha», «ребре» as «pebpe»)
 const LAT2CYR={a:'а',c:'с',e:'е',o:'о',p:'р',x:'х',y:'у',k:'к',u:'и',n:'п',m:'т',r:'г',A:'А',B:'В',C:'С',E:'Е',H:'Н',K:'К',M:'М',O:'О',P:'Р',T:'Т',X:'Х',Y:'У'};
@@ -58,7 +65,7 @@ function detectSolid(t){
   let L;
   // a prism's letters go ABCD A1B1C1D1: if the photo garbled them (D read as O), take the usual ones
   const prismOk=(L,n)=>L&&L.length===2*n&&L.slice(0,n).every((x,i)=>/^[A-Z]$/.test(x)&&L[i+n]===x+'1');
-  const note=def=>`Буквы вершин распознались неуверенно — взял ${def.join('')}. Проверь.`;
+  const note=def=>`Буквы вершин распознались неуверенно — взял ${(def.length>8?deinter(def):def).join('')}. Проверь.`;
   // ABCO A1B1C1O1 has the right shape, but it is D read as О (P) on a photo
   const fix=(L,n,def,o)=>n===4&&prismOk(L,4)&&L.slice(0,4).join('')!==def.slice(0,4).join('')&&/^ABC[OP]$/.test(L.slice(0,4).join(''))?{...o,labels:def,note:note(def)}
     :prismOk(L,n)||!L||L.length!==2*n?o:{...o,labels:def,note:note(def)};
@@ -68,6 +75,8 @@ function detectSolid(t){
   }
   if(/призм/.test(low)){
     L=labs('призм');
+    if((L&&L.length===12)||/шест[иь]угольн/.test(low))return fix(L,6,DEF_LABELS.prism6,{solid:'prism6',labels:prismOk(L,6)?inter(L):DEF_LABELS.prism6,kind:'шестиугольная призма'});
+    if((L&&L.length===10)||/пят[иь]угольн/.test(low))return fix(L,5,DEF_LABELS.prism5,{solid:'prism5',labels:prismOk(L,5)?inter(L):DEF_LABELS.prism5,kind:'пятиугольная призма'});
     if((L&&L.length===8)||/четыр[еe]хугольн|правильн[а-я]*\s+четыр/.test(low))return fix(L,4,DEF_LABELS.cube,{solid:'cube',labels:prismOk(L,4)?L:DEF_LABELS.cube,kind:'четырёхугольная призма'});
     return fix(L,3,DEF_LABELS.prism,{solid:'prism',labels:prismOk(L,3)?L:DEF_LABELS.prism,kind:'треугольная призма'});
   }
@@ -79,6 +88,8 @@ function detectSolid(t){
   }
   if(/пирамид/.test(low)){
     L=labs('пирамид');
+    for(const [key,n,re,word] of [['pyr6',6,/шест[иь]угольн/,'шестиугольная'],['pyr5',5,/пят[иь]угольн/,'пятиугольная']])
+      if((L&&L.length===n+1)||re.test(low))return {solid:key,labels:L&&L.length===n+1?[...L.slice(1),L[0]]:DEF_LABELS[key],kind:word+' пирамида'};
     if((L&&L.length===5)||/четыр[еe]хугольн/.test(low)){
       if(L&&L.length===5)return {solid:'pyr4',labels:[L[1],L[2],L[3],L[4],L[0]],kind:'четырёхугольная пирамида'};
       return {solid:'pyr4',labels:DEF_LABELS.pyr4,kind:'четырёхугольная пирамида'};
@@ -94,12 +105,20 @@ function edgesOf(solid,labels){
   const E={cube:[[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]],
     prism:[[0,1],[1,2],[2,0],[3,4],[4,5],[5,3],[0,3],[1,4],[2,5]],
     pyr4:[[0,1],[1,2],[2,3],[3,0],[4,0],[4,1],[4,2],[4,3]],
-    tetra:[[0,1],[1,2],[2,0],[3,0],[3,1],[3,2]]}[solid];
+    tetra:[[0,1],[1,2],[2,0],[3,0],[3,1],[3,2]]}[solid]||ngonEdges(solid);
   return E.map(([i,j])=>[labels[i],labels[j]]);
 }
 // the first face is the base (основание)
 const FACES={cube:[[0,1,2,3],[4,5,6,7],[0,1,5,4],[1,2,6,5],[2,3,7,6],[3,0,4,7]],prism:[[0,1,2],[3,4,5],[0,1,4,3],[1,2,5,4],[2,0,3,5]],
   pyr4:[[0,1,2,3],[4,0,1],[4,1,2],[4,2,3],[4,3,0]],tetra:[[0,1,2],[3,0,1],[3,1,2],[3,2,0]]};
+function ngonEdges(solid){
+  const n=PRISM_N[solid]||PYR_N[solid],k=[...Array(n).keys()],nx=i=>(i+1)%n;
+  return PRISM_N[solid]?[...k.map(i=>[2*i,2*nx(i)]),...k.map(i=>[2*i+1,2*nx(i)+1]),...k.map(i=>[2*i,2*i+1])]:[...k.map(i=>[i,nx(i)]),...k.map(i=>[n,i])];
+}
+for(const key of [...Object.keys(PRISM_N),...Object.keys(PYR_N)]){
+  const n=PRISM_N[key]||PYR_N[key],k=[...Array(n).keys()],nx=i=>(i+1)%n;
+  FACES[key]=PRISM_N[key]?[k.map(i=>2*i),k.map(i=>2*i+1),...k.map(i=>[2*i,2*nx(i),2*nx(i)+1,2*i+1])]:[k,...k.map(i=>[n,i,nx(i)])];
+}
 
 // Several numbered tasks in one text (a photo of a page): take the one about a section.
 // Split only when at least two parts name a solid — otherwise «1)» may be a sub-question of one task.
@@ -353,13 +372,15 @@ function parseTask(raw){
 // when its letter comes after all base letters and isn't S — the way textbooks write «тетраэдр ABCD».
 const apexLast=(apex,base)=>apex!=='S'&&base.every(b=>b<apex);
 const labelsToText=(solid,L)=>{
-  if(solid==='pyr4')return [L[4],...L.slice(0,4)].join('');
+  if(solid==='pyr4'||PYR_N[solid])return [L[L.length-1],...L.slice(0,-1)].join('');
+  if(PRISM_N[solid])return deinter(L).join('');
   if(solid==='tetra')return apexLast(L[3],L.slice(0,3))?L.join(''):[L[3],...L.slice(0,3)].join('');
   return L.join('');
 };
 function textToLabels(solid,text){
   const L=normalize(text).toUpperCase().match(/[A-Z]\d*/g)||[];
-  if(solid==='pyr4'&&L.length)return [...L.slice(1),L[0]];
+  if((solid==='pyr4'||PYR_N[solid])&&L.length)return [...L.slice(1),L[0]];
+  if(PRISM_N[solid]&&L.length===2*PRISM_N[solid])return inter(L);
   if(solid==='tetra'&&L.length===4)return apexLast(L[3],L.slice(0,3))&&!(L[0]==='S'||L.slice(1).every(b=>b<L[0]))?L:[...L.slice(1),L[0]];
   return L;
 }

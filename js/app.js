@@ -2095,7 +2095,7 @@ function renderMine(){
   $('mine-n').textContent=a.length;
   $('mine-list').innerHTML=a.map(t=>`<li><button class="mine-open" data-id="${t.id}">
     <span class="mine-pic">${t.photo?`<img src="${t.photo}" alt="">`:`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7-4 7 4v7l-7 4-7-4z"/><path d="M5 9l7 4 7-4M12 13v7"/></svg>`}</span>
-    <span class="mine-txt"><b>${esc(fmt(({cube:'Куб',prism:'Призма',pyr4:'Пирамида',tetra:'Тетраэдр'}[t.solid]||'')+' '+labelsToText(t.solid,t.labels)))}</b><small>Сечение через ${esc(fmt(t.points.map(p=>p.name).join(', ')))} · ${mineWhen(t.at)}</small></span>
+    <span class="mine-txt"><b>${esc(fmt(({cube:'Куб',prism:'Призма',prism5:'Призма',prism6:'Призма',pyr4:'Пирамида',pyr5:'Пирамида',pyr6:'Пирамида',tetra:'Тетраэдр'}[t.solid]||'')+' '+labelsToText(t.solid,t.labels)))}</b><small>Сечение через ${esc(fmt(t.points.map(p=>p.name).join(', ')))} · ${mineWhen(t.at)}</small></span>
     ${t.done?'<span class="mine-done" title="Построено самостоятельно"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12.5l4 4 8-9"/></svg></span>':''}
   </button><button class="mine-del" data-del="${t.id}" aria-label="Удалить"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></button></li>`).join('');
 }
