@@ -1817,3 +1817,11 @@ html body.try-mode.in-train .sheet{height:100svh!important;box-sizing:border-box
 :root[data-theme=dark] .w-demo .w-skip{background:rgba(255,255,255,.14);color:#f5f5f7}
 /* знакомство: под панелью Safari светлый лист, а не тёмная полоса */
 html.w-light,html.w-light body{background:#f5f5f7!important}
+
+/* ---- ночь 11.12: в задаче на телефоне видно, какой режим включён ----
+   общее правило .seg (белая «таблетка» и белый текст у обеих кнопок) перебивало задуманное для телефона:
+   в тёмной теме «По шагам» и «Сам» выглядели одинаково. Включённый — серая плашка, выключенный — серый текст. */
+@media (max-width:760px){
+  body.in-train:not(.focus) #mode-seg button{color:var(--muted)!important;font-weight:500!important;box-shadow:none!important;background:none!important}
+  body.in-train:not(.focus) #mode-seg button[aria-pressed="true"]{background:var(--chip)!important;color:var(--ink)!important;font-weight:600!important}
+}
