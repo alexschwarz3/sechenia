@@ -9,7 +9,7 @@ const WELCOME=(()=>{
   const sm=t=>t*t*(3-2*t);
   let el=null,done=null;
   const LOGO='<svg viewBox="0 0 100 100" aria-hidden="true"><polygon points="50,14 17.1,33 17.1,71 50,90 82.9,71 82.9,33" fill="none" stroke="currentColor" stroke-width="8" stroke-linejoin="round"/><polygon points="50,14 82.9,33 50,52" fill="#f26b3a"/><path d="M17.1,33 50,52 50,90" fill="none" stroke="currentColor" stroke-width="8" stroke-linejoin="round"/></svg>';
-  function scrolly(root,onP){const sc=root.querySelector('.w-scroll'),f=()=>{const m=sc.scrollHeight-sc.clientHeight;onP(m>0?clamp(sc.scrollTop/m,0,1):1);};sc.addEventListener('scroll',f,{passive:true});addEventListener('resize',f);f();if(reduce)onP(1);}
+  function scrolly(root,onP,keep){const sc=root.querySelector('.w-scroll'),f=()=>{const m=sc.scrollHeight-sc.clientHeight;onP(m>0?clamp(sc.scrollTop/m,0,1):1);};sc.addEventListener('scroll',f,{passive:true});addEventListener('resize',f);f();if(reduce&&!keep)onP(1);}
   // 1) the cover
   function cover(){
     el=document.createElement('div');el.className='welcome w-cover';el.setAttribute('role','dialog');el.setAttribute('aria-label','Знакомство с сайтом');
@@ -158,22 +158,37 @@ const WELCOME=(()=>{
     el.innerHTML=`<div class="w-scroll"><div class="w-stage">
       <button class="w-skip">Пропустить</button>
       <div class="wc-dots">${CH.map(()=>'<i></i>').join('')}</div>
-      ${CH.map((c,i)=>`<section class="wc-ch" data-i="${i}"><div class="wc-vis"></div><div class="wc-txt"><span class="wc-k">${c.k}</span><h2>${c.h}</h2><p>${c.t}</p></div></section>`).join('')}
-      <div class="w-end"><h2>Всё это — бесплатно</h2><p>Три коротких вопроса — и подберём, с чего начать</p><button class="btn primary w-go">Начать</button></div>
+      ${CH.map((c,i)=>`<section class="wc-ch" data-i="${i}"><div class="wc-vis"></div><div class="wc-txt"><span class="wc-k">${c.k}</span><h2>${c.h}</h2><p>${c.t}</p>${i===N-1?'<button class="btn primary w-go">Начать</button>':''}</div></section>`).join('')}
       <p class="w-hint">Листай вниз<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></p>
-    </div><div class="w-track" style="height:${N*95+120}vh"></div></div>`;
+    </div><div class="w-track" style="height:${N*95+140}vh"></div></div>`;
     document.body.appendChild(el);
-    el.querySelector('.w-skip').onclick=finish;el.querySelector('.w-go').onclick=finish;
-    const secs=[...el.querySelectorAll('.wc-ch')],dots=[...el.querySelectorAll('.wc-dots i')],end=el.querySelector('.w-end'),hint=el.querySelector('.w-hint');
+    const me=el,sc=me.querySelector('.w-scroll'),stage=me.querySelector('.w-stage');
+    me.querySelector('.w-skip').onclick=finish;
+    const secs=[...me.querySelectorAll('.wc-ch')],dots=[...me.querySelectorAll('.wc-dots i')],dotsEl=me.querySelector('.wc-dots'),hint=me.querySelector('.w-hint');
     const ups=secs.map((s,i)=>CH[i].build(s.querySelector('.wc-vis')));
-    const SPAN=.92/N;
-    scrolly(el,p=>{
-      secs.forEach((s,i)=>{const a0=i*SPAN,q=win(p,a0,a0+SPAN),fi=i===0?1:sm(win(q,0,.14)),fo=i===N-1?1-sm(win(p,.9,.94)):1-sm(win(q,.88,1)),o=Math.min(fi,fo);
-        s.style.opacity=o.toFixed(3);s.style.visibility=o>0.001?'visible':'hidden';s.style.transform=`translateY(${((1-fi)*36-(1-fo)*36).toFixed(1)}px)`;
+    const last=secs[N-1],go=last.querySelector('.w-go'),txt=last.querySelector('.wc-txt'),vis=last.querySelector('.wc-vis'),city=last.querySelector('.wc-city');
+    // the chapters take the scroll up to END; after it the city of the last chapter grows to the whole screen and turns into the home page
+    const SPAN=.84/N,END=.86;let r0=null,left=false;
+    const leave=()=>{if(left)return;left=true;try{localStorage.setItem('sech-intro','1');}catch(e){}
+      me.classList.add('w-leave');el=null;if(done)done();done=null;setTimeout(()=>me.remove(),reduce?200:750);};
+    go.onclick=()=>{if(reduce){leave();return;}
+      const a=sc.scrollTop,b=sc.scrollHeight-sc.clientHeight,t0=performance.now(),D=Math.max(1100,Math.min(1600,600+(b-a)/3));
+      const f=n=>{if(left)return;const u=Math.min(1,(n-t0)/D);sc.scrollTop=a+(b-a)*(u<.5?2*u*u:1-Math.pow(-2*u+2,2)/2);if(u<1)requestAnimationFrame(f);else leave();};requestAnimationFrame(f);};
+    scrolly(me,p=>{if(left)return;
+      secs.forEach((s,i)=>{const a0=i*SPAN,q=win(p,a0,a0+SPAN),fi=i===0?1:sm(win(q,0,.14)),fo=i===N-1?1:1-sm(win(q,.88,1)),o=Math.min(fi,fo);
+        s.style.opacity=o.toFixed(3);s.style.visibility=o>0.001?'visible':'hidden';s.style.transform=reduce?'none':`translateY(${((1-fi)*36-(1-fo)*36).toFixed(1)}px)`;
         if(o>0.001)ups[i](win(q,.08,.86));dots[i].classList.toggle('on',p>=a0&&p<a0+SPAN||(i===N-1&&p>=a0));});
-      const e=sm(win(p,.93,.98));end.style.opacity=e.toFixed(3);end.style.transform=`translateY(${((1-e)*30).toFixed(1)}px)`;end.classList.toggle('on',e>.6);
-      el.querySelector('.wc-dots').style.opacity=(1-e).toFixed(3);hint.style.opacity=(1-win(p,0,.03)).toFixed(3);
-    });
+      // the button comes once the city is built
+      const gq=sm(win(p,(N-1)*SPAN+SPAN*.55,(N-1)*SPAN+SPAN*.8));go.style.opacity=gq.toFixed(3);go.classList.toggle('on',gq>.5);
+      // the city grows from its card to the whole screen; the words step back
+      const e=sm(win(p,END+.01,.99));
+      if(city){if(e>0&&!r0){const sr=stage.getBoundingClientRect(),cr=city.getBoundingClientRect(),vr=vis.getBoundingClientRect();r0={x:cr.left-vr.left,y:cr.top-vr.top,w:cr.width,h:cr.height,vx:sr.left-vr.left,vy:sr.top-vr.top,W:sr.width,H:sr.height};}
+        if(r0&&!reduce){const L=(a,b)=>(a+(b-a)*e).toFixed(1)+'px';Object.assign(city.style,{position:'absolute',left:L(r0.x,r0.vx),top:L(r0.y,r0.vy),width:L(r0.w,r0.W),height:L(r0.h,r0.H),maxHeight:'none',borderRadius:L(22,0),zIndex:3});}
+        if(e<=0&&r0){r0=null;['position','left','top','width','height','maxHeight','borderRadius','zIndex'].forEach(k=>city.style[k]='');}}
+      txt.style.opacity=(1-Math.min(1,e*2.2)).toFixed(3);dotsEl.style.opacity=(1-Math.min(1,e*3)).toFixed(3);hint.style.opacity=(1-win(p,0,.03)).toFixed(3);
+      if(reduce)city&&(city.style.opacity=(1-e).toFixed(3));
+      if(p>=.995)leave();
+    },true);
   }
   function finish(){try{localStorage.setItem('sech-intro','1');}catch(e){}
     if(el){const e=el;el=null;e.classList.add('out');setTimeout(()=>e.remove(),300);}if(done)done();done=null;}

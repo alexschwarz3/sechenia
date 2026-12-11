@@ -1704,3 +1704,8 @@ body.demo-mode #btn-view,body.demo-mode #btn-settings,body.demo-mode .goal-more{
 .wc-city{position:relative;width:100%;height:100%;max-height:360px;border-radius:22px;overflow:hidden;background:#fff}
 .wc-city canvas{width:100%;height:100%;display:block}
 @media (min-width:900px){.wc-vis{max-width:560px}}
+/* знакомство: выход в главную — город растёт на весь экран и растворяется в главной */
+.wc-txt .w-go{align-self:flex-start;margin-top:18px;min-height:52px;padding:0 32px;font-size:17px;opacity:0;pointer-events:none}
+.wc-txt .w-go.on{pointer-events:auto}
+.welcome.w-leave{opacity:0;pointer-events:none;transition:opacity .7s cubic-bezier(.4,0,.2,1)}
+@media (prefers-reduced-motion:reduce){.welcome.w-leave{transition:opacity .15s linear}}
