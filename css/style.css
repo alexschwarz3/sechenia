@@ -1825,3 +1825,5 @@ html.w-light,html.w-light body{background:#f5f5f7!important}
   body.in-train:not(.focus) #mode-seg button{color:var(--muted)!important;font-weight:500!important;box-shadow:none!important;background:none!important}
   body.in-train:not(.focus) #mode-seg button[aria-pressed="true"]{background:var(--chip)!important;color:var(--ink)!important;font-weight:600!important}
 }
+/* ---- формулы: степень после наклонной буквы не налезает на неё (a² в «a²√3/4») ---- */
+.m i+.m-sup{margin-left:.38em}
