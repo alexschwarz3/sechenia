@@ -822,7 +822,9 @@ function drawScene(){
   // the frame is the box around everything drawn, centred on that box: a trace far on one side
   // takes room only on its side, the solid does not shrink on both sides for it
   let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;
-  const xtra=[];if(expected&&expected.type==='cross'&&!lesson){const r=lineInter(st.lines[expected.args[0]],st.lines[expected.args[1]]);if(r.type==='point')xtra.push(r.p);}
+  const xtra=[];if(expected&&expected.type==='cross'){const r=lineInter(st.lines[expected.args[0]],st.lines[expected.args[1]]);if(r.type==='point')xtra.push(r.p);}
+  // урок «отметь, где KL встречает продолжение AB»: эта точка тоже должна попасть на экран, иначе её не нажать
+  {const cs=lesson&&curStep();if(cs&&cs.type==='cross'){try{const r=lineInter(lineOf(cs.a),lineOf(cs.b));if(r.type==='point')xtra.push(r.p);}catch(e){}}}
   for(const q of [...Object.values(S.V),...st.points.map(q=>q.p),...xtra]){const d=sub(q,S.center),px=d[0]-OB0*d[2],py=d[1]-OB0*d[2];
     x0=Math.min(x0,px);x1=Math.max(x1,px);y0=Math.min(y0,py);y1=Math.max(y1,py);}
   const ex=(x1-x0)/2,ey=(y1-y0)/2,axT=(x1+x0)/2,ayT=(y1+y0)/2;
