@@ -2418,6 +2418,7 @@ document.querySelectorAll('[data-arrow]').forEach(b=>b.insertAdjacentHTML('befor
 route();
 // the demo of the welcome screen: the real walkthrough of a task by the trace method, driven by the scroll
 window.SECH_DATA={STAGES,ALBUM};
+window.SECH_HOME=()=>{document.body.classList.remove('try-mode','demo-mode');goLearn();scrollTo(0,0);};
 window.SECH_DEMO={start(){form.solid='cube';form.labels=solidDefLabels('cube');form.kind=null;
     form.points=[{name:'K',kind:'edge',a:'A',b:'A1',p:1,q:1},{name:'L',kind:'edge',a:'B',b:'C',p:1,q:2},{name:'M',kind:'edge',a:'C1',b:'D1',p:1,q:1}];
     const b=buildTask({solid:form.solid,labels:form.labels,points:form.points});if(b.error)return 0;b.title='Куб ABCDA1B1C1D1';

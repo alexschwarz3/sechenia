@@ -169,8 +169,31 @@ const WELCOME=(()=>{
     const last=secs[N-1],go=last.querySelector('.w-go'),txt=last.querySelector('.wc-txt'),vis=last.querySelector('.wc-vis'),city=last.querySelector('.wc-city');
     // the chapters take the scroll up to END; after it the city of the last chapter grows to the whole screen and turns into the home page
     const SPAN=.84/N,END=.86;let r0=null,left=false;
+    // the end: the camera flies out of the city — the city shrinks into its place on the home page, the home page comes up around it
     const leave=()=>{if(left)return;left=true;try{localStorage.setItem('sech-intro','1');}catch(e){}
-      me.classList.add('w-leave');el=null;if(done)done();done=null;setTimeout(()=>me.remove(),reduce?200:750);};
+      const end=()=>{el=null;const d=done;done=null;if(d)d();};
+      if(window.SECH_HOME)window.SECH_HOME();
+      const hero=document.getElementById('hero-pic'),view=document.getElementById('view-learn');
+      if(reduce||!city){me.classList.add('w-leave');setTimeout(()=>{me.remove();end();},reduce?160:700);return;}
+      requestAnimationFrame(()=>{const hr=hero&&hero.getBoundingClientRect(),cr=city.getBoundingClientRect();
+        if(!hr||!hr.width||!view){me.classList.add('w-leave');setTimeout(()=>{me.remove();end();},700);return;}
+        // the city goes on top of everything; the rest of the intro fades away under it
+        document.body.appendChild(city);
+        Object.assign(city.style,{position:'fixed',left:cr.left+'px',top:cr.top+'px',width:cr.width+'px',height:cr.height+'px',zIndex:720,margin:'0',maxHeight:'none',borderRadius:'0px',pointerEvents:'none'});
+        me.classList.add('w-leave','w-fast');
+        const R0=parseFloat(getComputedStyle(hero).borderTopLeftRadius)||16,ox=hr.left+hr.width/2,oy=hr.top+hr.height/2;
+        view.style.transformOrigin=`${ox}px ${oy}px`;view.style.willChange='transform,opacity';
+        const D=1500,t0=performance.now(),E=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+        const f=n=>{const u=Math.min(1,(n-t0)/D),e=E(u),push=Math.sin(Math.PI*Math.min(1,u/.3))*.05*(1-u);
+          // a short push in, then the long pull back to the card on the home page
+          const L=(a,b)=>a+(b-a)*e,w=L(cr.width,hr.width)*(1+push),h=L(cr.height,hr.height)*(1+push),cx=L(cr.left+cr.width/2,ox),cy=L(cr.top+cr.height/2,oy);
+          Object.assign(city.style,{left:(cx-w/2).toFixed(1)+'px',top:(cy-h/2).toFixed(1)+'px',width:w.toFixed(1)+'px',height:h.toFixed(1)+'px',borderRadius:(R0*e).toFixed(1)+'px'});
+          // the home page around comes from close up — as if the camera moves back
+          const k=1+(Math.sqrt(cr.width/hr.width*cr.height/hr.height)-1)*(1-e);view.style.transform=`scale(${k.toFixed(4)})`;view.style.opacity=Math.min(1,e*1.6).toFixed(3);
+          if(u<1){requestAnimationFrame(f);return;}
+          view.style.transform=view.style.transformOrigin=view.style.opacity=view.style.willChange='';
+          city.style.transition='opacity .35s ease';city.style.opacity='0';setTimeout(()=>city.remove(),400);me.remove();setTimeout(end,250);};
+        requestAnimationFrame(f);});};
     go.onclick=()=>{if(reduce){leave();return;}
       const a=sc.scrollTop,b=sc.scrollHeight-sc.clientHeight,t0=performance.now(),D=Math.max(1100,Math.min(1600,600+(b-a)/3));
       const f=n=>{if(left)return;const u=Math.min(1,(n-t0)/D);sc.scrollTop=a+(b-a)*(u<.5?2*u*u:1-Math.pow(-2*u+2,2)/2);if(u<1)requestAnimationFrame(f);else leave();};requestAnimationFrame(f);};
