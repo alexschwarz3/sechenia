@@ -474,7 +474,8 @@ function doUndo(){
 
 // ---------- taps ----------
 // where two drawn lines cross on the screen (whether or not they meet in space)
-function crossingAt(x,y,radius){
+// skew: шаг «где рёбра только кажутся пересекающимися» — тогда нужны как раз такие пары рёбер
+function crossingAt(x,y,radius,skew){
   let best=null,bd=radius,want=null;
   const ex=guideOn()&&expected.type==='cross'?expected.args:null;
   for(let a=0;a<screenLines.length;a++)for(let b=a+1;b<screenLines.length;b++){
@@ -484,7 +485,8 @@ function crossingAt(x,y,radius){
     const w=[q.a[0]-p.a[0],q.a[1]-p.a[1]],t=(w[0]*u[1]-w[1]*u[0])/den,v=(w[0]*r[1]-w[1]*r[0])/den;
     if(t<0||t>1||v<0||v>1)continue;
     // two edges that only seem to cross (hidden edge behind a visible one) are never a construction
-    if(st.lines[p.i].kind==='edge'&&st.lines[q.i].kind==='edge'&&lineInter(st.lines[p.i],st.lines[q.i]).type!=='point')continue;
+    const fake=lineInter(st.lines[p.i],st.lines[q.i]).type!=='point';
+    if(skew?!fake:st.lines[p.i].kind==='edge'&&st.lines[q.i].kind==='edge'&&fake)continue;
     const cx=p.a[0]+r[0]*t,cy=p.a[1]+r[1]*t,d=Math.hypot(cx-x,cy-y);
     // crossings that sit on an existing point are just that point
     if(d<bd&&!screenPts.some(s=>Math.hypot(s.x-cx,s.y-cy)<6)){bd=d;best={pair:[p.i,q.i],x:cx,y:cy,d};}
@@ -526,7 +528,7 @@ function onTap(hit,x,y,touch){
   if(ls&&(ls.type==='vertex'||ls.type==='edge')){
     if(!hit)return;
   }else if(ls&&ls.type==='skew'){
-    const c=crossingAt(x,y,touch?18:11);
+    const c=crossingAt(x,y,touch?18:11,true);
     if(c)return tapCrossing(c);
     setFeedback('','Нажми туда, где две линии на рисунке пересекаются.');return renderAll();
   }
@@ -1226,6 +1228,22 @@ $('btn-step').onclick=()=>{
   const s=curStep();
   if(s&&s.type==='choice'){setFeedback('hint','Здесь нужно выбрать ответ. Подумай над вопросом ещё раз.');return renderAll();}
   if(s&&(s.type==='theory'||s.type==='look'))return lessonCheck('continue');
+  // «найди вершину / ребро», «покрути»: показать ответ на чертеже, дать на него посмотреть и идти дальше
+  if(s&&(s.type==='vertex'||s.type==='edge'||s.type==='rotate')){
+    const tok=lesson,at=lesson.step;
+    if(s.type==='rotate'){tYaw+=0.7;vYaw=vPitch=0;setFeedback('hint','Вот так: фигуру можно крутить пальцем.');}
+    else{hintHL=s.type==='vertex'?{points:[ptIdx(s.name)].filter(i=>i>=0),lines:[]}:resolveHL({edges:[s.name]});
+      setFeedback('hint',s.type==='vertex'?`Вот вершина ${fmt(s.name)} — она обведена кружком.`:`Вот ребро ${fmt(s.name)} — оно подсвечено.`);}
+    renderAll();draw();
+    setTimeout(()=>{if(lesson===tok&&lesson.step===at)lessonCheck(s.type,s.type==='edge'?[s.name]:s.name);},1300);
+    return;
+  }
+  if(s&&s.type==='skew'){const c=crossingAt(0,0,Infinity,true);if(c){hintHL={points:[],lines:c.pair};setFeedback('hint','Вот такое место: рёбра подсвечены.');renderAll();const tok=lesson,at=lesson.step;setTimeout(()=>{if(lesson===tok&&lesson.step===at)tapCrossing(c);},1300);return;}}
+  // «попробуй соединить K и M»: сделать эту попытку за ученика, чтобы он увидел ответ тренажёра
+  if(s&&s.type==='reject'&&s.hl&&s.hl.points&&s.hl.points.length===2){
+    const a=ptIdx(s.hl.points[0]),b=ptIdx(s.hl.points[1]);
+    if(a>=0&&b>=0){sel=null;return tryLine(a,b);}
+  }
   if(s&&s.type!=='solve'&&s.type!=='demo'){
     const f=lessonDoStep(s);
     if(!f){$('btn-hint').click();return;}
