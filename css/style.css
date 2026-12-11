@@ -1815,3 +1815,5 @@ html body.try-mode.in-train .sheet{height:100svh!important;box-sizing:border-box
 /* разбор в знакомстве на тёмной теме: «Пропустить» светлым по тёмному */
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .w-demo .w-skip{background:rgba(255,255,255,.14);color:#f5f5f7}}
 :root[data-theme=dark] .w-demo .w-skip{background:rgba(255,255,255,.14);color:#f5f5f7}
+/* знакомство: под панелью Safari светлый лист, а не тёмная полоса */
+html.w-light,html.w-light body{background:#f5f5f7!important}

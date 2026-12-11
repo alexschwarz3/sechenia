@@ -17,7 +17,10 @@ const WELCOME=(()=>{
   // a layer leaves: fades out, then goes away
   const drop=(x,ms)=>{if(!x)return;x.classList.add('out');setTimeout(()=>x.remove(),ms||320);};
   // 1) the cover
-  function cover(){
+  // Safari paints the strip under its toolbar with the page colour: on the light screens of the intro make it light too
+  const metas=[...document.querySelectorAll('meta[name="theme-color"]')].map(m=>[m,m.content]);
+  function tone(light){document.documentElement.classList.toggle('w-light',!!light);metas.forEach(([m,c])=>m.content=light?'#f5f5f7':c);}
+  function cover(){tone(true);
     el=document.createElement('div');el.className='welcome w-cover';el.setAttribute('role','dialog');el.setAttribute('aria-label','Знакомство с сайтом');
     el.innerHTML=`<div class="w-scroll"><div class="w-stage">
       <button class="w-skip">Пропустить</button>
@@ -55,7 +58,7 @@ const WELCOME=(()=>{
   }
   // 2) the plane: a real 3D cube, the scroll moves a plane through it and the section changes — then the cut and our drawing
   let busy=false;
-  async function plane(){if(busy||!el)return;busy=true;const e=el;
+  async function plane(){if(busy||!el)return;busy=true;const e=el;tone(true);
     if(typeof WELCOME3D==='undefined'){busy=false;demo();return;}
     const btn=e.querySelector('.w-try');btn.classList.add('busy');btn.setAttribute('aria-busy','true');
     // the new layer waits invisible until its first frame is drawn, then the two cross-fade (no blank sheet in between)
@@ -75,7 +78,7 @@ const WELCOME=(()=>{
     ctl.go.onclick=()=>{if(el!==me)return;close();demo();};
   }
   // 3) the demo: the real «разбор по шагам» of a task by the trace method; the scroll turns the steps
-  function demo(){const e=el;el=null;drop(e);
+  function demo(){const e=el;el=null;drop(e);tone(false);
     const n=window.SECH_DEMO?window.SECH_DEMO.start():0;if(!n){tryIt();return;}
     el=document.createElement('div');el.className='welcome w-demo';el.setAttribute('aria-label','Как строится сечение');
     el.innerHTML=`<div class="w-scroll"><div class="w-stage">
@@ -92,7 +95,7 @@ const WELCOME=(()=>{
       tag.style.opacity=(1-smooth(win(p,.04,.12))).toFixed(3);const e2=smooth(win(p,.9,.98));if(e2>0){const ga=document.querySelector('.goal-actions'),r=ga&&ga.getBoundingClientRect();if(r&&r.height){nx.style.top=(r.top+r.height/2-26).toFixed(0)+'px';nx.style.bottom='auto';}}nx.style.opacity=e2.toFixed(3);nx.classList.toggle('on',e2>.6);},true);
   }
   // 3) the try-out on the real drawing
-  function tryIt(){const e=el;el=null;drop(e);
+  function tryIt(){const e=el;el=null;drop(e);tone(false);
     if(window.SECH_TRY)window.SECH_TRY(story);else story();}
   // 4) what the site does — chapters; each has a small live scene drawn by the site itself (no screenshots), driven by the scroll
   const svgOf=(key,t,size)=>typeof SOLIDLOOK!=='undefined'?SOLIDLOOK.svg(key,t,size):'';
@@ -173,7 +176,7 @@ const WELCOME=(()=>{
        return a=>{if(!city&&a>0&&typeof CITY!=='undefined'){try{city=CITY.mount(host,{onTap:()=>{}});}catch(e){city=null;}}
          const n=Math.round(sm(win(a,.05,.85))*13);if(city&&n!==last){last=n;city.update({built:Array.from({length:13},(_,k)=>k<n),cur:n<13?n:-1,curFrac:.5,goalMet:n>=13});if(n>0)city.grow&&city.grow(n-1);}};}},
   ];
-  function story(){
+  function story(){tone(true);
     const N=CH.length;
     el=document.createElement('div');el.className='welcome w-story w-pre';el.setAttribute('role','dialog');el.setAttribute('aria-label','Что умеет сайт');
     el.innerHTML=`<div class="w-scroll"><div class="w-stage">
@@ -194,7 +197,7 @@ const WELCOME=(()=>{
     const prepHome=()=>{if(homeReady)return;homeReady=true;if(window.SECH_HOME)window.SECH_HOME();};
     // the end: the camera flies out of the city — the city shrinks into its place on the home page, the home page comes up around it
     const leave=()=>{if(left)return;left=true;try{localStorage.setItem('sech-intro','1');}catch(e){}
-      const end=()=>{el=null;const d=done;done=null;if(d)d();};
+      const end=()=>{tone(false);el=null;const d=done;done=null;if(d)d();};
       prepHome();
       const hero=document.getElementById('hero-pic'),view=document.getElementById('view-learn'),head=document.querySelector('header.top');
       if(reduce||!city){me.classList.add('w-leave');setTimeout(()=>{me.remove();end();},reduce?160:700);return;}
@@ -237,7 +240,7 @@ const WELCOME=(()=>{
       if(p>=.995)leave();
     },true);
   }
-  function finish(){try{localStorage.setItem('sech-intro','1');}catch(e){}
+  function finish(){tone(false);try{localStorage.setItem('sech-intro','1');}catch(e){}
     const e=el;el=null;drop(e);if(done)done();done=null;}
   const should=()=>{try{return !localStorage.getItem('sech-intro');}catch(e){return false;}};
   return {show:cb=>{done=cb;cover();},should,story:cb=>{if(cb)done=cb;story();}};
