@@ -2435,7 +2435,7 @@ window.SECH_TRY=onDone=>{
   showView('train');beginRun({i:-1,def,step:0,finished:false,secDone:false,results:[],intro:true,onDone},def.given,'#try');
 };
 // first visit: the short story of the site, then the three questions
-if(typeof WELCOME!=='undefined'&&(new URLSearchParams(location.search).get('intro')==='w'||(firstVisit&&WELCOME.should())))WELCOME.show(()=>{if(firstVisit)showOnb(0);});
+if(typeof WELCOME!=='undefined'&&(new URLSearchParams(location.search).get('intro')==='w'||(firstVisit&&WELCOME.should())))WELCOME.show(()=>{if(firstVisit){showOnb(0);const o=$('onb');o.classList.remove('soft');void o.offsetWidth;o.classList.add('soft');setTimeout(()=>o.classList.remove('soft'),900);}});
 else if(firstVisit)showOnb(0);
 CITY.snow();
 }

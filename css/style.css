@@ -1710,3 +1710,7 @@ body.demo-mode #btn-view,body.demo-mode #btn-settings,body.demo-mode .goal-more{
 .welcome.w-leave{opacity:0;pointer-events:none;transition:opacity .7s cubic-bezier(.4,0,.2,1)}
 @media (prefers-reduced-motion:reduce){.welcome.w-leave{transition:opacity .15s linear}}
 .welcome.w-leave.w-fast{transition:opacity .45s ease}
+/* вопросы после знакомства выезжают снизу листом, а не выскакивают */
+.onb.soft{animation:onb-soft .8s cubic-bezier(.2,.8,.2,1) both}
+@keyframes onb-soft{from{opacity:0;transform:translateY(48px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.onb.soft{animation:onb-fade .15s linear both}@keyframes onb-fade{from{opacity:0}to{opacity:1}}}
