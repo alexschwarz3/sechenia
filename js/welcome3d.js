@@ -26,13 +26,13 @@ const WELCOME3D=(()=>{
     const ang=p=>{const q=[p[0]-c[0],p[1]-c[1],p[2]-c[2]];return Math.atan2(q[0]*v[0]+q[1]*v[1]+q[2]*v[2],q[0]*u[0]+q[1]*u[1]+q[2]*u[2]);};
     return pts.sort((a,b)=>ang(a)-ang(b));}
 
+  // the modules come from the CDN: preload() starts it early (on the cover), create() waits for the same promise
+  let mods=null;
+  const preload=()=>mods||(mods=Promise.all([import('three'),import('three/addons/lines/LineSegments2.js'),import('three/addons/lines/LineSegmentsGeometry.js'),import('three/addons/lines/LineMaterial.js')])
+    .catch(e=>{mods=null;throw e;}));
   async function create(stage){
-    let T,LS2,LSG,LM,EC,RP,UB,OP;
-    try{T=await import('three');
-      [{LineSegments2:LS2},{LineSegmentsGeometry:LSG},{LineMaterial:LM},{EffectComposer:EC},{RenderPass:RP},{UnrealBloomPass:UB},{OutputPass:OP}]=await Promise.all([
-        import('three/addons/lines/LineSegments2.js'),import('three/addons/lines/LineSegmentsGeometry.js'),import('three/addons/lines/LineMaterial.js'),
-        import('three/addons/postprocessing/EffectComposer.js'),import('three/addons/postprocessing/RenderPass.js'),
-        import('three/addons/postprocessing/UnrealBloomPass.js'),import('three/addons/postprocessing/OutputPass.js')]);}catch(e){return null;}
+    let T,LS2,LSG,LM;
+    try{[T,{LineSegments2:LS2},{LineSegmentsGeometry:LSG},{LineMaterial:LM}]=await preload();}catch(e){return null;}
     let R;try{R=new T.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance'});R.setClearColor(0,0);}catch(e){return null;}
     const dpr=Math.min(2,devicePixelRatio||1);R.setPixelRatio(dpr);R.localClippingEnabled=true;
     R.domElement.className='w3-canvas';stage.prepend(R.domElement);
@@ -78,7 +78,7 @@ const WELCOME3D=(()=>{
       <p class="w3-say w3-s1">Плоскость разрезает куб.<br>Срез — это и есть <span>сечение</span></p>
       <div class="w3-end"><h2>На сайте ты научишься строить его сам</h2><p>Не угадывать, а строить: по шагам, на чертеже, с объяснением каждого хода</p>
         <button class="btn primary w3-go">Показать, как</button></div>
-      <p class="w3-drag">Крути куб пальцем</p>`;
+      <p class="w3-drag">${matchMedia('(pointer:fine)').matches?'Покрути куб мышкой':'Крути куб пальцем'}</p>`;
     stage.appendChild(cap);
     const $=s=>cap.querySelector(s),shapeEl=$('.w3-shape'),nEl=$('.w3-n'),sidesEl=$('.w3-sides'),wordEl=$('.w3-word');
     // the finger turns the cube; the scroll stays vertical
@@ -86,7 +86,9 @@ const WELCOME3D=(()=>{
     const pd=e=>{down={x:e.clientX,t:performance.now()};},pm=e=>{if(!down)return;const dx=e.clientX-down.x;down.x=e.clientX;uy+=dx*.008;vy=dx*.008;},pu=()=>{down=null;};
     sc.addEventListener('pointerdown',pd);addEventListener('pointermove',pm);addEventListener('pointerup',pu);addEventListener('pointercancel',pu);
     const size=()=>{const w=stage.clientWidth,h=stage.clientHeight;R.setSize(w,h,false);res.set(w*dpr,h*dpr);
-      [olM,rimM,...halves.flatMap(h=>[h.frontM,h.backM])].forEach(m=>m.resolution.set(w*dpr,h*dpr));cam.aspect=w/h;cam.updateProjectionMatrix();};
+      [olM,rimM,...halves.flatMap(h=>[h.frontM,h.backM])].forEach(m=>m.resolution.set(w*dpr,h*dpr));cam.aspect=w/h;
+      // on a wide screen the words take the left side: the cube moves to the right
+      if(w/h>1.25)cam.setViewOffset(w,h,-Math.round(w*.2),0,w,h);else cam.clearViewOffset();cam.updateProjectionMatrix();};
     size();addEventListener('resize',size);
     let target=0,cur=0,lastN=0,flash=0,raf=0,alive=true;const t0=performance.now();
     const col=new T.Color(),cWhite=new T.Color('#ffffff'),cInk=new T.Color('#1c1c1e'),cGrey=new T.Color('#8e8e93'),cGlass=new T.Color(0x9aa3c7),cPaperFace=new T.Color('#d6d6dc'),cHot=new T.Color('#ff4d6d'),cSec=new T.Color('#d81e3c'),cSolid=new T.Color('#e4e4e8');
@@ -96,7 +98,7 @@ const WELCOME3D=(()=>{
       if(!down){uy+=vy;vy*=.92;}
       const cut=sm(win(p,.68,.8)),draw=sm(win(p,.84,.96)),born=sm(win(p,0,.06));
       // the camera: a slow turn with the scroll, plus the finger; at the end — our usual view of the drawing
-      const fit=Math.max(1,.72/cam.aspect),yaw=mix(.62+p*1.1-cut*.35+Math.sin((now-t0)/4000)*.04,.48,draw)+uy*(1-draw*.6),pitch=mix(.44+.12*cut,.36,draw),dist=(mix(mix(10.5,9.4,born),10.6,draw)+cut*1.6)*fit;
+      const fit=Math.max(cam.aspect>1.25?1.12:1,.72/cam.aspect),yaw=mix(.62+p*1.1-cut*.35+Math.sin((now-t0)/4000)*.04,.48,draw)+uy*(1-draw*.6),pitch=mix(.44+.12*cut,.36,draw),dist=(mix(mix(10.5,9.4,born),10.6,draw)+cut*1.6)*fit;
       cam.fov=mix(30,24,draw);cam.updateProjectionMatrix();
       cam.position.set(Math.sin(yaw)*Math.cos(pitch)*dist,Math.sin(pitch)*dist+mix(.15,0,draw),Math.cos(yaw)*Math.cos(pitch)*dist);cam.lookAt(0,mix(-.75,-.6,draw)*Math.min(1.4,fit*.8)+cut*.35*(1-draw),0);
       // the plane and the section
@@ -143,5 +145,5 @@ const WELCOME3D=(()=>{
       dispose(){alive=false;cancelAnimationFrame(raf);removeEventListener('resize',size);removeEventListener('pointermove',pm);removeEventListener('pointerup',pu);removeEventListener('pointercancel',pu);
         sc.removeEventListener('pointerdown',pd);R.dispose();R.forceContextLoss&&R.forceContextLoss();}};
   }
-  return {create,section,planeAt};
+  return {create,preload,section,planeAt};
 })();

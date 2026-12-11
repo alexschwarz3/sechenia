@@ -9,13 +9,19 @@ const WELCOME=(()=>{
   const sm=t=>t*t*(3-2*t);
   let el=null,done=null;
   const LOGO='<svg viewBox="0 0 100 100" aria-hidden="true"><polygon points="50,14 17.1,33 17.1,71 50,90 82.9,71 82.9,33" fill="none" stroke="currentColor" stroke-width="8" stroke-linejoin="round"/><polygon points="50,14 82.9,33 50,52" fill="#f26b3a"/><path d="M17.1,33 50,52 50,90" fill="none" stroke="currentColor" stroke-width="8" stroke-linejoin="round"/></svg>';
-  function scrolly(root,onP,keep){const sc=root.querySelector('.w-scroll'),f=()=>{const m=sc.scrollHeight-sc.clientHeight;onP(m>0?clamp(sc.scrollTop/m,0,1):1);};sc.addEventListener('scroll',f,{passive:true});addEventListener('resize',f);f();if(reduce&&!keep)onP(1);}
+  // the scroll of a layer drives its scene; with reduced motion a layer without «keep» simply shows its end state and needs no scrolling
+  function scrolly(root,onP,keep){const sc=root.querySelector('.w-scroll');
+    if(reduce&&!keep){root.classList.add('w-still');onP(1);return;}
+    const f=()=>{if(!root.isConnected){removeEventListener('resize',f);return;}const m=sc.scrollHeight-sc.clientHeight;onP(m>0?clamp(sc.scrollTop/m,0,1):1);};
+    sc.addEventListener('scroll',f,{passive:true});addEventListener('resize',f);f();}
+  // a layer leaves: fades out, then goes away
+  const drop=(x,ms)=>{if(!x)return;x.classList.add('out');setTimeout(()=>x.remove(),ms||320);};
   // 1) the cover
   function cover(){
     el=document.createElement('div');el.className='welcome w-cover';el.setAttribute('role','dialog');el.setAttribute('aria-label','Знакомство с сайтом');
     el.innerHTML=`<div class="w-scroll"><div class="w-stage">
       <button class="w-skip">Пропустить</button>
-      <p class="w-kick"><span class="w-logo">${LOGO}</span>Тренажёр по стереометрии</p>
+      <p class="w-kick"><span class="w-logo">${LOGO}</span><span class="w-kt">Тренажёр по стереометрии</span></p>
       <div class="w-word" aria-label="Сечения"><span class="w-half w-top">СЕЧЕНИЯ</span><span class="w-half w-bot">СЕЧЕНИЯ</span><i class="w-cut"></i><i class="w-plane"></i></div>
       <div class="w-lead"><h2>Сечение — это след плоскости внутри фигуры</h2><p>Сайт научит строить любые сечения — шаг за шагом, с объяснением каждого хода. Смотри, как это выглядит</p>
         <button class="btn primary w-try">Показать</button></div>
@@ -24,15 +30,22 @@ const WELCOME=(()=>{
     document.body.appendChild(el);
     el.querySelector('.w-skip').onclick=finish;
     el.querySelector('.w-try').onclick=plane;
+    // three.js comes from the network: start loading it now, while the cover is read
+    if(typeof WELCOME3D!=='undefined'&&WELCOME3D.preload)WELCOME3D.preload();
     const top=el.querySelector('.w-top'),bot=el.querySelector('.w-bot'),cut=el.querySelector('.w-cut'),pl=el.querySelector('.w-plane'),lead=el.querySelector('.w-lead'),hint=el.querySelector('.w-hint'),kick=el.querySelector('.w-kick');
     // the cut line and the edge of the halves are the same line: compute it from the real size of the word
-    const ANG=8,fit=()=>{const w=el.querySelector('.w-word'),W=w.clientWidth*1.2,H=w.clientHeight,pc=Math.min(48,W*Math.tan(ANG*Math.PI/180)/H*50);
-      el.style.setProperty('--c1',(50+pc)+'%');el.style.setProperty('--c2',(50-pc)+'%');};fit();addEventListener('resize',fit);
+    // the red line turns about the centre of the word box: the halves are cut exactly along it
+    const me=el,word=me.querySelector('.w-word'),TAN=Math.tan(8*Math.PI/180);
+    const fit=()=>{if(!me.isConnected){removeEventListener('resize',fit);return;}
+      const W=word.clientWidth,H=word.clientHeight,x0=W/2,y0=H/2,hx=top.offsetLeft,hy=top.offsetTop,hw=top.offsetWidth||1,hh=top.offsetHeight||1;
+      const yAt=x=>y0-(x-x0)*TAN,pct=y=>((y-hy)/hh*100).toFixed(2)+'%';
+      me.style.setProperty('--c1',pct(yAt(hx-.1*hw)));me.style.setProperty('--c2',pct(yAt(hx+1.1*hw)));};
+    fit();addEventListener('resize',fit);if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fit);
     scrolly(el,p=>{
       // the plane sweeps across the word, then the halves part along it
       const sw=smooth(win(p,.04,.4)),sp=smooth(win(p,.36,.66)),ld=smooth(win(p,.6,.86));
       pl.style.transform=`translateX(${(-60+sw*120).toFixed(1)}vw) rotate(-8deg)`;pl.style.opacity=(Math.sin(Math.PI*sw)).toFixed(3);
-      cut.style.transform=`rotate(-8deg) scaleX(${sw.toFixed(3)})`;cut.style.opacity=(sw>0?1:0)*(1-sp*.2);
+      cut.style.transform=`rotate(-8deg) translateX(-50%) scaleX(${sw.toFixed(3)}) translateX(50%)`;cut.style.opacity=(sw>0?1:0)*(1-sp*.2);
       top.style.transform=`translate(${(-sp*8).toFixed(1)}px,${(-sp*22).toFixed(1)}px) rotate(${(-sp*2).toFixed(2)}deg)`;
       bot.style.transform=`translate(${(sp*8).toFixed(1)}px,${(sp*22).toFixed(1)}px) rotate(${(sp*2).toFixed(2)}deg)`;
       el.style.setProperty('--gap',(sp*1).toFixed(3));
@@ -41,22 +54,28 @@ const WELCOME=(()=>{
     });
   }
   // 2) the plane: a real 3D cube, the scroll moves a plane through it and the section changes — then the cut and our drawing
-  async function plane(){const e=el;el=null;
-    if(typeof WELCOME3D==='undefined'){e.remove();demo();return;}
-    const me=document.createElement('div');me.className='welcome w-3d';me.setAttribute('role','dialog');me.setAttribute('aria-label','Как плоскость режет куб');
+  let busy=false;
+  async function plane(){if(busy||!el)return;busy=true;const e=el;
+    if(typeof WELCOME3D==='undefined'){busy=false;demo();return;}
+    const btn=e.querySelector('.w-try');btn.classList.add('busy');btn.setAttribute('aria-busy','true');
+    // the new layer waits invisible until its first frame is drawn, then the two cross-fade (no blank sheet in between)
+    const me=document.createElement('div');me.className='welcome w-3d w-pre';me.setAttribute('role','dialog');me.setAttribute('aria-label','Как плоскость режет куб');
     me.innerHTML=`<div class="w-scroll"><div class="w-stage"><button class="w-skip">Пропустить</button></div><div class="w-track"></div></div>`;
     document.body.appendChild(me);
     const ctl=await WELCOME3D.create(me.querySelector('.w-stage'));
-    e.classList.add('out');setTimeout(()=>e.remove(),300);
+    busy=false;
+    if(el!==e){if(ctl)ctl.dispose();me.remove();return;}
     if(!ctl){me.remove();demo();return;}
     el=me;
-    const close=()=>{ctl.dispose();};
+    scrolly(me,p=>ctl.set(p),true);
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{me.classList.remove('w-pre');setTimeout(()=>e.remove(),520);}));
+    // the context is dropped only after the layer has faded and left the page (else Chrome draws a «sad face» in the fading canvas)
+    const close=()=>{setTimeout(()=>ctl.dispose(),400);};
     me.querySelector('.w-skip').onclick=()=>{close();finish();};
-    ctl.go.onclick=()=>{const x=el;el=null;close();x.classList.add('out');setTimeout(()=>x.remove(),300);demo();};
-    scrolly(me,p=>ctl.set(p));
+    ctl.go.onclick=()=>{if(el!==me)return;close();demo();};
   }
   // 3) the demo: the real «разбор по шагам» of a task by the trace method; the scroll turns the steps
-  function demo(){const e=el;el=null;if(e){e.classList.add("out");setTimeout(()=>e.remove(),300);}
+  function demo(){const e=el;el=null;drop(e);
     const n=window.SECH_DEMO?window.SECH_DEMO.start():0;if(!n){tryIt();return;}
     el=document.createElement('div');el.className='welcome w-demo';el.setAttribute('aria-label','Как строится сечение');
     el.innerHTML=`<div class="w-scroll"><div class="w-stage">
@@ -65,14 +84,15 @@ const WELCOME=(()=>{
       <div class="w-next"><button class="btn primary w-try">Теперь попробуй сам</button></div>
     </div><div class="w-track" style="height:${(n+1)*55}vh"></div></div>`;
     document.body.appendChild(el);
-    el.querySelector('.w-skip').onclick=()=>{window.SECH_DEMO.stop();finish();};
-    el.querySelector('.w-try').onclick=()=>{window.SECH_DEMO.stop();tryIt();};
+    const me=el;
+    me.querySelector('.w-skip').onclick=()=>{window.SECH_DEMO.stop();finish();};
+    me.querySelector('.w-try').onclick=()=>{if(el!==me)return;window.SECH_DEMO.stop();tryIt();};
     const tag=el.querySelector('.w-tag'),nx=el.querySelector('.w-next');let last=-1;
     scrolly(el,p=>{const k=Math.min(n,Math.floor(p*(n+.999)));if(k!==last){last=k;window.SECH_DEMO.go(k);}
-      tag.style.opacity=(1-smooth(win(p,.04,.12))).toFixed(3);const e2=smooth(win(p,.9,.98));nx.style.opacity=e2.toFixed(3);nx.classList.toggle('on',e2>.6);});
+      tag.style.opacity=(1-smooth(win(p,.04,.12))).toFixed(3);const e2=smooth(win(p,.9,.98));nx.style.opacity=e2.toFixed(3);nx.classList.toggle('on',e2>.6);},true);
   }
   // 3) the try-out on the real drawing
-  function tryIt(){if(el){const e=el;el=null;e.classList.add('out');setTimeout(()=>e.remove(),300);}
+  function tryIt(){const e=el;el=null;drop(e);
     if(window.SECH_TRY)window.SECH_TRY(story);else story();}
   // 4) what the site does — chapters; each has a small live scene drawn by the site itself (no screenshots), driven by the scroll
   const svgOf=(key,t,size)=>typeof SOLIDLOOK!=='undefined'?SOLIDLOOK.svg(key,t,size):'';
@@ -121,9 +141,10 @@ const WELCOME=(()=>{
          cells.forEach((e,i)=>{const o=sm(win(a,.1+i*.035,.2+i*.035));e.style.opacity=o;e.style.transform=`scale(${.6+.4*o})`;});};}},
     {k:'Ступени',h:'7 ступеней — от простого к сложному',t:'Сначала одна параллельная, в конце — внутреннее проектирование. Сайт сам поднимает тебя, когда готов',
      build(v){const S=((window.SECH_DATA||{}).STAGES||[]).slice(1);
-       v.innerHTML=`<div class="wc-stairs">${S.map((s,i)=>`<div class="wc-st" style="--i:${i}"><i style="height:${18+i*11}%"></i><b>${i+1}</b><span>${s.t}</span></div>`).join('')}</div>`;
-       const st=[...v.querySelectorAll('.wc-st')];
-       return a=>{const k=a*8.2-1;st.forEach((e,i)=>{const o=sm(clamp(k-i+1,0,1));e.style.opacity=.25+.75*o;e.querySelector('i').style.transform=`scaleY(${o})`;e.classList.toggle('cur',k>=i&&k<i+1);});};}},
+       v.innerHTML=`<div class="wc-steps"><p class="wc-stcap"><b>Ступень 1</b><span>${(S[0]||{}).t||''}</span></p><div class="wc-stairs">${S.map((s,i)=>`<div class="wc-st"><i style="height:${18+i*12}%"></i><b>${i+1}</b></div>`).join('')}</div></div>`;
+       const st=[...v.querySelectorAll('.wc-st')],cb=v.querySelector('.wc-stcap b'),ct=v.querySelector('.wc-stcap span');let lastC=-1;
+       return a=>{const k=a*8.2-1,c=clamp(Math.floor(k),0,S.length-1);st.forEach((e,i)=>{const o=sm(clamp(k-i+1,0,1));e.style.opacity=.25+.75*o;e.querySelector('i').style.transform=`scaleY(${o})`;e.classList.toggle('cur',i===c);});
+         if(c!==lastC&&S[c]){lastC=c;cb.textContent=`Ступень ${c+1}`;ct.textContent=S[c].t;}};}},
     {k:'ЕГЭ',h:'Задание 14 и задание 3',t:'Доказать, найти площадь сечения, угол или расстояние. Числа каждый раз новые, а разбор — готовый и по шагам',
      build(v){v.innerHTML=`<div class="wc-exam"><div class="wc-card"><span class="wc-tag">Задание 14</span><p>В кубе с ребром <b class="wc-a">6</b> через середины рёбер провели сечение.</p><p>а) Докажите, что это правильный шестиугольник.</p><p>б) Найдите его площадь.</p>
          <div class="wc-ans">Ответ: <span class="wc-s"></span></div></div><div class="wc-card sm"><span class="wc-tag">Задание 3</span><p>Угол между прямыми <b>AB₁</b> и <b>BC₁</b> — методом координат</p><div class="wc-ans">${MT('φ = 60°')}</div></div></div>`;
@@ -131,11 +152,11 @@ const WELCOME=(()=>{
        return a=>{const i=Math.min(A.length-1,Math.floor(win(a,.1,.85)*A.length));if(i!==last){last=i;const x=A[i],k=3*x*x/4;av.textContent=x;sv.innerHTML=MT(`S = ${k%1?k*4+'√3/4':k+'√3'}`);av.classList.remove('roll');void av.offsetWidth;av.classList.add('roll');}
          cards.forEach((c,j)=>{const o=sm(win(a,j*.25,j*.25+.12));c.style.opacity=o;c.style.transform=`translateY(${(1-o)*16}px)`;});};}},
     {k:'Повтор',h:'Ошибки не теряются',t:'Задача, где ошибся, сама вернётся завтра, через 3 дня и через неделю — пока не запомнится',
-     build(v){v.innerHTML=`<div class="wc-rep"><div class="wc-line"><i class="wc-prog"></i>${['Сегодня','Завтра','Через 3 дня','Через неделю'].map((d,i)=>`<span class="wc-node" style="left:${i*33.3}%"><i></i><em>${d}</em></span>`).join('')}</div>
+     build(v){const POS=[0,30,58,100];v.innerHTML=`<div class="wc-rep"><div class="wc-line"><i class="wc-prog"></i>${['Сегодня','Завтра','Через 3 дня','Через неделю'].map((d,i)=>`<span class="wc-node" style="left:${POS[i]}%"><i></i><em>${d}</em></span>`).join('')}</div>
          <div class="wc-task"><span>${svgOf('pyr4',.45,44)}</span><b>Задача с ошибкой</b><em class="wc-state">Ошибка в шаге 3</em></div></div>`;
        const pr=v.querySelector('.wc-prog'),nodes=[...v.querySelectorAll('.wc-node')],task=v.querySelector('.wc-task'),state=v.querySelector('.wc-state');
-       return a=>{const x=sm(win(a,.1,.8));pr.style.width=(x*100)+'%';task.style.transform=`translateX(${(x*Math.max(0,task.parentNode.clientWidth-task.offsetWidth)).toFixed(1)}px)`;nodes.forEach((n,i)=>n.classList.toggle('on',x*3>=i-.02));
-         const t=x>=.99?'Запомнилось':x>.6?'Повтор: верно':x>.3?'Повтор: верно':'Ошибка в шаге 3';if(state.textContent!==t)state.textContent=t;task.classList.toggle('good',x>.3);};}},
+       return a=>{const x=sm(win(a,.1,.8));pr.style.width=(x*100)+'%';task.style.transform=`translateX(${(x*Math.max(0,task.parentNode.clientWidth-task.offsetWidth)).toFixed(1)}px)`;nodes.forEach((n,i)=>n.classList.toggle('on',x*100>=POS[i]-1));
+         const t=x>=.99?'Запомнилось':x>=.3?'Повтор: верно':'Ошибка в шаге 3';if(state.textContent!==t)state.textContent=t;task.classList.toggle('good',x>=.3);};}},
     {k:'Альбом',h:'Альбом найденных сечений',t:'Каждая новая форма сечения попадает в альбом. Три формы секретные — их ещё нужно найти',
      build(v){const AL=(window.SECH_DATA||{}).ALBUM||[];
        v.innerHTML=`<div class="wc-album"><b class="wc-got">0 из ${AL.length}</b><div class="wc-tiles">${AL.map(s=>`<span class="${s.secret?'sec':''}"><svg viewBox="-4 -4 108 108" aria-hidden="true"><polygon points="${s.s.map(p=>p.join(',')).join(' ')}"/></svg><em>${s.secret?'?':s.t.replace('­','')}</em></span>`).join('')}</div></div>`;
@@ -154,7 +175,7 @@ const WELCOME=(()=>{
   ];
   function story(){
     const N=CH.length;
-    el=document.createElement('div');el.className='welcome w-story';el.setAttribute('role','dialog');el.setAttribute('aria-label','Что умеет сайт');
+    el=document.createElement('div');el.className='welcome w-story w-pre';el.setAttribute('role','dialog');el.setAttribute('aria-label','Что умеет сайт');
     el.innerHTML=`<div class="w-scroll"><div class="w-stage">
       <button class="w-skip">Пропустить</button>
       <div class="wc-dots">${CH.map(()=>'<i></i>').join('')}</div>
@@ -162,18 +183,20 @@ const WELCOME=(()=>{
       <p class="w-hint">Листай вниз<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></p>
     </div><div class="w-track" style="height:${N*95+140}vh"></div></div>`;
     document.body.appendChild(el);
-    const me=el,sc=me.querySelector('.w-scroll'),stage=me.querySelector('.w-stage');
+    const me=el,sc=me.querySelector('.w-scroll'),stage=me.querySelector('.w-stage');requestAnimationFrame(()=>requestAnimationFrame(()=>me.classList.remove('w-pre')));
     me.querySelector('.w-skip').onclick=finish;
     const secs=[...me.querySelectorAll('.wc-ch')],dots=[...me.querySelectorAll('.wc-dots i')],dotsEl=me.querySelector('.wc-dots'),hint=me.querySelector('.w-hint');
     const ups=secs.map((s,i)=>CH[i].build(s.querySelector('.wc-vis')));
     const last=secs[N-1],go=last.querySelector('.w-go'),txt=last.querySelector('.wc-txt'),vis=last.querySelector('.wc-vis'),city=last.querySelector('.wc-city');
     // the chapters take the scroll up to END; after it the city of the last chapter grows to the whole screen and turns into the home page
-    const SPAN=.84/N,END=.86;let r0=null,left=false;
+    const SPAN=.84/N,END=.86,skip=me.querySelector('.w-skip');let r0=null,left=false,homeReady=false;
+    // the home page is drawn under the intro while the city grows — so the flight itself starts without a hitch
+    const prepHome=()=>{if(homeReady)return;homeReady=true;if(window.SECH_HOME)window.SECH_HOME();};
     // the end: the camera flies out of the city — the city shrinks into its place on the home page, the home page comes up around it
     const leave=()=>{if(left)return;left=true;try{localStorage.setItem('sech-intro','1');}catch(e){}
       const end=()=>{el=null;const d=done;done=null;if(d)d();};
-      if(window.SECH_HOME)window.SECH_HOME();
-      const hero=document.getElementById('hero-pic'),view=document.getElementById('view-learn');
+      prepHome();
+      const hero=document.getElementById('hero-pic'),view=document.getElementById('view-learn'),head=document.querySelector('header.top');
       if(reduce||!city){me.classList.add('w-leave');setTimeout(()=>{me.remove();end();},reduce?160:700);return;}
       requestAnimationFrame(()=>{const hr=hero&&hero.getBoundingClientRect(),cr=city.getBoundingClientRect();
         if(!hr||!hr.width||!view){me.classList.add('w-leave');setTimeout(()=>{me.remove();end();},700);return;}
@@ -182,17 +205,18 @@ const WELCOME=(()=>{
         Object.assign(city.style,{position:'fixed',left:cr.left+'px',top:cr.top+'px',width:cr.width+'px',height:cr.height+'px',zIndex:720,margin:'0',maxHeight:'none',borderRadius:'0px',pointerEvents:'none'});
         me.classList.add('w-leave','w-fast');
         const R0=parseFloat(getComputedStyle(hero).borderTopLeftRadius)||16,ox=hr.left+hr.width/2,oy=hr.top+hr.height/2;
-        view.style.transformOrigin=`${ox}px ${oy}px`;view.style.willChange='transform,opacity';
+        view.style.transformOrigin=`${ox}px ${oy}px`;view.style.willChange='transform,opacity';if(head)head.style.opacity='0';
         const D=1500,t0=performance.now(),E=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
         const f=n=>{const u=Math.min(1,(n-t0)/D),e=E(u),push=Math.sin(Math.PI*Math.min(1,u/.3))*.05*(1-u);
           // a short push in, then the long pull back to the card on the home page
           const L=(a,b)=>a+(b-a)*e,w=L(cr.width,hr.width)*(1+push),h=L(cr.height,hr.height)*(1+push),cx=L(cr.left+cr.width/2,ox),cy=L(cr.top+cr.height/2,oy);
           Object.assign(city.style,{left:(cx-w/2).toFixed(1)+'px',top:(cy-h/2).toFixed(1)+'px',width:w.toFixed(1)+'px',height:h.toFixed(1)+'px',borderRadius:(R0*e).toFixed(1)+'px'});
           // the home page around comes from close up — as if the camera moves back
-          const k=1+(Math.sqrt(cr.width/hr.width*cr.height/hr.height)-1)*(1-e);view.style.transform=`scale(${k.toFixed(4)})`;view.style.opacity=Math.min(1,e*1.6).toFixed(3);
+          const k=1+(Math.sqrt(cr.width/hr.width*cr.height/hr.height)-1)*(1-e);view.style.transform=`scale(${k.toFixed(4)})`;view.style.opacity=Math.min(1,e*1.6).toFixed(3);if(head)head.style.opacity=win(e,.35,.9).toFixed(3);
           if(u<1){requestAnimationFrame(f);return;}
-          view.style.transform=view.style.transformOrigin=view.style.opacity=view.style.willChange='';
-          city.style.transition='opacity .35s ease';city.style.opacity='0';setTimeout(()=>city.remove(),400);me.remove();setTimeout(end,1600);};
+          view.style.transform=view.style.transformOrigin=view.style.opacity=view.style.willChange='';if(head)head.style.opacity='';
+          // the built city of the intro melts into the user's own (still empty) city on the card
+          city.style.transition='opacity .5s ease';city.style.opacity='0';setTimeout(()=>{city.remove();me.remove();},560);setTimeout(end,1600);};
         requestAnimationFrame(f);});};
     go.onclick=()=>{if(reduce){leave();return;}
       const a=sc.scrollTop,b=sc.scrollHeight-sc.clientHeight,t0=performance.now(),D=Math.max(1100,Math.min(1600,600+(b-a)/3));
@@ -204,17 +228,17 @@ const WELCOME=(()=>{
       // the button comes once the city is built
       const gq=sm(win(p,(N-1)*SPAN+SPAN*.55,(N-1)*SPAN+SPAN*.8));go.style.opacity=gq.toFixed(3);go.classList.toggle('on',gq>.5);
       // the city grows from its card to the whole screen; the words step back
-      const e=sm(win(p,END+.01,.99));
+      const e=sm(win(p,END+.01,.99));if(e>0)prepHome();
       if(city){if(e>0&&!r0){const sr=stage.getBoundingClientRect(),cr=city.getBoundingClientRect(),vr=vis.getBoundingClientRect();r0={x:cr.left-vr.left,y:cr.top-vr.top,w:cr.width,h:cr.height,vx:sr.left-vr.left,vy:sr.top-vr.top,W:sr.width,H:sr.height};}
         if(r0&&!reduce){const L=(a,b)=>(a+(b-a)*e).toFixed(1)+'px';Object.assign(city.style,{position:'absolute',left:L(r0.x,r0.vx),top:L(r0.y,r0.vy),width:L(r0.w,r0.W),height:L(r0.h,r0.H),maxHeight:'none',borderRadius:L(22,0),zIndex:3});}
         if(e<=0&&r0){r0=null;['position','left','top','width','height','maxHeight','borderRadius','zIndex'].forEach(k=>city.style[k]='');}}
-      txt.style.opacity=(1-Math.min(1,e*2.2)).toFixed(3);dotsEl.style.opacity=(1-Math.min(1,e*3)).toFixed(3);hint.style.opacity=(1-win(p,0,.03)).toFixed(3);
+      txt.style.opacity=(1-Math.min(1,e*2.2)).toFixed(3);skip.style.opacity=(1-Math.min(1,e*3)).toFixed(3);skip.style.visibility=e>.34?'hidden':'';dotsEl.style.opacity=(1-Math.min(1,e*3)).toFixed(3);hint.style.opacity=(1-win(p,0,.03)).toFixed(3);
       if(reduce)city&&(city.style.opacity=(1-e).toFixed(3));
       if(p>=.995)leave();
     },true);
   }
   function finish(){try{localStorage.setItem('sech-intro','1');}catch(e){}
-    if(el){const e=el;el=null;e.classList.add('out');setTimeout(()=>e.remove(),300);}if(done)done();done=null;}
+    const e=el;el=null;drop(e);if(done)done();done=null;}
   const should=()=>{try{return !localStorage.getItem('sech-intro');}catch(e){return false;}};
   return {show:cb=>{done=cb;cover();},should,story:cb=>{if(cb)done=cb;story();}};
 })();

@@ -1714,3 +1714,98 @@ body.demo-mode #btn-view,body.demo-mode #btn-settings,body.demo-mode .goal-more{
 .onb.soft{animation:onb-soft .8s cubic-bezier(.2,.8,.2,1) both}
 @keyframes onb-soft{from{opacity:0;transform:translateY(48px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.onb.soft{animation:onb-fade .15s linear both}@keyframes onb-fade{from{opacity:0}to{opacity:1}}}
+/* ---------- знакомство: полировка — ровные отступы, плавные стыки, альбомная ориентация и компьютер ---------- */
+/* a new layer waits invisible (and lets taps through) until its first frame is ready, then fades in over the old one */
+.welcome.w-pre{opacity:0;pointer-events:none}
+.w-3d{transition:opacity .45s ease}
+.w-lead .w-try.busy{opacity:.6;pointer-events:none!important}
+/* reduced motion: a still layer shows its end state and needs no scrolling */
+.welcome.w-still .w-track,.welcome.w-still .w-hint{display:none}
+/* «Пропустить»: a full 44px target, the same on every screen */
+.w-skip{min-height:44px;padding:0 14px;top:max(12px,env(safe-area-inset-top))}
+/* the kicker of the cover never runs under «Пропустить» */
+.w-kick{max-width:calc(100% - 24px - 136px);min-width:0;top:max(20px,calc(env(safe-area-inset-top) + 8px))}
+.w-kt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.w-logo{flex:none}
+@media (max-width:400px){.w-kick{font-size:14px;gap:8px}.w-logo svg{width:26px;height:26px}}
+/* the word fits short screens too */
+.w-word{height:clamp(80px,min(26vw,34vh),240px)}
+.w-half{font-size:clamp(44px,min(16.5vw,24vh),200px)}
+/* chapters: the text sits above «Листай вниз», not under it */
+.wc-txt{bottom:max(60px,calc(env(safe-area-inset-bottom) + 52px));height:min(34vh,290px)}
+.wc-vis{bottom:calc(min(34vh,290px) + 68px)}
+.w-story .w-hint{bottom:max(20px,calc(env(safe-area-inset-bottom) + 10px))}
+/* lesson: the hint card goes under the cube, not over its lower edge */
+.wc-lesson{height:100%;justify-content:center;padding-bottom:84px;box-sizing:border-box}
+.wc-cube{max-height:100%}
+.wc-hint{bottom:0;width:calc(100% - 8px)}
+.wc-ok{bottom:20px}
+/* stairs: one clear caption for the current stage instead of seven squeezed labels */
+.wc-steps{display:flex;flex-direction:column;align-items:stretch;gap:16px;width:100%;height:100%;max-height:380px}
+.wc-stcap{margin:0;display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center;min-height:52px}
+.wc-stcap b{font-size:13px;font-weight:600;color:#f26b3a}
+.wc-stcap span{font-size:19px;font-weight:700;letter-spacing:-.01em;line-height:1.2;color:#111114}
+.wc-steps .wc-stairs{flex:1;min-height:0;height:auto;max-height:none}
+/* repeat: the first and the last label stay inside the line's ends */
+.wc-rep{padding:0 16px;box-sizing:border-box}
+.wc-line{margin:0 8px}
+.wc-node:nth-child(2) em{left:-4px;transform:none}
+.wc-node:last-child em{left:auto;right:-4px;transform:none}
+/* the try-out: the «Получилось» stamp sits on the card's corner, not on the title */
+body.try-mode .stamp-ok{top:-16px;right:12px}
+/* short phones: the scenes of the chapters a little smaller */
+@media (max-height:700px) and (orientation:portrait){.wc-vis>*:not(.wc-city):not(.wc-steps):not(.wc-lesson){zoom:.86}}
+/* wide screens (computer, phone on its side): the words on the left, the picture on the right */
+@media (min-aspect-ratio:5/4){
+  .w3-say,.w3-shape,.w3-end{max-width:min(44vw,520px)}
+  .w3-drag{left:40%}
+  .w3-n{font-size:clamp(72px,min(30vw,32vh),190px)}
+}
+@media (min-width:700px) and (min-aspect-ratio:5/4){
+  .wc-txt{left:max(32px,calc(50vw - 560px));right:auto;width:min(40vw,420px);top:0;bottom:0;height:auto;margin:0;justify-content:center}
+  .wc-txt p{max-width:none}
+  .wc-vis{left:auto;right:max(32px,calc(50vw - 600px));width:min(48vw,560px);max-width:none;top:max(72px,12vh);bottom:max(40px,10vh);margin:0}
+  .w-story .w-hint{left:max(32px,calc(50vw - 560px));right:auto;justify-content:flex-start}
+}
+/* a phone on its side: everything compact */
+@media (orientation:landscape) and (max-height:520px){
+  .w-word{top:15%}
+  .w-lead{left:max(24px,env(safe-area-inset-left));right:max(24px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));max-width:none}
+  .w-lead h2{font-size:26px;margin-bottom:6px}
+  .w-lead p{font-size:15px;margin-bottom:12px}
+  .w-lead .w-try{min-height:46px}
+  .w3-say{font-size:24px;bottom:max(14vh,40px)}
+  .w3-shape{bottom:max(10vh,28px)}
+  .w3-end h2{font-size:26px}
+  .w3-end p{font-size:15px;margin-bottom:12px}
+  .w3-end .w3-go{min-height:46px}
+  .wc-txt h2{font-size:26px;margin-bottom:6px}
+  .wc-txt p{font-size:15px}
+  .wc-k{margin-bottom:4px}
+  .wc-txt .w-go{margin-top:12px;min-height:46px}
+  .wc-dots{top:max(22px,calc(env(safe-area-inset-top) + 18px))}
+  .wc-vis{top:64px;bottom:20px}
+  .wc-vis>*:not(.wc-city):not(.wc-steps):not(.wc-lesson){zoom:.74}
+  .wc-lesson{padding-bottom:70px}
+  .wc-hint{font-size:13px;padding:8px 12px}
+}
+.w-cut{transform-origin:50% 50%}
+/* the demo on a computer: the note is a slim pill in the empty header row, not over the drawing */
+@media (min-width:900px) and (min-height:521px){
+  .w-tag{top:max(6px,env(safe-area-inset-top));flex-direction:row;align-items:baseline;gap:10px;width:max-content;max-width:calc(100% - 360px);padding:11px 18px;border-radius:999px}
+  .w-tag b{font-size:15px}
+}
+/* the demo with the phone on its side: the panel of steps starts below «Пропустить», the note sits in the free corner */
+@media (orientation:landscape) and (max-height:520px){
+  .w-tag{left:auto;right:12px;top:auto;bottom:max(12px,env(safe-area-inset-bottom));width:276px;max-width:none;margin:0;padding:10px 14px;border-radius:14px}
+  .w-tag b{font-size:15px}.w-tag span{font-size:13px}
+  html body.demo-mode.in-train .sheet>.goalbar.walking{padding-top:62px!important}
+  .w3-word{font-size:clamp(24px,8vh,40px)}
+  .w3-drag{top:auto;bottom:14px}
+}
+/* the toggle «Условие» does nothing during the demo: it is hidden (it also sat under «Пропустить») */
+body.demo-mode #btn-cond{visibility:hidden}
+.w3-shape{gap:16px}.w3-n{margin-right:4px}
+/* the last chapter has a button too: its city card leaves room for it on narrow screens */
+@media not ((min-width:700px) and (min-aspect-ratio:5/4)){.wc-ch:last-of-type .wc-vis{bottom:calc(min(34vh,290px) + 112px)}}
+@media (min-aspect-ratio:5/4){.w3-drag{top:auto;bottom:max(16px,env(safe-area-inset-bottom))}}
