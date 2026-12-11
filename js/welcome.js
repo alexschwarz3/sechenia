@@ -89,7 +89,7 @@ const WELCOME=(()=>{
     me.querySelector('.w-try').onclick=()=>{if(el!==me)return;window.SECH_DEMO.stop();tryIt();};
     const tag=el.querySelector('.w-tag'),nx=el.querySelector('.w-next');let last=-1;
     scrolly(el,p=>{const k=Math.min(n,Math.floor(p*(n+.999)));if(k!==last){last=k;window.SECH_DEMO.go(k);}
-      tag.style.opacity=(1-smooth(win(p,.04,.12))).toFixed(3);const e2=smooth(win(p,.9,.98));nx.style.opacity=e2.toFixed(3);nx.classList.toggle('on',e2>.6);},true);
+      tag.style.opacity=(1-smooth(win(p,.04,.12))).toFixed(3);const e2=smooth(win(p,.9,.98));if(e2>0){const ga=document.querySelector('.goal-actions'),r=ga&&ga.getBoundingClientRect();if(r&&r.height){nx.style.top=(r.top+r.height/2-26).toFixed(0)+'px';nx.style.bottom='auto';}}nx.style.opacity=e2.toFixed(3);nx.classList.toggle('on',e2>.6);},true);
   }
   // 3) the try-out on the real drawing
   function tryIt(){const e=el;el=null;drop(e);

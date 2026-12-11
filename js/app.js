@@ -964,6 +964,8 @@ function drawScene(){
     ctx.globalAlpha=0.10+0.06*pl;poly(F,C.accent);ctx.globalAlpha=1;}
   const inWF=ei=>S.edges[ei].faces.includes(wf);
   if(showSec&&!secShown){secShown=true;secBorn=now;if(secLesson&&MOTION&&!document.body.classList.contains('demo-mode')){cutStart=now+DUR_SEC+250;liftStart=cutStart+CUT_END+1200;}}
+  // the cut and the lift are planned ahead: keep the frames coming while they wait, or the drawing falls asleep until the next touch
+  if(MOTION&&(now<cutStart+CUT_END+100||(now>cutStart&&now<liftStart+2600)))animating=true;
   if(!showSec)secShown=false;
   if(showSec){
     const e=MOTION?ease((now-secBorn)/DUR_SEC):1;if(e<1)animating=true;
