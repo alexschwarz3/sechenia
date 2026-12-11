@@ -644,7 +644,7 @@ function renderLessonPanel(){
   const cnt=guided?totalSteps:n,cur=guided?stepsDone:lesson.step;
   $('stepper').innerHTML=Array.from({length:cnt},(_,k)=>`<i class="${k<cur||lesson.finished?'on':k===cur?'now':''}"></i>`).join('');
   const where=lesson.intro?'Проба · шаг':kind==='test'?'Входной тест · задание':kind==='review'?'Повторение · задача':d.quiz?'Тест по теории · вопрос':`Урок ${lesson.i+1} · шаг`;
-  $('goal-step').textContent=lesson.finished?(kind==='lesson'&&!lesson.intro?`Урок ${lesson.i+1} пройден`:'Готово'):`${where} ${Math.min(cur+1,cnt)} из ${cnt}`;
+  $('goal-step').textContent=lesson.finished?(d.quiz&&kind==='lesson'?(lesson.quizPassed?'Тест сдан':'Тест не сдан'):kind==='lesson'&&!lesson.intro?`Урок ${lesson.i+1} пройден`:'Готово'):`${where} ${Math.min(cur+1,cnt)} из ${cnt}`;
   $('goal-text').innerHTML=mt(lesson.finished?'Готово!':lesson.pending?'Сейчас будет новая задача…':x&&x.type==='theory'?x.title:guided?(expected?expected.goal:x.text):x.text);
   let tip='';
   if(!fb.text&&x){
@@ -1595,6 +1595,7 @@ function buildQuiz(def){
 }
 function finishQuiz(){
   const n=lesson.results.length,ok=lesson.results.filter(r=>r.ok).length,need=Math.ceil(n*lesson.def.quiz.pass),passed=ok>=need,i=lesson.i;
+  lesson.quizPassed=passed;
   if(passed)markDone(i);
   const weak=[...new Set(lesson.results.filter(r=>!r.ok).map(r=>r.level))].map(lv=>`«${LEVELS[lv].title}»`);
   renderAll();
@@ -1610,7 +1611,7 @@ function startLesson(i,withIntro=true){
   beginRun({i,def,step:0,finished:false,secDone:false,results:[]},def.given,'#lesson-'+(i+1));
   if(withIntro)showCard({
     count:(()=>{const ids=LESSONS.map((l,j)=>j).filter(j=>LESSONS[j].level===def.level);return `Тема ${def.level+1} · ${LEVELS[def.level].title} · урок ${ids.indexOf(i)+1} из ${ids.length}`;})(),title:def.title,paras:def.intro,
-    go:'Начать урок',alt:'К урокам',onAlt:goLearn
+    go:def.quiz?'Начать тест':'Начать урок',alt:'К урокам',onAlt:goLearn
   });
 }
 function startPlacement(){
