@@ -1535,7 +1535,11 @@ function advanceStep(passed){
   if((next.given||next.gen)&&lesson.secDone){
     const tok=lesson;lesson.pending=true;renderAll();
     setTimeout(()=>{if(lesson===tok&&lesson.def.steps[lesson.step]===next){lesson.pending=false;enterStep();renderAll();}},1200);
-  }else{enterStep();renderAll();}
+  }else{enterStep();renderAll();
+    // the next step may already be done: lines drawn out of order (MK before LM). Count it, or the lesson waits for a line that is already there
+    const nx=curStep(),tok=lesson;
+    if(nx&&['line','par','ext','cross','sides','solve','demo'].includes(nx.type)&&stepDone(nx,'',null))
+      setTimeout(()=>{if(lesson===tok&&curStep()===nx&&!lesson.finished)advanceStep(true);},MOTION?650:0);}
 }
 function finishLesson(){
   lesson.finished=true;solved=true;expected=null;
