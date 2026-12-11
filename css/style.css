@@ -1815,3 +1815,7 @@ html body.try-mode.in-train .sheet{height:100svh!important;box-sizing:border-box
 /* разбор в знакомстве на тёмной теме: «Пропустить» светлым по тёмному */
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .w-demo .w-skip{background:rgba(255,255,255,.14);color:#f5f5f7}}
 :root[data-theme=dark] .w-demo .w-skip{background:rgba(255,255,255,.14);color:#f5f5f7}
+/* обложка: вместо размытой полосы — яркая точка-лезвие на конце линии разреза; половинки слова без волосяного шва */
+.w-plane{left:0!important;top:0!important;width:14px!important;height:14px!important;margin:0!important;border-radius:50%;background:#fff!important;box-shadow:0 0 0 3px #d81e3c,0 0 18px 6px rgba(216,30,60,.45)!important;filter:none!important}
+.w-top{clip-path:polygon(-10% -40%,110% -40%,110% calc(var(--c2,36%) + 1px),-10% calc(var(--c1,64%) + 1px))}
+@media (prefers-reduced-motion:reduce){.w-plane{display:none}}

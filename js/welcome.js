@@ -44,7 +44,9 @@ const WELCOME=(()=>{
     scrolly(el,p=>{
       // the plane sweeps across the word, then the halves part along it
       const sw=smooth(win(p,.04,.4)),sp=smooth(win(p,.36,.66)),ld=smooth(win(p,.6,.86));
-      pl.style.transform=`translateX(${(-60+sw*120).toFixed(1)}vw) rotate(-8deg)`;pl.style.opacity=(Math.sin(Math.PI*sw)).toFixed(3);
+      // a bright point runs at the end of the cut line, like a blade; the line is drawn behind it
+      {const W=word.clientWidth,H=word.clientHeight,dx=-.1*W+sw*1.2*W-W/2,a=8*Math.PI/180;
+       pl.style.transform=`translate(${(W/2+dx*Math.cos(a)).toFixed(1)}px,${(H/2-dx*Math.sin(a)).toFixed(1)}px) translate(-50%,-50%)`;pl.style.opacity=(sw>0&&sw<1?Math.min(1,Math.sin(Math.PI*sw)*3):0).toFixed(3);}
       cut.style.transform=`rotate(-8deg) translateX(-50%) scaleX(${sw.toFixed(3)}) translateX(50%)`;cut.style.opacity=(sw>0?1:0)*(1-sp*.2);
       top.style.transform=`translate(${(-sp*8).toFixed(1)}px,${(-sp*22).toFixed(1)}px) rotate(${(-sp*2).toFixed(2)}deg)`;
       bot.style.transform=`translate(${(sp*8).toFixed(1)}px,${(sp*22).toFixed(1)}px) rotate(${(sp*2).toFixed(2)}deg)`;
