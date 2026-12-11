@@ -1920,7 +1920,9 @@ function renderWalkPanel(){
   const plane=st.given.map(g=>fmt(g.name)).join('');
   $('goal-choices').hidden=true;renderSlide(null);
   ['btn-hint','btn-undo','btn-demo','btn-continue','btn-skip','btn-next','btn-step','btn-answer','btn-exit'].forEach(id=>$(id).hidden=true);
-  $('btn-wprev').hidden=!walk.solvable||k<=0;$('btn-wedit').hidden=false;$('btn-wnext').hidden=false;
+  $('btn-wprev').hidden=!walk.solvable||k<=0;$('btn-wedit').hidden=false;
+  // три кнопки в ряд на телефоне: длинная подпись переносилась на две строки
+  $('btn-wedit').textContent=$('btn-wprev').hidden?'Изменить условие':'К условию';$('btn-wedit').title='Изменить условие';$('btn-wnext').hidden=false;
   const last=k===-1||k===n;
   $('btn-wnext').firstChild.textContent=last?'Решить самому':k===0?'Начать разбор':'Дальше';
   $('goal-actions').classList.remove('idle');$('goal-actions').closest('.goalbar').classList.remove('compact');$('goal-actions').closest('.goalbar').classList.add('walking');
