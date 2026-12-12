@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /tests/
+Disallow: /server/
+Disallow: /tools/
+
+Sitemap: https://alexschwarz3.github.io/sechenia/sitemap.xml

@@ -2872,6 +2872,15 @@ function hwRoute(h){
   }
   hwOff();hwSetPage(code,d.set);
 }
+// ссылка со страницы для поиска (/sechenie-…/): #task=<base64url JSON {s: фигура, g: условие как в givenOf, t: заголовок}> — сразу разбор
+function openTaskLink(code){
+  let d=null;try{const b=atob(code.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((code.length+3)%4));d=JSON.parse(new TextDecoder().decode(Uint8Array.from(b,c=>c.charCodeAt(0))));}catch(e){}
+  const S=d&&SOLIDS[d.s];let st0=null;
+  try{if(S&&Array.isArray(d.g))st0=newState(S,d.g.map(g=>givenOf(S,g)));}catch(e){st0=null;}
+  if(!st0){history.replaceState(null,'','#solve');goSolve();return;}
+  history.replaceState(null,'','#solve-run');
+  startWalk({st:st0,solid:S,solvable:remainingSteps(st0)>=0,title:String(d.t||S.def.title).slice(0,80),turned:false});
+}
 function goSolve(){
   lesson=null;$('lcard').hidden=true;hwOff();
   showView('solve');renderForm();hwBuildRender();
@@ -3140,6 +3149,8 @@ function route(){
   if(h==='#theory'){openRules();return;}
   if(h.startsWith('#hw=')||h.startsWith('#hwr=')||h==='#hw-new'){hwRoute(h);return;}
   if(/^#(class|join)/.test(h)&&typeof SECH_ACC!=='undefined'){hwOff();showView('class');SECH_ACC.route(h);return;}
+  if(h.startsWith('#task=')){openTaskLink(h.slice(6));return;}
+  if(h.startsWith('#solve-text=')){let t='';try{t=decodeURIComponent(h.slice(12));}catch(e){}history.replaceState(null,'','#solve');goSolve();$('solve-text').value=t;if(t)$('solve-read').click();return;}
   if(h==='#solve'){goSolve();return;}
   if(h==='#solve-try'){if(ownTask){showView('train');renderAll();}else goSolve();return;}
   if(h==='#solve-run'){if(walk){showView('train');renderAll();}else goSolve();return;}
@@ -3172,7 +3183,7 @@ newTask();
 // first visit: open the course; later visits keep whatever the link says
 if(!location.hash&&!lessonsDone().length&&store.get('sech-visited','')!=='1')history.replaceState(null,'','#learn');
 // a link with a teacher's task opens the task at once: the welcome and the questions wait for a usual visit
-const hwLink=/^#hw/.test(location.hash);
+const hwLink=/^#(hw|task=|solve-text=|practice)/.test(location.hash); // пришёл по ссылке с задачей — сразу к делу, без приветствия
 const firstVisit=!hwLink&&!lessonsDone().length&&store.get('sech-visited','')!=='1'&&store.get('sech-onb','')!=='1';
 if(!hwLink)store.set('sech-visited','1');
 document.querySelectorAll('[data-arrow]').forEach(b=>b.insertAdjacentHTML('beforeend',ICON_ARROW));

@@ -1,0 +1,116 @@
+/* Страницы для поиска (/sechenie-…/): лёгкие, без основного style.css.
+   Вид как у тренажёра (v5): серый фон, белые карточки, коралловый акцент, малиновое сечение,
+   чертёж — на листе в клетку. Тёмная тема — по системе или по выбору в тренажёре (data-theme). */
+:root{
+  --bg:#f2f2f7;--paper:#fff;--ink:#1c1c1e;--muted:#6e6e73;--hidden:#b9b9bf;--line:#8e8e93;--grid:#e9edf3;
+  --given:#248a3d;--built:#f26b3a;--section:#d81e3c;--section-fill:rgba(216,30,60,.13);
+  --accent:#f26b3a;--accent-soft:rgba(242,107,58,.12);--chip:rgba(118,118,128,.12);
+  --f:-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Inter,Roboto,system-ui,sans-serif;
+  --fm:'PT Serif',Georgia,'Times New Roman',serif;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#000;--paper:#1c1c1e;--ink:#fff;--muted:#98989d;--hidden:#545458;--line:#98989d;--grid:#2a2a2e;
+  --given:#30d158;--built:#ff8050;--section:#ff4d6d;--section-fill:rgba(255,77,109,.2);
+  --accent:#ff8050;--accent-soft:rgba(255,128,80,.16);--chip:rgba(118,118,128,.24);color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#000;--paper:#1c1c1e;--ink:#fff;--muted:#98989d;--hidden:#545458;--line:#98989d;--grid:#2a2a2e;
+  --given:#30d158;--built:#ff8050;--section:#ff4d6d;--section-fill:rgba(255,77,109,.2);
+  --accent:#ff8050;--accent-soft:rgba(255,128,80,.16);--chip:rgba(118,118,128,.24);color-scheme:dark}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--f);letter-spacing:-.01em;-webkit-font-smoothing:antialiased}
+a{color:var(--accent)}
+.m{font-family:var(--fm);font-style:italic;white-space:nowrap}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.wrap{max-width:760px;margin:0 auto;padding:0 16px}
+/* шапка */
+.top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;padding:10px 16px;padding-top:max(10px,env(safe-area-inset-top));
+  background:color-mix(in srgb,var(--bg) 85%,transparent);backdrop-filter:saturate(1.8) blur(16px);-webkit-backdrop-filter:saturate(1.8) blur(16px)}
+.brand{display:flex;align-items:center;gap:8px;color:var(--ink);text-decoration:none;font-weight:700;font-size:17px}
+.brand svg{width:28px;height:28px}
+.nav{display:flex;gap:4px;margin-left:auto;overflow-x:auto;scrollbar-width:none}
+.nav::-webkit-scrollbar{display:none}
+.nav a{color:var(--ink);text-decoration:none;font-size:14px;padding:6px 10px;border-radius:99px;white-space:nowrap}
+.nav a:hover,.nav a[aria-current]{background:var(--chip)}
+@media (max-width:640px){.nav{display:none}.top .btn{margin-left:auto}}
+/* текст */
+.crumbs{font-size:13px;color:var(--muted);margin:18px 0 6px;display:flex;flex-wrap:wrap;gap:6px}
+.crumbs a{color:var(--muted);text-decoration:none}.crumbs a:hover{color:var(--accent)}
+h1{font-size:clamp(28px,6vw,40px);line-height:1.1;letter-spacing:-.025em;margin:4px 0 14px}
+h2{font-size:22px;letter-spacing:-.02em;margin:0 0 10px;line-height:1.2}
+h3{font-size:17px;margin:18px 0 8px}
+.lead{font-size:18px;color:var(--ink);margin:0 0 18px}
+main section{background:var(--paper);border-radius:20px;padding:20px;margin:0 0 14px}
+@media (max-width:480px){main section{padding:16px;border-radius:18px;margin:0 -4px 12px}}
+p{margin:0 0 12px}
+ul,ol{margin:0 0 12px;padding-left:22px}
+li{margin:0 0 6px}
+.task{background:var(--accent-soft);border-radius:14px;padding:12px 14px}
+.ans{font-size:17px}
+.note{color:var(--muted);font-size:14px}
+/* кнопки-таблетки */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:10px 20px;border:0;border-radius:99px;
+  background:var(--accent);color:#fff;font:600 16px/1.2 var(--f);text-decoration:none;cursor:pointer}
+.btn:hover{filter:brightness(1.05)}
+.btn.ghost{background:var(--chip);color:var(--ink)}
+.btn.small{min-height:34px;padding:6px 14px;font-size:14px}
+.btn:focus-visible,a:focus-visible,button:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+/* чертёж: лист в клетку */
+.fig{margin:14px 0}
+.paper{border-radius:16px;overflow:hidden;touch-action:pan-y;user-select:none;-webkit-user-select:none;
+  background:var(--paper) linear-gradient(var(--grid) 1px,transparent 1px) 0 0/18px 18px,linear-gradient(90deg,var(--grid) 1px,transparent 1px) 0 0/18px 18px;
+  box-shadow:inset 0 0 0 1px var(--chip)}
+.fig.live .paper{cursor:grab}.fig.live .paper:active{cursor:grabbing}
+.draw{display:block;width:100%;height:auto;max-height:420px}
+.draw line{stroke-linecap:round}
+.draw .e{stroke:var(--ink);stroke-width:1.7}
+.draw .e.h{stroke:var(--hidden);stroke-width:1.3;stroke-dasharray:6 5}
+.draw .a{stroke:var(--line);stroke-width:1.2}
+.draw .g{stroke:var(--given);stroke-width:1.4;stroke-dasharray:2 4}
+.draw .x{stroke:var(--line);stroke-width:1.2;stroke-dasharray:5 5}
+.draw .now{stroke:var(--accent);stroke-width:2}
+.draw .s{stroke:var(--section);stroke-width:2.6}
+.draw .s.h{stroke-dasharray:6 5;stroke-width:2}
+.draw .sf{fill:var(--section-fill);stroke:none}
+.draw .pg{fill:var(--given)}.draw .pb{fill:var(--built)}.draw circle.now{fill:var(--accent)}
+.draw text{font-family:var(--fm);font-style:italic;font-size:14px;text-anchor:middle;paint-order:stroke;stroke:var(--paper);stroke-width:3px;stroke-linejoin:round}
+.draw .vl{fill:var(--ink)}
+.draw .pl{text-anchor:start;font-weight:700;font-size:15px}
+.draw .pl.pg{fill:var(--given)}.draw .pl.pb{fill:var(--built)}
+.figbar{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:14px}
+.figbar button{width:36px;height:36px;border:0;border-radius:99px;background:var(--chip);color:var(--ink);display:grid;place-items:center;cursor:pointer}
+.figbar button:disabled{opacity:.35;cursor:default}
+.figbar svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.fb-step{min-width:96px;text-align:center;font-variant-numeric:tabular-nums}
+.fb-tip{margin-left:auto;color:var(--muted)}
+figcaption{color:var(--muted);font-size:14px;margin-top:6px}
+/* шаги решения */
+.steps{counter-reset:s;list-style:none;padding:0}
+.steps li{counter-increment:s;position:relative;padding:10px 12px 10px 46px;border-radius:14px;margin:0 0 4px;transition:background .2s}
+.steps li::before{content:counter(s);position:absolute;left:10px;top:10px;width:26px;height:26px;border-radius:99px;background:var(--chip);
+  display:grid;place-items:center;font-size:13px;font-weight:700}
+.steps.live li{cursor:pointer}
+.steps.live li:hover{background:var(--chip)}
+.steps li.on{background:var(--accent-soft)}
+.steps li.on::before{background:var(--accent);color:#fff}
+.res{display:inline-block;font-family:var(--fm);font-style:italic;color:var(--muted);white-space:nowrap}
+.method li{margin-bottom:8px}
+details{background:var(--chip);border-radius:14px;padding:10px 14px}
+summary{cursor:pointer;font-weight:600}
+details[open] summary{margin-bottom:8px}
+/* «вставь свою задачу» */
+.cta{background:linear-gradient(160deg,var(--accent-soft),transparent 70%),var(--paper)}
+.cta textarea{width:100%;min-height:92px;resize:vertical;border:0;border-radius:14px;padding:12px 14px;background:var(--bg);color:var(--ink);font:16px/1.45 var(--f)}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+/* ссылки */
+.links{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
+.links li{margin:0}
+.links a{display:flex;align-items:center;gap:10px;padding:8px 12px 8px 8px;border-radius:14px;background:var(--bg);color:var(--ink);text-decoration:none;min-height:56px;line-height:1.3;font-size:15px}
+.links a:hover{background:var(--accent-soft)}
+.links .th{width:56px;height:46px;flex:none}
+.links .th line{stroke-width:2.4}
+.links .th .e.h{stroke-dasharray:4 4}
+.links a:not(:has(.th)){padding-left:14px}
+.foot{color:var(--muted);font-size:14px;padding:16px 0 calc(24px + env(safe-area-inset-bottom))}
+.foot a{color:var(--muted)}
+.foot-links{display:flex;flex-wrap:wrap;gap:4px 6px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}

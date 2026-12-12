@@ -2195,3 +2195,6 @@ body.in-sandbox .sbx-bar{display:flex;flex-direction:column;gap:10px;flex:none;o
 .cls-auto .ic{flex:none;width:20px;height:20px;stroke:var(--given)}
 @media (max-width:420px){.cls-code{font-size:28px}}
 @media (prefers-reduced-motion: reduce){.acc-dlg[open]{animation:none}.cls-chev{transition:none}}
+
+/* ===== страницы для поиска: вход «Разобранные задачи» в «Разборе» (2026-12-13) ===== */
+a.seo-entry{text-decoration:none;color:inherit;margin-top:10px}
