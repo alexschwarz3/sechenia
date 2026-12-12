@@ -8,7 +8,7 @@ const all = (col, filter, sort, params) => $app.findRecordsByFilter(col, filter,
 const iso = (r, f) => { const s = r.getString(f); return s ? s.replace(" ", "T") : ""; };
 
 function me(u) {
-  return { id: u.id, email: u.email(), name: u.getString("name"), consent_at: iso(u, "consent_at"),
+  return { id: u.id, email: u.email(), name: u.getString("name"), consent_at: iso(u, "consent_at"), methods: methods(u),
     teach: all("classes", "teacher = {:u}", "created", { u: u.id }).map((c) => classOut(c)),
     learn: myClasses(u.id) };
 }
@@ -186,3 +186,78 @@ function classTable(c) {
 
 module.exports = { CONSENT_VER, CODE_ABC, clip, jsonOf, me, progressOf, classOut, myClass, memberOf, dropMember, assignOut, attemptOut,
   readSet, replay, myAssignment, attemptOf, finish, myWork, classTable };
+
+// ---------- способы входа: лимиты, письма, пароль, Telegram ----------
+// Счётчики — в памяти сервера ($app.store): после перезапуска обнуляются, этого достаточно против перебора и спама.
+function hit(key, rules) {
+  const st = $app.store(), now = Date.now(), k = "lim:" + key;
+  let a = []; try { a = JSON.parse(st.get(k) || "[]"); } catch (e) {}
+  const span = Math.max.apply(null, rules.map((r) => r[0]));
+  a = a.filter((t) => now - t < span);
+  for (const r of rules) if (a.filter((t) => now - t < r[0]).length >= r[1]) throw new TooManyRequestsError(r[2]);
+  a.push(now); st.set(k, JSON.stringify(a));
+}
+// письма с кодом: Яндекс.Почта пускает около 500 писем в сутки — держим запас и не даём засыпать один адрес
+function mailLimit(email) {
+  hit("mail:" + email, [[60e3, 1, "Код уже отправлен. Новый можно попросить через минуту."], [3600e3, 5, "Слишком много кодов на эту почту. Попробуй через час."]]);
+  hit("mail:all", [[864e5, 400, "Почта сайта на сегодня перегружена. Войди по паролю или через Telegram."]]);
+}
+function sendMail(to, subject, html) {
+  if ($os.getenv("DEV_MAIL") === "1") { console.log("DEV_MAIL", to, subject); return; }
+  const s = $app.settings();
+  $app.newMailClient().send(new MailerMessage({ from: { address: s.meta.senderAddress, name: s.meta.senderName }, to: [{ address: to }], subject: subject, html: html }));
+}
+const codeMail = (code, what) =>
+  '<p>Здравствуйте!</p><p>' + what + ' — код:</p><p style="font-size:28px;font-weight:700;letter-spacing:4px">' + code + "</p>" +
+  "<p>Код действует 10 минут. Если это были не вы — просто удалите письмо.</p><p>Тренажёр «Сечения»</p>";
+
+const LOGIN_RE = /^[a-z0-9][a-z0-9_.-]{2,29}$/;
+const WEAK = ["12345678", "123456789", "1234567890", "password", "password1", "qwerty123", "qwertyui", "11111111", "00000000", "87654321", "йцукенгш", "iloveyou", "abcd1234", "1q2w3e4r", "qwerty12", "asdfghjk"];
+// требования к паролю: от 8 знаков, не один и тот же знак, не из списка самых частых, не равен логину или почте
+function weakPassword(pw, login) {
+  pw = String(pw || "");
+  if (pw.length < 8) return "Пароль — не короче 8 знаков.";
+  if (pw.length > 72) return "Пароль — не длиннее 72 знаков.";
+  if (/^(.)\1+$/.test(pw) || WEAK.indexOf(pw.toLowerCase()) >= 0) return "Этот пароль слишком простой — его подберут за секунды.";
+  if (login && pw.toLowerCase() === String(login).toLowerCase()) return "Пароль не должен совпадать с логином.";
+  return "";
+}
+function loginTaken(login, uid) {
+  const r = one("users", "username = {:u}", { u: login });
+  return r && r.id !== uid;
+}
+
+// Telegram: бот, его имя и секрет вебхука (секрет выводится из токена — отдельно хранить не нужно)
+const tgToken = () => ($os.getenv("TG_TOKEN") || "").trim();
+const tgSecret = () => $security.sha256("sechenia-hook:" + tgToken()).slice(0, 40);
+function tgSend(chat, text) {
+  if (!tgToken()) return;
+  try { $http.send({ url: "https://api.telegram.org/bot" + tgToken() + "/sendMessage", method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chat_id: chat, text: text }), timeout: 10 }); } catch (e) {}
+}
+// вход по коду Telegram живёт 10 минут
+function tgRow(code) {
+  if (!/^[A-Za-z0-9]{24}$/.test(String(code || ""))) return null;
+  const r = one("tglogin", "code = {:c}", { c: code });
+  if (!r) return null;
+  if (Date.now() - new Date(iso(r, "created")).getTime() > 600e3) { $app.delete(r); return null; }
+  return r;
+}
+// кто вошёл: что привязано к аккаунту
+function methods(u) {
+  let google = false;
+  try { google = $app.findAllExternalAuthsByRecord(u).some((x) => x.provider() === "google"); } catch (e) {}
+  return { email: u.email(), username: u.getString("username"), password: u.getBool("has_pw"), tg: !!u.getString("tg_id"), google: google };
+}
+
+module.exports.hit = hit;
+module.exports.mailLimit = mailLimit;
+module.exports.sendMail = sendMail;
+module.exports.codeMail = codeMail;
+module.exports.LOGIN_RE = LOGIN_RE;
+module.exports.weakPassword = weakPassword;
+module.exports.loginTaken = loginTaken;
+module.exports.tgToken = tgToken;
+module.exports.tgSecret = tgSecret;
+module.exports.tgSend = tgSend;
+module.exports.tgRow = tgRow;
+module.exports.methods = methods;

@@ -12,7 +12,7 @@ onBootstrap((e) => {
   s.meta.appName = "Сечения";
   s.meta.appURL = env("SITE_URL") || "https://alexschwarz3.github.io/sechenia/";
   s.meta.senderName = "Сечения";
-  s.meta.senderAddress = env("SMTP_FROM") || "no-reply@sechenia.ru";
+  s.meta.senderAddress = env("SMTP_FROM") || env("SMTP_USER") || "no-reply@sechenia.ru"; // Яндекс отправляет только от имени самого ящика
   s.meta.hideControls = true;
   if (env("SMTP_HOST")) {
     s.smtp.enabled = true;
@@ -27,6 +27,10 @@ onBootstrap((e) => {
   s.rateLimits.enabled = true;
   s.rateLimits.rules = [
     { label: "POST /api/collections/users/request-otp", maxRequests: 5, duration: 300, audience: "" },
+    { label: "POST /api/collections/users/auth-with-password", maxRequests: 10, duration: 60, audience: "" },
+    { label: "POST /api/sech/register", maxRequests: 5, duration: 600, audience: "" },
+    { label: "POST /api/sech/email", maxRequests: 5, duration: 300, audience: "" },
+    { label: "POST /api/sech/tg/start", maxRequests: 10, duration: 300, audience: "" },
     { label: "*:auth", maxRequests: 20, duration: 60, audience: "" },
     { label: "POST /api/sech/join", maxRequests: 10, duration: 60, audience: "" },
     { label: "/api/sech/", maxRequests: 240, duration: 60, audience: "" },
@@ -37,8 +41,7 @@ onBootstrap((e) => {
 
   const users = $app.findCollectionByNameOrId("users");
   const prov = [];
-  if (env("YANDEX_ID")) prov.push({ name: "yandex", clientId: env("YANDEX_ID"), clientSecret: env("YANDEX_SECRET") });
-  if (env("VK_ID")) prov.push({ name: "vk", clientId: env("VK_ID"), clientSecret: env("VK_SECRET") });
+  if (env("GOOGLE_ID")) prov.push({ name: "google", clientId: env("GOOGLE_ID"), clientSecret: env("GOOGLE_SECRET") });
   users.oauth2.providers = prov;
   users.oauth2.enabled = prov.length > 0;
   users.otp.emailTemplate.subject = "Код для входа: {OTP}";
@@ -47,6 +50,25 @@ onBootstrap((e) => {
     '<p style="font-size:28px;font-weight:700;letter-spacing:4px">{OTP}</p>' +
     "<p>Код действует 10 минут. Если вы не входили на сайт — просто удалите это письмо.</p>";
   $app.save(users);
+
+  // Telegram: узнаём имя бота и говорим Telegram, куда слать нажатия «Старт» (вебхук на этот сервер)
+  $app.store().set("tgBot", "");
+  const S = require(`${__hooks}/lib/sech.js`);
+  if (S.tgToken()) {
+    try {
+      const api = "https://api.telegram.org/bot" + S.tgToken();
+      const me = $http.send({ url: api + "/getMe", timeout: 15 });
+      if (me.statusCode === 200 && me.json.ok) {
+        $app.store().set("tgBot", me.json.result.username);
+        const hook = (env("API_URL") || "https://193-42-126-122.sslip.io") + "/api/sech/tg/hook";
+        const r = $http.send({ url: api + "/setWebhook", method: "POST", headers: { "Content-Type": "application/json" }, timeout: 15,
+          body: JSON.stringify({ url: hook, secret_token: S.tgSecret(), allowed_updates: ["message"], drop_pending_updates: true }) });
+        console.log("telegram webhook", r.statusCode, hook);
+      } else console.log("telegram: токен не подошёл", me.statusCode);
+    } catch (err) { console.log("telegram недоступен", err); }
+  }
+  // проверка без настоящего бота: TG_TEST_BOT=имя — сайт показывает кнопку, а «нажатие Старт» присылается вручную с секретом от пустого токена
+  else if (env("TG_TEST_BOT")) $app.store().set("tgBot", env("TG_TEST_BOT"));
 });
 
 // пока почта не настроена (DEV_MAIL=1) — код не отправляется, а пишется в журнал сервера: только для проверки
@@ -66,9 +88,11 @@ onRecordCreateRequest((e) => {
 
 // код на почту: новый адрес = новый аккаунт, но только с согласием на обработку данных
 onRecordRequestOTPRequest((e) => {
+  const S = require(`${__hooks}/lib/sech.js`);
+  const body = e.requestInfo().body || {};
+  S.mailLimit(String(body.email || "").trim().toLowerCase());
+  if (!e.record && body.reset === true) return e.next(); // «забыл пароль»: аккаунта нет — отвечаем как обычно, письма не будет
   if (!e.record) {
-    const S = require(`${__hooks}/lib/sech.js`);
-    const body = e.requestInfo().body || {};
     if (body.consent !== true) throw new BadRequestError("Нужно согласие на обработку персональных данных.");
     const email = String(body.email || "").trim().toLowerCase();
     const rec = new Record(e.collection);
@@ -96,7 +120,7 @@ onRecordAuthWithOAuth2Request((e) => {
 // неподтверждённые аккаунты (код запросили, но не ввели) удаляются через сутки
 cronAdd("sech-cleanup", "17 4 * * *", () => {
   const old = new Date(Date.now() - 864e5).toISOString().replace("T", " ");
-  const list = $app.findRecordsByFilter("users", "verified = false && created < {:t}", "", 500, 0, { t: old });
+  const list = $app.findRecordsByFilter("users", "verified = false && has_pw = false && tg_id = '' && created < {:t}", "", 500, 0, { t: old });
   for (const r of list) $app.delete(r);
 });
 
@@ -104,7 +128,8 @@ cronAdd("sech-cleanup", "17 4 * * *", () => {
 routerAdd("GET", "/api/sech/config", (e) => {
   const users = $app.findCollectionByNameOrId("users");
   const has = (n) => users.oauth2.enabled && users.oauth2.providers.some((p) => p.name === n);
-  return e.json(200, { mail: $app.settings().smtp.enabled || $os.getenv("DEV_MAIL") === "1", dev: $os.getenv("DEV_MAIL") === "1", yandex: has("yandex"), vk: has("vk") });
+  return e.json(200, { mail: $app.settings().smtp.enabled || $os.getenv("DEV_MAIL") === "1", dev: $os.getenv("DEV_MAIL") === "1",
+    password: true, google: has("google"), tg: $app.store().get("tgBot") || "" });
 });
 
 // ---------- аккаунт ----------
@@ -273,3 +298,159 @@ routerAdd("POST", "/api/sech/hw/finish", (e) => {
   const { a } = S.myAssignment(e.auth.id, String(body.assignment || ""));
   return e.json(200, S.finish(a, e.auth.id, body));
 }, $apis.requireAuth("users"));
+
+// ---------- логин и пароль ----------
+// защита от перебора: 8 неверных паролей к одному логину — пауза 15 минут (плюс лимит запросов с одного адреса)
+onRecordAuthWithPasswordRequest((e) => {
+  const st = $app.store(), k = "pw:" + String(e.identity || "").trim().toLowerCase();
+  let f = { n: 0, until: 0 }; try { f = JSON.parse(st.get(k) || '{"n":0,"until":0}'); } catch (err) {}
+  if (f.until > Date.now()) throw new TooManyRequestsError("Слишком много неверных попыток. Подожди 15 минут или войди по коду на почту.");
+  try { e.next(); st.remove(k); }
+  catch (err) {
+    f.n++; if (f.n >= 8) { f = { n: 0, until: Date.now() + 15 * 60e3 }; }
+    st.set(k, JSON.stringify(f));
+    throw new BadRequestError("Неверный логин или пароль.");
+  }
+}, "users");
+
+// регистрация: логин, пароль и согласие. Почту можно привязать сразу после — по коду.
+routerAdd("POST", "/api/sech/register", (e) => {
+  const S = require(`${__hooks}/lib/sech.js`);
+  const body = e.requestInfo().body || {};
+  const login = String(body.username || "").trim().toLowerCase();
+  if (body.consent !== true) throw new BadRequestError("Нужно согласие на обработку персональных данных.");
+  if (!S.LOGIN_RE.test(login)) throw new BadRequestError("Логин: от 3 до 30 латинских букв или цифр (можно . _ -), начинается с буквы или цифры.");
+  const bad = S.weakPassword(body.password, login); if (bad) throw new BadRequestError(bad);
+  if (S.loginTaken(login)) throw new BadRequestError("Такой логин уже занят — придумай другой.");
+  const u = new Record($app.findCollectionByNameOrId("users"));
+  u.set("username", login);
+  u.setPassword(String(body.password));
+  u.set("has_pw", true);
+  u.set("consent_at", new Date().toISOString());
+  u.set("consent_ver", S.CONSENT_VER);
+  $app.save(u);
+  return $apis.recordAuthResponse(e, u, "password");
+});
+
+// задать или сменить пароль (уже вошедшему; без логина и почты нужен логин)
+routerAdd("POST", "/api/sech/password", (e) => {
+  const S = require(`${__hooks}/lib/sech.js`);
+  const body = e.requestInfo().body || {};
+  const u = $app.findRecordById("users", e.auth.id);
+  let login = u.getString("username");
+  if (body.username != null && String(body.username).trim()) {
+    const l = String(body.username).trim().toLowerCase();
+    if (!S.LOGIN_RE.test(l)) throw new BadRequestError("Логин: от 3 до 30 латинских букв или цифр (можно . _ -).");
+    if (S.loginTaken(l, u.id)) throw new BadRequestError("Такой логин уже занят — придумай другой.");
+    login = l;
+  }
+  if (!login && !u.email()) throw new BadRequestError("Придумай логин — по нему ты будешь входить.");
+  const bad = S.weakPassword(body.password, login || u.email()); if (bad) throw new BadRequestError(bad);
+  const first = !u.getBool("has_pw"), tk = u.tokenKey();
+  u.set("username", login);
+  u.setPassword(String(body.password));
+  u.set("has_pw", true);
+  $app.save(u);
+  // PocketBase при новом пароле выкидывает все устройства. Первый пароль — другие устройства остаются в аккаунте
+  // (ключ сессий возвращаем вторым сохранением); смена пароля — выходят везде (на случай, если пароль утёк)
+  if (first) { u.setTokenKey(tk); $app.save(u); }
+  return $apis.recordAuthResponse(e, u, "password");
+}, $apis.requireAuth("users"));
+
+// ---------- привязать почту по коду ----------
+routerAdd("POST", "/api/sech/email", (e) => {
+  const S = require(`${__hooks}/lib/sech.js`);
+  const body = e.requestInfo().body || {};
+  const email = String(body.email || "").trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) throw new BadRequestError("Проверь почту — в ней ошибка.");
+  const o = $app.findRecordsByFilter("users", "email = {:e}", "", 1, 0, { e: email })[0];
+  if (o && o.id !== e.auth.id) throw new BadRequestError("Эта почта уже привязана к другому аккаунту. Войди с ней по коду.");
+  S.mailLimit(email);
+  const code = $security.randomStringWithAlphabet(6, "0123456789");
+  $app.store().set("mailcode:" + e.auth.id, JSON.stringify({ email, code: $security.sha256(code), until: Date.now() + 600e3, tries: 0 }));
+  if ($os.getenv("DEV_MAIL") === "1") console.log("DEV_MAIL LINK", email, code);
+  else S.sendMail(email, "Код: " + code, S.codeMail(code, "Чтобы привязать почту к аккаунту в тренажёре «Сечения»"));
+  return e.json(200, { ok: true });
+}, $apis.requireAuth("users"));
+
+routerAdd("POST", "/api/sech/email/confirm", (e) => {
+  const S = require(`${__hooks}/lib/sech.js`);
+  const body = e.requestInfo().body || {};
+  const st = $app.store(), k = "mailcode:" + e.auth.id;
+  let c = null; try { c = JSON.parse(st.get(k) || "null"); } catch (err) {}
+  if (!c || c.until < Date.now()) throw new BadRequestError("Код устарел — попроси новый.");
+  if (!$security.equal(c.code, $security.sha256(String(body.code || "").replace(/\D/g, "")))) {
+    c.tries++; if (c.tries >= 5) st.remove(k); else st.set(k, JSON.stringify(c));
+    throw new BadRequestError("Код не подошёл.");
+  }
+  st.remove(k);
+  const u = $app.findRecordById("users", e.auth.id), tk = u.tokenKey();
+  u.setEmail(c.email);
+  u.setVerified(true);
+  $app.save(u);
+  u.setTokenKey(tk); $app.save(u); // новая почта — не повод выкидывать человека с других устройств
+  return e.json(200, S.me(u));
+}, $apis.requireAuth("users"));
+
+// ---------- Telegram: вход через бота ----------
+// 1) сайт берёт одноразовый код и открывает t.me/бот?start=код; 2) человек жмёт «Старт» — Telegram присылает это сюда;
+// 3) сайт спрашивает /check, пока вход не подтвердится. Так не нужен ни домен, ни виджет — работает с github.io и localhost.
+routerAdd("POST", "/api/sech/tg/start", (e) => {
+  const bot = $app.store().get("tgBot");
+  if (!bot) throw new BadRequestError("Вход через Telegram пока не настроен.");
+  const body = e.requestInfo().body || {};
+  const r = new Record($app.findCollectionByNameOrId("tglogin"));
+  const code = $security.randomString(24);
+  r.set("code", code);
+  if (e.auth && e.auth.collection().name === "users") r.set("user", e.auth.id);
+  r.set("consent", body.consent === true);
+  $app.save(r);
+  return e.json(200, { code, link: "https://t.me/" + bot + "?start=" + code, bot });
+});
+
+routerAdd("POST", "/api/sech/tg/hook", (e) => {
+  const S = require(`${__hooks}/lib/sech.js`);
+  if (!$app.store().get("tgBot") || !$security.equal(e.request.header.get("X-Telegram-Bot-Api-Secret-Token"), S.tgSecret())) throw new ForbiddenError();
+  const body = e.requestInfo().body || {};
+  const m = body.message;
+  if (!m || !m.from || !m.chat || m.chat.type !== "private") return e.json(200, {});
+  const tg = String(m.from.id), text = String(m.text || "");
+  const mm = text.match(/^\/start\s+([A-Za-z0-9]{24})$/);
+  const r = mm ? S.tgRow(mm[1]) : null;
+  if (!r) { S.tgSend(m.chat.id, mm ? "Ссылка для входа устарела. Нажми «Войти через Telegram» на сайте ещё раз." : "Это бот для входа в тренажёр «Сечения». Нажми на сайте «Войти через Telegram» — и вернись сюда."); return e.json(200, {}); }
+  if (r.getString("user")) {
+    const other = $app.findRecordsByFilter("users", "tg_id = {:t}", "", 1, 0, { t: tg });
+    if (other.length && other[0].id !== r.getString("user")) { $app.delete(r); S.tgSend(m.chat.id, "Этот Telegram уже привязан к другому аккаунту на сайте."); return e.json(200, {}); }
+  }
+  r.set("tg", tg);
+  $app.save(r);
+  S.tgSend(m.chat.id, r.getString("user") ? "Готово: Telegram привязан. Вернись на сайт." : "Готово! Вернись на сайт — вход выполнен.");
+  return e.json(200, {});
+});
+
+routerAdd("POST", "/api/sech/tg/check", (e) => {
+  const S = require(`${__hooks}/lib/sech.js`);
+  const body = e.requestInfo().body || {};
+  const r = S.tgRow(String(body.code || ""));
+  if (!r) throw new NotFoundError("Ссылка устарела — начни вход заново.");
+  const tg = r.getString("tg");
+  if (!tg) return e.json(200, { wait: true });
+  if (r.getString("user")) { // привязка к уже вошедшему
+    if (!e.auth || e.auth.id !== r.getString("user")) throw new ForbiddenError();
+    const u = $app.findRecordById("users", e.auth.id);
+    u.set("tg_id", tg); $app.save(u); $app.delete(r);
+    return e.json(200, { linked: true, me: S.me(u) });
+  }
+  let u = $app.findRecordsByFilter("users", "tg_id = {:t}", "", 1, 0, { t: tg })[0] || null;
+  if (!u) {
+    if (!r.getBool("consent") && body.consent !== true) return e.json(200, { need: "consent" }); // сайт попросит отметить согласие
+    u = new Record($app.findCollectionByNameOrId("users"));
+    u.setRandomPassword();
+    u.set("tg_id", tg);
+    u.set("consent_at", new Date().toISOString());
+    u.set("consent_ver", S.CONSENT_VER);
+    $app.save(u);
+  }
+  $app.delete(r);
+  return $apis.recordAuthResponse(e, u, "telegram");
+});

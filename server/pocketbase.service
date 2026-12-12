@@ -9,11 +9,11 @@ Group=pocketbase
 WorkingDirectory=/opt/pocketbase
 EnvironmentFile=/opt/pocketbase/.env
 # слушает только localhost: снаружи доступ только через Caddy (HTTPS)
-ExecStart=/opt/pocketbase/pocketbase serve --http=127.0.0.1:8090 --dir=/opt/pocketbase/pb_data --hooksDir=/opt/pocketbase/pb_hooks --migrationsDir=/opt/pocketbase/pb_migrations --origins=https://alexschwarz3.github.io,https://sechenia.ru,https://www.sechenia.ru,http://127.0.0.1:8765,http://localhost:8765,http://127.0.0.1:8766,http://localhost:8766,http://127.0.0.1:8767,http://localhost:8767,http://127.0.0.1:8768,http://localhost:8768,http://127.0.0.1:8769,http://localhost:8769
+ExecStart=/opt/pocketbase/pocketbase serve --http=127.0.0.1:8090 --dir=/opt/pocketbase/pb_data --hooksDir=/opt/pocketbase/pb_hooks --migrationsDir=/opt/pocketbase/pb_migrations --origins=https://alexschwarz3.github.io,https://sechenia.ru,https://www.sechenia.ru,http://localhost:*,http://127.0.0.1:*
 Restart=always
 RestartSec=3
 LimitNOFILE=4096
-# CORS: только сайт и локальная разработка (порты 8765–8769)
+# CORS: только сайт и локальная разработка (localhost и 127.0.0.1 на любом порту)
 # защита
 NoNewPrivileges=true
 ProtectSystem=strict

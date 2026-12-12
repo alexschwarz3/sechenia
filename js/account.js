@@ -1,4 +1,4 @@
-// Аккаунт: вход (код на почту, Яндекс, VK), синхронизация прогресса (js/sync.js), классы и задания учителя.
+// Аккаунт: вход (логин и пароль, код на почту, Telegram, Google), синхронизация прогресса (js/sync.js), классы и задания учителя.
 // Сайт полностью работает без входа. Вход нужен для: прогресса на всех устройствах и класса.
 // Сервер — server/ (PocketBase). Адрес сервера — одна строка API ниже.
 // Подключается до app.js: при запуске кладёт пришедший с сервера прогресс в localStorage, пока app.js его не прочитал.
@@ -43,15 +43,19 @@ const SECH_ACC = (() => {
   const errText = (e) => (netErr(e) ? 'Нет связи с сервером. Проверь интернет и попробуй ещё раз.' : e.message);
 
   async function loadCfg() {
-    if (cfg) return cfg;
+    if (cfg) { fixCfg(); return cfg; }
     try { cfg = await api('GET', '/api/sech/config'); sessionStorage.setItem('sech-acc-cfg', JSON.stringify(cfg)); } catch (e) { cfg = null; }
+    fixCfg();
     return cfg;
   }
-  // вход показываем, только когда сервер умеет отправлять письма (или есть Яндекс/VK); для проверки — флаг в localStorage
-  const loginReady = () => !!cfg && (cfg.yandex || cfg.vk || (cfg.mail && (!cfg.dev || lsGet('sech-dev-login', '') === '1')));
+  // логин и пароль работают всегда — кнопка «Войти» есть, как только сервер ответил.
+  // Код на почту: пока на сервере нет SMTP (dev), кнопку не показываем — для проверки localStorage['sech-dev-login']='1'
+  const loginReady = () => !!cfg;
+  const fixCfg = () => { if (cfg && cfg.dev && lsGet('sech-dev-login', '') !== '1') cfg.mail = false; };
 
-  function signedIn(o) {
-    acc = { token: o.token, id: o.record.id, email: o.record.email, name: o.record.name || '' };
+  function signedIn(o, keepDlg) {
+    acc = { token: o.token, id: o.record.id, email: o.record.email || '', username: o.record.username || '', name: o.record.name || '' };
+    if (dlg && dlg.open && !keepDlg) dlg.close();
     saveAcc(); lsSet(REV, '0');
     renderAll();
     sync({ first: true });
@@ -128,84 +132,190 @@ const SECH_ACC = (() => {
   const ic = (k, cls) => `<svg class="ic${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg>`;
 
   // ---------- окно входа ----------
-  let dlg = null, step = 'email', email = '', otpId = '', busyDlg = false, joinAfter = '';
-  function openLogin(reason) {
+  // Способы: логин и пароль (работает всегда), код на почту, Telegram (через бота), Google. Один аккаунт — несколько способов.
+  // Экраны: main (пароль + другие способы) · reg · mail (почта → code) · reset (забыл пароль → code → newpw) · tg · google · link (привязать почту)
+  let dlg = null, step = 'main', email = '', otpId = '', busyDlg = false, joinAfter = '', mode = '', tgCode = '', tgLink = '', tgTimer = 0;
+  const X_BTN = '<button type="button" class="acc-x" aria-label="Закрыть"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
+  const CONSENT = (why) => `<label class="acc-consent"><input type="checkbox" id="acc-consent"><span>Согласен(на) на обработку персональных данных по <a href="privacy.html" target="_blank" rel="noopener">политике</a>. Если мне нет 14 лет — родители согласны.${why ? ' <i>' + why + '</i>' : ''}</span></label>`;
+  const consentOk = () => !$('acc-consent') || $('acc-consent').checked;
+  const NEED_CONSENT = 'Отметь согласие на обработку данных — без него аккаунт не создать.';
+  const tgIc = '<svg class="ic acc-tg" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 4.5L3.5 11l5.2 1.9M20.5 4.5l-3 15-8.8-6.6M20.5 4.5L8.7 12.9v5.6l3-3.3"/></svg>';
+  const gIc = '<b class="acc-g" aria-hidden="true">G</b>';
+  function openLogin(reason, at) {
     if (!dlg) {
       dlg = document.createElement('dialog'); dlg.className = 'acc-dlg'; dlg.setAttribute('aria-labelledby', 'acc-h');
       document.body.appendChild(dlg);
       dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+      dlg.addEventListener('close', () => { clearTimeout(tgTimer); tgCode = ''; });
     }
-    step = 'email'; dlg.dataset.reason = reason || '';
-    renderDlg(); dlg.showModal();
-    setTimeout(() => { const i = dlg.querySelector('input[type=email]'); if (i) i.focus(); }, 50);
+    dlg.dataset.reason = reason || '';
+    go(at || 'main');
+    if (!dlg.open) dlg.showModal();
   }
+  function go(s, msg) {
+    step = s; clearTimeout(tgTimer);
+    renderDlg(msg);
+    setTimeout(() => { const i = dlg.querySelector('input:not([type=checkbox])'); if (i && !matchMedia('(pointer:coarse)').matches) i.focus(); }, 50);
+  }
+  const box = (badge, title, sub, body, msg) => `<form method="dialog" class="acc-box" novalidate>${X_BTN}
+      <span class="acc-badge">${badge}</span><h2 id="acc-h">${title}</h2>${sub ? `<p class="acc-sub">${sub}</p>` : ''}${body}
+      <p class="acc-msg" id="acc-msg" role="alert">${esc(msg || '')}</p></form>`;
+  const field = (id, label, attrs, hint) => `<label class="hw-field"><span>${label}</span><input id="${id}" ${attrs}>${hint ? `<small class="acc-hint">${hint}</small>` : ''}</label>`;
+  const pwField = (id, label, hint, auto) => `<label class="hw-field acc-pw"><span>${label}</span><span class="acc-pwrow"><input id="${id}" type="password" autocomplete="${auto}" minlength="8" maxlength="72"><button type="button" class="acc-show" data-show="${id}" aria-label="Показать пароль">Показать</button></span>${hint ? `<small class="acc-hint">${hint}</small>` : ''}</label>`;
   function renderDlg(msg) {
-    const prov = cfg && (cfg.yandex || cfg.vk);
-    const why = dlg.dataset.reason || 'Прогресс будет на всех твоих устройствах, а учитель увидит задания класса.';
-    if (step === 'email') dlg.innerHTML = `<form method="dialog" class="acc-box" novalidate>
-      <button class="acc-x" value="x" aria-label="Закрыть">${'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>'}</button>
-      <span class="acc-badge">${ic('user')}</span>
-      <h2 id="acc-h">Вход</h2>
-      <p class="acc-sub">${esc(why)} Без пароля: пришлём код на почту.</p>
-      ${cfg && cfg.mail ? `<label class="hw-field"><span>Почта</span><input type="email" id="acc-email" autocomplete="email" inputmode="email" placeholder="name@mail.ru" value="${esc(email)}" required></label>
-      <label class="acc-consent"><input type="checkbox" id="acc-consent"><span>Согласен(на) на обработку персональных данных по <a href="privacy.html" target="_blank" rel="noopener">политике</a>. Если мне нет 14 лет — родители согласны.</span></label>
-      <button class="btn primary acc-go" id="acc-send" value="">Получить код</button>` : ''}
-      ${prov ? `${cfg.mail ? '<p class="acc-or"><span>или</span></p>' : ''}<div class="acc-oauth">${cfg.yandex ? '<button class="btn" data-oauth="yandex" value=""><b class="acc-ya">Я</b>Войти с Яндекс ID</button>' : ''}${cfg.vk ? '<button class="btn" data-oauth="vk" value=""><b class="acc-vk">VK</b>Войти через VK ID</button>' : ''}</div>` : ''}
-      <p class="acc-msg" id="acc-msg" role="alert">${esc(msg || '')}</p>
-    </form>`;
-    else dlg.innerHTML = `<form method="dialog" class="acc-box" novalidate>
-      <button class="acc-x" value="x" aria-label="Закрыть"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-      <span class="acc-badge">${ic('mail')}</span>
-      <h2 id="acc-h">Код из письма</h2>
-      <p class="acc-sub">Отправили на <b>${esc(email)}</b>. Письмо может прийти через минуту — загляни и в «Спам».</p>
+    const c = cfg || {}, why = dlg.dataset.reason || 'Прогресс будет на всех твоих устройствах, а учитель увидит задания класса.';
+    const others = [c.mail && `<button class="btn" data-go="mail" value="">${ic('mail')}Код на почту</button>`, c.tg && `<button class="btn" data-go="tg" value="">${tgIc}Telegram</button>`,
+      c.google && `<button class="btn" data-go="google" value="">${gIc}Google</button>`].filter(Boolean);
+    let h = '';
+    if (step === 'main') h = box(ic('user'), 'Вход', esc(why), `
+      ${field('acc-login', 'Логин или почта', 'autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="80"')}
+      ${pwField('acc-pass', 'Пароль', '', 'current-password')}
+      <button class="btn primary acc-go" id="acc-pwgo" value="">Войти</button>
+      <div class="acc-row"><button class="textbtn" data-go="reg" value="">Создать аккаунт</button>${c.mail ? '<button class="textbtn" data-go="reset" value="">Забыл пароль</button>' : ''}</div>
+      ${others.length ? `<p class="acc-or"><span>или</span></p><div class="acc-oauth">${others.join('')}</div>` : ''}`, msg);
+    else if (step === 'reg') h = box(ic('user'), 'Новый аккаунт', 'Без почты и телефона: только логин и пароль.', `
+      ${field('acc-login', 'Логин', 'autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="30" placeholder="например, petya.ivanov"', 'Латинские буквы, цифры, точка, _ и -. От 3 знаков.')}
+      ${pwField('acc-pass', 'Пароль', 'От 8 знаков. Не 12345678 и не совпадает с логином.', 'new-password')}
+      ${c.mail ? field('acc-email', 'Почта — по желанию', 'type="email" autocomplete="email" inputmode="email" placeholder="name@mail.ru"', 'Нужна, чтобы восстановить пароль. Без почты забытый пароль не вернуть — придётся заводить новый аккаунт.') : '<p class="acc-warn">Запиши пароль: восстановить его без почты нельзя.</p>'}
+      ${CONSENT()}
+      <button class="btn primary acc-go" id="acc-reg" value="">Создать аккаунт</button>
+      <div class="acc-row"><button class="textbtn" data-go="main" value="">У меня уже есть аккаунт</button></div>`, msg);
+    else if (step === 'mail' || step === 'reset' || step === 'link') h = box(ic('mail'), step === 'reset' ? 'Забыл пароль' : step === 'link' ? 'Привязать почту' : 'Код на почту',
+      step === 'reset' ? 'Пришлём код на почту, привязанную к аккаунту. Войдёшь по коду — и сразу задашь новый пароль.' : step === 'link' ? 'Пришлём код — после этого входить можно будет и по почте, а пароль — восстановить.' : 'Без пароля: пришлём код, входишь по нему.', `
+      ${field('acc-email', 'Почта', `type="email" autocomplete="email" inputmode="email" placeholder="name@mail.ru" value="${esc(email)}"`)}
+      ${step === 'mail' ? CONSENT('Нужно, если аккаунта с этой почтой ещё нет.') : ''}
+      <button class="btn primary acc-go" id="acc-send" value="">Получить код</button>
+      ${step !== 'link' ? '<div class="acc-row"><button class="textbtn" data-go="main" value="">Назад</button></div>' : ''}`, msg);
+    else if (step === 'code') h = box(ic('mail'), 'Код из письма', `Отправили на <b>${esc(email)}</b>. Письмо может прийти через минуту — загляни и в «Спам».`, `
       <label class="hw-field"><span>Код</span><input id="acc-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*" placeholder="000000" class="acc-code"></label>
-      <button class="btn primary acc-go" id="acc-ok" value="">Войти</button>
-      <div class="acc-row"><button class="textbtn" id="acc-back" value="">Другая почта</button><button class="textbtn" id="acc-resend" value="">Прислать ещё раз</button></div>
-      <p class="acc-msg" id="acc-msg" role="alert">${esc(msg || '')}</p>
-    </form>`;
+      <button class="btn primary acc-go" id="acc-ok" value="">${mode === 'link' ? 'Привязать' : 'Войти'}</button>
+      <div class="acc-row"><button class="textbtn" data-go="${mode || 'mail'}" value="">Другая почта</button><button class="textbtn" id="acc-resend" value="" disabled>Прислать ещё раз</button></div>`, msg);
+    else if (step === 'newpw') h = box(ic('user'), mode === 'reset' ? 'Новый пароль' : me && me.methods && me.methods.password ? 'Сменить пароль' : 'Задать пароль',
+      mode === 'reset' ? 'Ты вошёл по коду. Придумай новый пароль — на других устройствах нужно будет войти заново.' : 'Чтобы входить по логину и паролю.', `
+      ${me && me.methods && !me.methods.username && !me.methods.email ? field('acc-login', 'Логин', 'autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="30"', 'Латинские буквы, цифры, точка, _ и -.') : me && me.methods && me.methods.username ? `<p class="acc-sub">Логин: <b>${esc(me.methods.username)}</b></p>` : ''}
+      ${pwField('acc-pass', 'Пароль', 'От 8 знаков.', 'new-password')}
+      <button class="btn primary acc-go" id="acc-setpw" value="">Сохранить пароль</button>`, msg);
+    else if (step === 'tg') h = box(tgIc, mode === 'link' ? 'Привязать Telegram' : 'Вход через Telegram', 'Откроется бот. Нажми в нём «Старт» и вернись сюда — вход случится сам.', `
+      ${mode === 'link' ? '' : CONSENT('Нужно, если входишь через Telegram впервые.')}
+      <a class="btn primary acc-go" id="acc-tgopen" href="${esc(tgLink || '#')}" target="_blank" rel="noopener" ${tgLink ? '' : 'aria-disabled="true"'}>${tgIc}Открыть Telegram</a>
+      <p class="acc-wait" id="acc-wait" aria-live="polite">${tgLink ? 'Ждём, когда нажмёшь «Старт»…' : 'Готовим ссылку…'}</p>
+      ${mode === 'link' ? '' : '<div class="acc-row"><button class="textbtn" data-go="main" value="">Другой способ</button></div>'}`, msg);
+    else if (step === 'google') h = box(gIc, mode === 'link' ? 'Привязать Google' : 'Вход через Google', 'Откроется страница Google, потом вернёшься сюда. Из России Google иногда не открывается — тогда войди другим способом.', `
+      ${mode === 'link' ? '' : CONSENT('Нужно, если входишь через Google впервые.')}
+      <button class="btn primary acc-go" id="acc-ggo" value="">${gIc}Продолжить с Google</button>
+      ${mode === 'link' ? '' : '<div class="acc-row"><button class="textbtn" data-go="main" value="">Другой способ</button></div>'}`, msg);
+    dlg.innerHTML = h;
     wireDlg();
   }
   function wireDlg() {
-    const f = dlg.querySelector('form'), m = $('acc-msg');
+    const f = dlg.querySelector('form'), m = $('acc-msg'), val = (id) => ($(id) ? $(id).value.trim() : '');
     const say = (t) => { m.textContent = t; };
-    const send = async () => {
-      if (busyDlg) return;
-      const e = ($('acc-email') ? $('acc-email').value : email).trim().toLowerCase();
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e)) { say('Проверь почту — в ней ошибка.'); $('acc-email') && $('acc-email').focus(); return; }
-      if ($('acc-consent') && !$('acc-consent').checked) { say('Отметь согласие на обработку данных — без него аккаунт не создать.'); return; }
-      busyDlg = true; say('Отправляем…');
-      try {
-        const r = await api('POST', '/api/collections/users/request-otp', { email: e, consent: true });
-        email = e; otpId = r.otpId; step = 'code'; renderDlg();
-        setTimeout(() => $('acc-code') && $('acc-code').focus(), 50);
-      } catch (err) { say(err.status === 429 ? 'Слишком много попыток. Подожди пару минут.' : errText(err)); }
-      finally { busyDlg = false; }
+    const run = async (fn) => { if (busyDlg) return; busyDlg = true; try { await fn(); } catch (err) { say(err.status === 429 ? (err.message || 'Слишком много попыток. Подожди пару минут.') : errText(err)); } finally { busyDlg = false; } };
+    const okMail = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e);
+    const actions = {
+      main: () => run(async () => {
+        const login = val('acc-login').toLowerCase(), pw = $('acc-pass').value;
+        if (!login || !pw) { say('Впиши логин (или почту) и пароль.'); return; }
+        say('Входим…');
+        try { const r = await api('POST', '/api/collections/users/auth-with-password', { identity: login, password: pw }); dlg.close(); signedIn(r); }
+        catch (err) { if (err.status === 400) { say('Неверный логин или пароль.'); return; } throw err; }
+      }),
+      reg: () => run(async () => {
+        const login = val('acc-login').toLowerCase(), pw = $('acc-pass').value, mail = val('acc-email').toLowerCase();
+        if (!/^[a-z0-9][a-z0-9_.-]{2,29}$/.test(login)) { say('Логин: от 3 до 30 латинских букв или цифр (можно . _ -).'); $('acc-login').focus(); return; }
+        if (pw.length < 8) { say('Пароль — не короче 8 знаков.'); $('acc-pass').focus(); return; }
+        if (mail && !okMail(mail)) { say('Проверь почту — в ней ошибка. Или оставь поле пустым.'); return; }
+        if (!consentOk()) { say(NEED_CONSENT); return; }
+        say('Создаём…');
+        const r = await api('POST', '/api/sech/register', { username: login, password: pw, consent: true });
+        signedIn(r, true);
+        if (mail) { email = mail; mode = 'link'; try { await api('POST', '/api/sech/email', { email: mail }); go('code', ''); } catch (err) { dlg.close(); toast('Аккаунт создан', 'Почту привяжешь в настройках: ' + errText(err)); } }
+        else dlg.close();
+      }),
+      mail: () => sendCode('mail'), reset: () => sendCode('reset'), link: () => sendCode('link'),
+      code: () => run(async () => {
+        const c = val('acc-code').replace(/\D/g, '');
+        if (c.length !== 6) { say('В коде 6 цифр.'); return; }
+        say('Проверяем…');
+        if (mode === 'link') {
+          const r = await api('POST', '/api/sech/email/confirm', { code: c });
+          me = Object.assign(me || {}, { methods: r.methods }); acc.email = r.email; saveAcc(); dlg.close(); renderSettings(); toast('Почта привязана', r.email); return;
+        }
+        try { const r = await api('POST', '/api/collections/users/auth-with-otp', { otpId, password: c }); signedIn(r, true); if (mode === 'reset') { await loadMe(); go('newpw'); } else dlg.close(); }
+        catch (err) { if (err.status === 400) { say('Код не подошёл или устарел. Проверь цифры или пришли новый.'); return; } throw err; }
+      }),
+      newpw: () => run(async () => {
+        const pw = $('acc-pass').value, login = val('acc-login').toLowerCase();
+        if (pw.length < 8) { say('Пароль — не короче 8 знаков.'); return; }
+        const r = await api('POST', '/api/sech/password', { password: pw, username: login || undefined });
+        acc.token = r.token; saveAcc(); dlg.close(); loadMe(); toast('Пароль сохранён', 'Теперь можно входить по логину и паролю');
+      }),
+      google: () => oauth('google', say, mode === 'link' || consentOk()),
+      tg: () => {},
     };
-    const check = async () => {
-      if (busyDlg) return;
-      const c = $('acc-code').value.replace(/\D/g, '');
-      if (c.length !== 6) { say('В коде 6 цифр.'); return; }
-      busyDlg = true; say('Проверяем…');
-      try { const r = await api('POST', '/api/collections/users/auth-with-otp', { otpId, password: c }); dlg.close(); signedIn(r); }
-      catch (err) { say(err.status === 400 ? 'Код не подошёл или устарел. Проверь цифры или пришли новый.' : errText(err)); }
-      finally { busyDlg = false; }
-    };
-    f.addEventListener('submit', (ev) => { if (ev.submitter && ev.submitter.value === 'x') return; ev.preventDefault(); step === 'email' ? send() : check(); });
-    if ($('acc-back')) $('acc-back').onclick = (ev) => { ev.preventDefault(); step = 'email'; renderDlg(); };
-    if ($('acc-resend')) $('acc-resend').onclick = (ev) => { ev.preventDefault(); send(); };
-    if ($('acc-code')) $('acc-code').addEventListener('input', (ev) => { ev.target.value = ev.target.value.replace(/\D/g, '').slice(0, 6); if (ev.target.value.length === 6) check(); });
-    dlg.querySelectorAll('[data-oauth]').forEach((b) => (b.onclick = (ev) => { ev.preventDefault(); oauth(b.dataset.oauth, say); }));
+    async function sendCode(kind) {
+      await run(async () => {
+        const e = val('acc-email').toLowerCase();
+        if (!okMail(e)) { say('Проверь почту — в ней ошибка.'); $('acc-email').focus(); return; }
+        say('Отправляем…');
+        if (kind === 'link') await api('POST', '/api/sech/email', { email: e });
+        else {
+          if (kind === 'mail' && !consentOk()) { // согласие нужно только новому аккаунту — сервер скажет
+            try { const r = await api('POST', '/api/collections/users/request-otp', { email: e, consent: false }); otpId = r.otpId; }
+            catch (err) { if (err.status === 400) { say('Аккаунта с этой почтой ещё нет. ' + NEED_CONSENT); return; } throw err; }
+          } else { const r = await api('POST', '/api/collections/users/request-otp', kind === 'reset' ? { email: e, reset: true } : { email: e, consent: true }); otpId = r.otpId; }
+        }
+        email = e; mode = kind; go('code');
+      });
+    }
+    // Enter в поле = главная кнопка экрана (крестик — type=button, иначе Enter закрывал бы окно)
+    f.addEventListener('submit', (ev) => { ev.preventDefault(); (actions[step] || (() => {}))(); });
+    dlg.querySelector('.acc-x').onclick = () => dlg.close();
+    dlg.querySelectorAll('[data-go]').forEach((b) => (b.onclick = (ev) => {
+      ev.preventDefault(); const t = b.dataset.go;
+      if (t === 'tg' || t === 'google' || t === 'main' || t === 'reg') mode = ''; else if (t === 'mail' || t === 'reset') mode = t;
+      if (t === 'tg') startTg(); else go(t);
+    }));
+    dlg.querySelectorAll('[data-show]').forEach((b) => (b.onclick = () => { const i = $(b.dataset.show), show = i.type === 'password'; i.type = show ? 'text' : 'password'; b.textContent = show ? 'Скрыть' : 'Показать'; b.setAttribute('aria-label', show ? 'Скрыть пароль' : 'Показать пароль'); }));
+    if ($('acc-code')) $('acc-code').addEventListener('input', (ev) => { ev.target.value = ev.target.value.replace(/\D/g, '').slice(0, 6); if (ev.target.value.length === 6) actions.code(); });
+    // «прислать ещё раз» — через минуту (столько же ждёт и сервер)
+    if ($('acc-resend')) { const b = $('acc-resend'); let n = 60; const t = setInterval(() => { if (!b.isConnected) return clearInterval(t); n--; b.textContent = n > 0 ? `Ещё раз через ${n} с` : 'Прислать ещё раз'; if (n <= 0) { b.disabled = false; clearInterval(t); } }, 1000);
+      b.textContent = 'Ещё раз через 60 с'; b.onclick = (ev) => { ev.preventDefault(); if (mode === 'link') go('link'); else sendCode(mode || 'mail'); }; }
+    if ($('acc-tgopen')) $('acc-tgopen').onclick = (ev) => { if (!tgLink) ev.preventDefault(); };
   }
 
-  // Яндекс / VK: уходим на их страницу, они возвращают на сайт с ?code=…&state=…
+  // Telegram: одноразовый код → бот → сайт спрашивает сервер, пока вход не подтвердится (10 минут)
+  async function startTg(link) {
+    mode = link ? 'link' : ''; tgLink = ''; tgCode = '';
+    go('tg');
+    try { const r = await api('POST', '/api/sech/tg/start', {}); tgCode = r.code; tgLink = r.link; }
+    catch (e) { go('tg', errText(e)); return; }
+    const a = $('acc-tgopen'); if (a) { a.href = tgLink; a.removeAttribute('aria-disabled'); }
+    const w = $('acc-wait'); if (w) w.textContent = 'Ждём, когда нажмёшь «Старт»…';
+    const t0 = Date.now(), code = tgCode;
+    const poll = async () => {
+      if (!dlg.open || tgCode !== code || step !== 'tg') return;
+      if (Date.now() - t0 > 600e3) { go('tg', 'Ссылка устарела. Нажми «Другой способ» и начни заново.'); return; }
+      try {
+        const r = await api('POST', '/api/sech/tg/check', { code, consent: consentOk() && !!$('acc-consent') });
+        if (r.wait) { tgTimer = setTimeout(poll, document.hidden ? 4000 : 2000); return; }
+        if (r.need) { const mm = $('acc-msg'); if (mm) mm.textContent = 'Аккаунта с этим Telegram ещё нет. ' + NEED_CONSENT; tgTimer = setTimeout(poll, 2000); return; }
+        tgCode = '';
+        if (r.linked) { me = Object.assign(me || {}, { methods: r.me.methods }); dlg.close(); renderSettings(); toast('Telegram привязан', 'Теперь можно входить через него'); return; }
+        dlg.close(); signedIn(r);
+      } catch (e) { if (netErr(e)) { tgTimer = setTimeout(poll, 4000); return; } const mm = $('acc-msg'); if (mm) mm.textContent = errText(e); }
+    };
+    tgTimer = setTimeout(poll, 2000);
+  }
+
+  // Google: уходим на их страницу, они возвращают на сайт с ?code=…&state=…
   const redirectURL = () => location.origin + location.pathname;
-  async function oauth(name, say) {
-    if ($('acc-consent') && !$('acc-consent').checked) { say('Отметь согласие на обработку данных — без него аккаунт не создать.'); return; }
+  async function oauth(name, say, consent) {
     try {
       const m = await api('GET', '/api/collections/users/auth-methods');
       const p = ((m.oauth2 && m.oauth2.providers) || []).find((x) => x.name === name);
       if (!p) { say('Этот способ входа пока не настроен.'); return; }
-      sessionStorage.setItem('sech-oauth', JSON.stringify({ name, state: p.state, verifier: p.codeVerifier, back: location.hash }));
+      sessionStorage.setItem('sech-oauth', JSON.stringify({ name, state: p.state, verifier: p.codeVerifier, back: location.hash, consent: !!consent }));
       location.href = p.authURL + encodeURIComponent(redirectURL());
     } catch (e) { say(errText(e)); }
   }
@@ -216,13 +326,16 @@ const SECH_ACC = (() => {
     sessionStorage.removeItem('sech-oauth');
     history.replaceState(null, '', location.pathname + ((o && o.back) || '#learn'));
     if (!o || o.state !== st) return;
+    const linking = on();
     try {
-      const r = await api('POST', '/api/collections/users/auth-with-oauth2', { provider: o.name, code, codeVerifier: o.verifier, redirectURL: redirectURL(), createData: { consent_ver: CONSENT_VER } });
-      signedIn(r);
-    } catch (e) { toast('Не получилось войти', errText(e)); }
+      // уже вошёл — PocketBase привязывает Google к этому аккаунту (запрос идёт с его токеном)
+      const r = await api('POST', '/api/collections/users/auth-with-oauth2', { provider: o.name, code, codeVerifier: o.verifier, redirectURL: redirectURL(), createData: o.consent ? { consent_ver: CONSENT_VER } : {} });
+      if (linking) { acc.token = r.token; saveAcc(); loadMe(); toast('Google привязан', 'Теперь можно входить через него'); }
+      else signedIn(r);
+    } catch (e) { toast('Не получилось войти через Google', e.status === 400 && !o.consent ? 'Аккаунта ещё нет — отметь согласие на обработку данных' : errText(e)); }
   }
 
-  // ---------- настройки: блок «Аккаунт» ----------
+  // ---------- настройки: блок «Аккаунт» и «Способы входа» ----------
   function renderStatus() {
     const s = $('acc-sync'); if (!s) return;
     const at = +lsGet(LAST, '0');
@@ -231,19 +344,28 @@ const SECH_ACC = (() => {
     s.classList.toggle('bad', state === 'error');
   }
   const when = (ms) => { const d = new Date(ms), now = new Date(); const hm = d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }); return d.toDateString() === now.toDateString() ? 'в ' + hm : d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' }) + ' в ' + hm; };
+  const whoAmI = () => { const mt = (me && me.methods) || {}; return acc.email || mt.email || mt.username || acc.username || (mt.tg ? 'Вход через Telegram' : 'Аккаунт'); };
   function renderSettings() {
     const box = $('set-acc'); if (!box) return;
     if (!on()) {
       box.hidden = !loginReady();
-      box.innerHTML = `<h3>Аккаунт</h3><div class="acc-card"><p>Войди — и прогресс будет на всех устройствах, а ещё можно вступить в класс. Без входа всё работает как прежде.</p><button class="btn primary" id="acc-login">Войти</button></div>`;
-      $('acc-login').onclick = () => { closeSettings(); openLogin(); };
+      box.innerHTML = `<h3>Аккаунт</h3><div class="acc-card"><p>Войди — и прогресс будет на всех устройствах, а ещё можно вступить в класс. Без входа всё работает как прежде.</p><button class="btn primary" id="acc-signin">Войти</button></div>`;
+      $('acc-signin').onclick = () => { closeSettings(); openLogin(); };
       return;
     }
+    const mt = (me && me.methods) || null, c = cfg || {};
+    const row = (k, title, has, sub, act) => `<li class="acc-m"><span class="acc-m-ic${has ? ' on' : ''}">${has ? ic('check') : ''}</span><span class="acc-m-t"><b>${title}</b><small>${esc(sub)}</small></span>${act ? `<button class="btn" data-link="${k}">${act}</button>` : ''}</li>`;
     box.hidden = false;
     box.innerHTML = `<h3>Аккаунт</h3><div class="acc-card">
-      <div class="acc-me">${ic('user')}<span><b>${esc(acc.email)}</b><small id="acc-sync" aria-live="polite"></small></span></div>
-      <div class="acc-btns"><button class="btn" id="acc-now">Синхронизировать</button><button class="btn" id="acc-cls">${ic('class')}Класс</button><button class="btn ghost" id="acc-out">Выйти</button></div>
-      <button class="textbtn acc-del" id="acc-del">Удалить аккаунт</button>
+      <div class="acc-me">${ic('user')}<span><b>${esc(whoAmI())}</b><small id="acc-sync" aria-live="polite"></small></span></div>
+      <div class="acc-btns"><button class="btn" id="acc-now">Синхронизировать</button><button class="btn" id="acc-cls">${ic('class')}Класс</button><button class="btn ghost" id="acc-out">Выйти</button></div></div>
+      ${mt ? `<h3>Способы входа</h3><ul class="acc-card acc-methods">
+        ${row('pw', 'Логин и пароль', mt.password, mt.password ? (mt.username ? 'Логин: ' + mt.username : 'Логин — твоя почта') : 'Не задан', mt.password ? 'Сменить' : 'Задать')}
+        ${c.mail || mt.email ? row('mail', 'Почта', !!mt.email, mt.email || (mt.password ? 'Без почты забытый пароль не восстановить' : 'Не привязана'), mt.email ? '' : 'Привязать') : ''}
+        ${c.tg || mt.tg ? row('tg', 'Telegram', mt.tg, mt.tg ? 'Привязан' : 'Не привязан', mt.tg ? '' : 'Привязать') : ''}
+        ${c.google || mt.google ? row('google', 'Google', mt.google, mt.google ? 'Привязан' : 'Не привязан', mt.google ? '' : 'Привязать') : ''}
+      </ul>` : ''}
+      <div class="acc-card acc-foot"><button class="textbtn acc-del" id="acc-del">Удалить аккаунт</button>
       <div class="set-confirm" id="acc-del-confirm" hidden><p>Удалятся аккаунт, прогресс на сервере, твои классы и итоги заданий. На этом устройстве прогресс останется. Отменить нельзя.</p><div class="row"><button class="btn" id="acc-del-no">Оставить</button><button class="btn danger" id="acc-del-yes">Удалить навсегда</button></div></div>
       <p class="acc-legal"><a href="privacy.html" target="_blank" rel="noopener">Политика обработки персональных данных</a></p></div>`;
     renderStatus();
@@ -256,6 +378,13 @@ const SECH_ACC = (() => {
       try { await api('DELETE', '/api/sech/me'); signOut(); toast('Аккаунт удалён', 'Данные стёрты с сервера'); }
       catch (e) { $('acc-del-confirm').querySelector('p').textContent = errText(e); }
     };
+    box.querySelectorAll('[data-link]').forEach((b) => (b.onclick = () => {
+      const k = b.dataset.link; closeSettings();
+      if (k === 'pw') { mode = ''; openLogin('', 'newpw'); }
+      else if (k === 'mail') { mode = 'link'; email = ''; openLogin('', 'link'); }
+      else if (k === 'tg') { openLogin(''); startTg(true); }
+      else if (k === 'google') { mode = 'link'; openLogin('', 'google'); }
+    }));
   }
   const closeSettings = () => { const s = $('settings'); if (s && !s.hidden) { const b = $('set-close'); if (b) b.click(); else s.hidden = true; } };
   // сброс курса при входе стирает прогресс и на других устройствах — скажем об этом честно
@@ -270,14 +399,15 @@ const SECH_ACC = (() => {
     if (!on()) return;
     try {
       const [m, w] = await Promise.all([api('GET', '/api/sech/me'), api('GET', '/api/sech/my')]);
-      me = { teach: m.teach, learn: w.classes, work: w.assignments };
+      me = { teach: m.teach, learn: w.classes, work: w.assignments, methods: m.methods };
+      if ((m.email || '') !== acc.email) { acc.email = m.email || ''; saveAcc(); }
       if (m.name !== acc.name) { acc.name = m.name; saveAcc(); }
       const map = J(lsGet(HWSRV, ''), {});
       for (const a of w.assignments) map[a.set] = a.id;
       lsSet(HWSRV, JSON.stringify(map));
       lsSet('sech-acc-me', JSON.stringify(me));
     } catch (e) { if (!me) me = J(lsGet('sech-acc-me', ''), null); }
-    renderHome();
+    renderHome(); renderSettings();
     if (location.hash.startsWith('#class')) route(location.hash);
   }
   function renderHome() {
@@ -513,7 +643,7 @@ const SECH_ACC = (() => {
   }
 
   // ---------- всё вместе ----------
-  function renderAll() { renderSettings(); renderHome(); resetNote(); const v = V(); if (v && !v.hidden) route(location.hash); if (dlg && dlg.open && on()) dlg.close(); }
+  function renderAll() { renderSettings(); renderHome(); resetNote(); const v = V(); if (v && !v.hidden) route(location.hash);  }
   async function start() {
     recordActs();
     const msg = sessionStorage.getItem('sech-acc-msg');
