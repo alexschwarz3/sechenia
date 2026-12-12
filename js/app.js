@@ -195,6 +195,50 @@ function haptic(kind){
   for(let k=1;k<n;k++)setTimeout(iosTick,k*110);
 }
 
+// ---------- звук карандаша: шорох линии, щелчок точки, аккорд в конце; всё рисует Web Audio, файлов нет ----------
+// iPhone: сессия «ambient» — в беззвучном режиме сайт молчит и не глушит музыку
+let actx=null,noiseBuf=null;
+const soundOn=()=>store.get('sech-sound','1')==='1';
+function audio(){
+  if(!soundOn())return null;
+  const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return null;
+  if(!actx){
+    try{if(navigator.audioSession)navigator.audioSession.type='ambient';}catch(e){}
+    try{actx=new AC();}catch(e){return null;}
+    // a little paper grain: white noise with a touch of low rumble
+    const n=actx.sampleRate*0.8|0;noiseBuf=actx.createBuffer(1,n,actx.sampleRate);const d=noiseBuf.getChannelData(0);
+    let b=0;for(let i=0;i<n;i++){const w=Math.random()*2-1;b=0.7*b+0.3*w;d[i]=0.65*w+0.35*b;}
+  }
+  if(actx.state==='suspended')actx.resume().catch(()=>{});
+  return actx;
+}
+// iOS starts audio only inside a touch: wake it on the first one
+['pointerdown','touchend','keydown'].forEach(ev=>addEventListener(ev,function un(){if(!soundOn())return;audio();removeEventListener(ev,un,true);},true));
+function sfx(kind){
+  let a;try{a=audio();}catch(e){return;}if(!a||a.state!=='running'&&a.state!=='suspended')return;
+  const t=a.currentTime+0.01,out=a.destination;
+  try{
+    if(kind==='line'){ // pencil on paper: filtered noise with an uneven hand
+      const D=0.26+Math.random()*0.1,src=a.createBufferSource();src.buffer=noiseBuf;src.playbackRate.value=0.85+Math.random()*0.3;
+      const hp=a.createBiquadFilter();hp.type='highpass';hp.frequency.value=900;
+      const bp=a.createBiquadFilter();bp.type='bandpass';bp.Q.value=0.7;bp.frequency.setValueAtTime(2300,t);bp.frequency.linearRampToValueAtTime(3400,t+D);
+      const g=a.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(0.07,t+0.025);
+      for(let k=1;k<6;k++)g.gain.linearRampToValueAtTime(0.045+Math.random()*0.04,t+D*k/6);
+      g.gain.linearRampToValueAtTime(0,t+D);
+      src.connect(hp);hp.connect(bp);bp.connect(g);g.connect(out);src.start(t,Math.random()*0.3);src.stop(t+D+0.05);
+    }else if(kind==='tick'){ // soft click: a tiny wooden knock
+      const o=a.createOscillator(),g=a.createGain();o.type='sine';o.frequency.setValueAtTime(1400,t);o.frequency.exponentialRampToValueAtTime(620,t+0.05);
+      g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.09,t+0.004);g.gain.exponentialRampToValueAtTime(0.0001,t+0.075);
+      o.connect(g);g.connect(out);o.start(t);o.stop(t+0.09);
+    }else if(kind==='chord'){ // quiet major chord, note after note, like a small bell
+      [523.25,659.25,783.99,1046.5].forEach((f,i)=>{const ti=t+i*0.075,o=a.createOscillator(),o2=a.createOscillator(),g=a.createGain(),g2=a.createGain();
+        o.type='sine';o.frequency.value=f;o2.type='sine';o2.frequency.value=f*3;g2.gain.value=0.12;
+        g.gain.setValueAtTime(0.0001,ti);g.gain.exponentialRampToValueAtTime(0.05,ti+0.02);g.gain.exponentialRampToValueAtTime(0.0001,ti+1.5);
+        o.connect(g);o2.connect(g2);g2.connect(g);g.connect(out);o.start(ti);o2.start(ti);o.stop(ti+1.6);o2.stop(ti+1.6);});
+    }
+  }catch(e){}
+}
+
 // ---------- работа над ошибками: задача с ошибкой возвращается через 1, 3 и 7 дней ----------
 const REDO_DAYS=[1,3,7];
 let taskErr=false,redoOn=null,redoRun=false;
@@ -277,16 +321,118 @@ function albumAdd(){
   setTimeout(()=>showToast({ic:'poly',t:`Новое в альбоме: ${it.t.toLowerCase()}`,s:`${Object.keys(al).length} из ${ALBUM.length} форм сечений собрано`}),900);
 }
 function renderAlbum(){
-  const al=loadJSON('sech-album',{}),got=ALBUM.filter(x=>al[x.k]).length;
-  $('album-count').textContent=`${got} из ${ALBUM.length}`;
+  const al=loadJSON('sech-album',{}),got=ALBUM.filter(x=>al[x.k]).length,gs=loadJSON('sech-guess',{keys:{}}),gk=gs.keys||{},gd=ALBUM.filter(x=>al[x.k]&&gk[x.k]).length;
+  $('album-count').textContent=`${got} из ${ALBUM.length}`+(gd?` · угадано заранее ${gd}`:'');
   const pts=s=>s.map(p=>p.join(',')).join(' ');
   $('album').innerHTML=[...ALBUM.filter(x=>al[x.k]),...ALBUM.filter(x=>!al[x.k])].map(x=>{const g=al[x.k];
-    return `<div class="alb${g?' got':''}${x.secret&&!g?' secret':''}"><svg viewBox="0 0 100 100" aria-hidden="true"><polygon points="${pts(g?g.s:x.s)}"/>${x.secret&&!g?'<text x="50" y="62">?</text>':''}</svg><b>${x.secret&&!g?'Секрет':x.t}</b><small>${g?(SOLID_NAMES[g.solid]||'найдено'):x.secret?'редкое сечение':'ещё не найдено'}</small></div>`;}).join('');
+    const gu=g&&gk[x.k];
+    return `<div class="alb${g?' got':''}${gu?' guessed':''}${x.secret&&!g?' secret':''}"${gu?' title="Форму угадали до построения"':''}><svg viewBox="0 0 100 100" aria-hidden="true"><polygon points="${pts(g?g.s:x.s)}"/>${x.secret&&!g?'<text x="50" y="62">?</text>':''}</svg>${gu?'<i class="alb-guess" aria-label="угадано заранее"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.2"/></svg></i>':''}<b>${x.secret&&!g?'Секрет':x.t}</b><small>${g?(SOLID_NAMES[g.solid]||'найдено')+(gu?' · угадано':''):x.secret?'редкое сечение':'ещё не найдено'}</small></div>`;}).join('');
 }
+// ---------- «Угадай форму»: до построения — сколько сторон будет у сечения ----------
+let guess=null,errN=0,tRun={acc:0,t0:0},solveSec=0,shareBlob=null;
+const sidesWord=n=>n%10===1&&n%100!==11?'сторона':n%10>=2&&n%10<=4&&(n%100<10||n%100>=20)?'стороны':'сторон';
+const guessable=()=>!lesson&&!walk&&!hwRun&&!revealed&&st&&st.truth&&st.truth.length>=3&&st.truth.length<=6;
+function renderGuess(){
+  const ch=$('goal-choices');
+  if(!(guess&&guess.ask&&!solved&&!lesson&&!walk)){if(ch.classList.contains('guess')){ch.classList.remove('guess');ch.hidden=true;ch.innerHTML='';}return;}
+  ch.hidden=false;ch.classList.add('guess');
+  if(ch.querySelector('[data-guess]'))return;
+  ch.innerHTML=`<p class="guess-q"><b>Угадай форму</b>Сколько сторон будет у сечения? Ответ проверим, когда построишь.</p>`
+    +[3,4,5,6].map(n=>`<button class="choice-btn guess-n" data-guess="${n}"><b>${n}</b><small>${sidesWord(n)}</small></button>`).join('')
+    +`<button class="linkbtn guess-skip" data-guess="0">Не угадывать</button>`;
+  ch.querySelectorAll('[data-guess]').forEach(b=>b.onclick=()=>pickGuess(+b.dataset.guess));
+}
+function pickGuess(n){
+  if(!n){guess=null;setFeedback('','');renderAll();return;}
+  guess={pick:n};sfx('tick');
+  setFeedback('',`Твой прогноз — ${n} ${sidesWord(n)}. Строй — в конце проверим.`);renderAll();
+}
+function guessVerdict(){
+  const r=guess&&guess.res;if(!r)return '';
+  return r.ok?` Прогноз верный: ${r.n} ${sidesWord(r.n)}.`:` Прогноз был ${r.pick}, а сторон ${r.n}.`;
+}
+$('btn-guess').onclick=()=>{closeMore();if(!guessable()||solved)return;guess={ask:true};setFeedback('','');renderAll();};
+// the moment a practice task is solved: time, the guess, the picture to share
+function onSolvedNow(){
+  if(tRun.t0)tRun.acc+=Date.now()-tRun.t0;tRun.t0=0;solveSec=Math.round(tRun.acc/1000);
+  if(guess&&guess.ask)guess=null;
+  if(guess&&guess.pick&&!revealed){
+    const n=st.truth.length,ok=n===guess.pick,k=sectionKind(st.truth),gs=loadJSON('sech-guess',{n:0,ok:0,keys:{}});
+    gs.n=(gs.n||0)+1;if(ok){gs.ok=(gs.ok||0)+1;gs.keys=gs.keys||{};if(k)gs.keys[k]=1;}
+    store.set('sech-guess',JSON.stringify(gs));guess.res={ok,pick:guess.pick,n};
+  }
+  if(!revealed&&!hwRun){const tok=st;setTimeout(()=>{if(st===tok&&solved&&!revealed&&!shareBlob)shareImage().then(b=>{if(st===tok)shareBlob=b;}).catch(()=>{});},MOTION?CUT_END+300:400);}
+}
+document.addEventListener('visibilitychange',()=>{if(solved||!st)return;if(document.hidden){if(tRun.t0){tRun.acc+=Date.now()-tRun.t0;tRun.t0=0;}}else if(!tRun.t0)tRun.t0=Date.now();});
+const mmss=s=>`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
+const SITE_URL='https://alexschwarz3.github.io/sechenia/';
+// ---------- карточка решения: картинка «тетрадь в клетку», чтобы отправить другу ----------
+const LIGHT_COL={ink:'#1c1c1e',hidden:'#b9b9bf',given:'#248a3d',built:'#f26b3a',line:'#8e8e93',section:'#d81e3c',sfill:'rgba(216,30,60,.13)',hint:'#f26b3a',paper:'#ffffff',muted:'#8a8a8e',accent:'#f26b3a',err:'#ff3b30',ok:'#34c759',grid:'rgba(0,0,0,0)',face:'#3a3a3c'};
+const plainName=t=>String(t).replace(/<[^>]+>/g,'').replace(/([A-Za-z])(\d+)/g,(m,a,d)=>a+d.replace(/\d/g,c=>'₀₁₂₃₄₅₆₇₈₉'[c]));
+function drawingImage(){
+  // the drawing as the student sees it now, but always in light colours
+  const off=document.createElement('canvas');off.width=cv.width;off.height=cv.height;
+  const keepC=COL,keepX=ctx,keepS=sel,keepH=hintHL;
+  try{COL=LIGHT_COL;ctx=off.getContext('2d');scenePass=0;sel=null;hintHL=null;drawScene();}finally{ctx=keepX;COL=keepC;sel=keepS;hintHL=keepH;}
+  // crop to what is drawn
+  const g=off.getContext('2d'),d=g.getImageData(0,0,off.width,off.height).data;let x0=off.width,y0=off.height,x1=0,y1=0;
+  for(let y=0;y<off.height;y+=2)for(let x=0;x<off.width;x+=2)if(d[(y*off.width+x)*4+3]>8){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;}
+  if(x1<=x0)return {c:off,x:0,y:0,w:off.width,h:off.height};
+  return {c:off,x:x0,y:y0,w:x1-x0+2,h:y1-y0+2};
+}
+function loadImg(src){return new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=src;});}
+async function shareImage(){
+  const pic=drawingImage(),logo=await loadImg('icons/icon.svg');
+  const W=1080,H=1350,c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');
+  const F=(w,s)=>`${w} ${s}px -apple-system, "SF Pro Display", "Segoe UI", Roboto, "Golos Text", system-ui, sans-serif`;
+  const fit=(t,max,font)=>{g.font=font;if(g.measureText(t).width<=max)return t;while(t.length>1&&g.measureText(t+'…').width>max)t=t.slice(0,-1);return t+'…';};
+  const rr=(x,y,w,h,r)=>{g.beginPath();g.roundRect?g.roundRect(x,y,w,h,r):g.rect(x,y,w,h);};
+  // squared paper
+  g.fillStyle='#fbfaf6';g.fillRect(0,0,W,H);
+  g.strokeStyle='#e9e4d8';g.lineWidth=2;for(let x=0;x<=W;x+=45){g.beginPath();g.moveTo(x+.5,0);g.lineTo(x+.5,H);g.stroke();}for(let y=0;y<=H;y+=45){g.beginPath();g.moveTo(0,y+.5);g.lineTo(W,y+.5);g.stroke();}
+  // header: logo + name
+  if(logo)g.drawImage(logo,72,64,76,76);
+  g.fillStyle='#1c1c1e';g.font=F(700,40);g.fillText('Сечения',172,116);
+  g.fillStyle='#8a8a8e';g.font=F(500,28);g.textAlign='right';g.fillText(new Date().toLocaleDateString('ru-RU',{day:'numeric',month:'long'}),W-72,114);g.textAlign='left';
+  // what was built
+  const k=sectionKind(st.truth),it=ALBUM.find(x=>x.k===k),kind=it?it.t.replace('­',''):(POLY_NAMES[st.truth.length]||'Сечение');
+  const thru=st.given.filter(x=>x&&x.name&&!x.par).map(x=>plainName(x.name)).join(', ');
+  g.fillStyle='#f26b3a';g.font=F(700,30);g.fillText('СЕЧЕНИЕ ПОСТРОЕНО',72,226);
+  g.fillStyle='#1c1c1e';g.fillText(fit(kind.replace(/^./,ch=>ch.toUpperCase()),W-144,F(800,84)),72,312);
+  g.fillStyle='#6e6e73';g.fillText(fit(plainName(st.solid.def.title).replace(/^./,ch=>ch.toUpperCase())+(thru?` · через ${thru}`:''),W-144,F(500,34)),72,366);
+  // the drawing on a white sheet
+  const bx=60,by=410,bw=W-120,bh=640;
+  g.save();g.shadowColor='rgba(40,30,10,.10)';g.shadowBlur=30;g.shadowOffsetY=8;g.fillStyle='#ffffff';rr(bx,by,bw,bh,36);g.fill();g.restore();
+  const pad=48,sc=Math.min((bw-2*pad)/pic.w,(bh-2*pad)/pic.h),dw=pic.w*sc,dh=pic.h*sc;
+  g.imageSmoothingQuality='high';g.drawImage(pic.c,pic.x,pic.y,pic.w,pic.h,bx+(bw-dw)/2,by+(bh-dh)/2,dw,dh);
+  // numbers
+  const r=guess&&guess.res,cells=[[mmss(solveSec),'время'],[errN?String(errN):'0',errN?(errN%10===1&&errN%100!==11?'ошибка':errN%10>=2&&errN%10<=4&&(errN%100<10||errN%100>=20)?'ошибки':'ошибок'):'ошибок'],[String(st.truth.length),sidesWord(st.truth.length)]];
+  const cy=1100,cw=(W-144-2*24)/3;
+  cells.forEach(([v,l],i)=>{const x=72+i*(cw+24);g.fillStyle='#ffffff';rr(x,cy,cw,124,26);g.fill();
+    g.fillStyle=i===1&&!errN?'#248a3d':'#1c1c1e';g.font=F(800,52);g.fillText(v,x+28,cy+66);g.fillStyle='#8a8a8e';g.font=F(500,26);g.fillText(l,x+28,cy+104);});
+  if(r&&r.ok){g.fillStyle='#f26b3a';g.font=F(600,28);g.textAlign='right';g.fillText('форма угадана заранее',W-72,226);g.textAlign='left';}
+  // footer: where to try
+  g.fillStyle='#1c1c1e';g.font=F(600,32);g.fillText('Попробуй сам:',72,1290);
+  const w0=g.measureText('Попробуй сам: ').width;g.fillStyle='#f26b3a';g.font=F(700,32);g.fillText(SITE_URL.replace(/^https:\/\//,'').replace(/\/$/,''),72+w0,1290);
+  return await new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(new Error('blob')),'image/png'));
+}
+function shareText(){return `Сечение построено за ${mmss(solveSec)}${errN?'':', без ошибок'}. Попробуй сам: ${SITE_URL}`;}
+$('btn-share').onclick=async()=>{
+  const b=$('btn-share');if(b.disabled||!solved)return;b.disabled=true;
+  try{
+    const blob=shareBlob||(shareBlob=await shareImage());
+    const file=new File([blob],'sechenie.png',{type:'image/png'});
+    if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],text:shareText()});return;}catch(e){if(e&&e.name==='AbortError')return;}}
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=file.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+    showToast({ic:'poly',t:'Картинка сохранена',s:'Отправь её другу — пусть тоже попробует'});
+  }catch(e){showToast({ic:'poly',t:'Не получилось сделать картинку',s:'Попробуй ещё раз'});}
+  finally{b.disabled=false;}
+};
 // ---------- task lifecycle ----------
 function loadTask(given){
   st=newState(customSolid||SOLIDS[solidKey],given);
   sel=null;undo=[];stepsDone=0;hintHL=null;solved=false;revealed=false;bankHelp=false;taskErr=false;
+  errN=0;guess=null;shareBlob=null;solveSec=0;tRun={acc:0,t0:document.hidden?0:Date.now()};
   setView0();zoom=1;fitSc=null;labels={};extBorn={};secShown=false;
   setFeedback('',mode==='guide'?'':'Строй сечение сам. Когда найдёшь все вершины, оно закрасится.');
   recompute();renderAll();
@@ -340,6 +486,8 @@ function newTask(){
   const r=bankPick();
   if(r){bankCur=r;solidKey=r[0];loadTask(bankDecode(r));}
   else{bankCur=null;if(bankSolid!=='any')solidKey=bankSolid;loadTask(makeTask(solidKey,Math.min(2,Math.floor((stage-1)/2))));}
+  const gn=+store.get('sech-guess-n','0')+1;store.set('sech-guess-n',gn);
+  if(gn%3===0&&guessable()){guess={ask:true};renderAll();}
 }
 function loadPreset(key){
   redoOn=null;redoRun=false;
@@ -376,7 +524,7 @@ function recompute(){
   }
   if(isSolved(st)){
     expected=null;totalSteps=stepsDone;
-    if(!solved){solved=true;bankSolved();if(!revealed){solvedCount++;store.set('sech-solved',solvedCount);addActivity(dailyOn===dayKey()?'daily':ownTask?'own':'task');}if(ownTask&&ownTask.ownId)mineDone(ownTask.ownId);if(hwRun)hwSolvedNow();redoAfter(!revealed&&!bankHelp&&!taskErr);}
+    if(!solved){solved=true;onSolvedNow();bankSolved();if(!revealed){solvedCount++;store.set('sech-solved',solvedCount);addActivity(dailyOn===dayKey()?'daily':ownTask?'own':'task');}if(ownTask&&ownTask.ownId)mineDone(ownTask.ownId);if(hwRun)hwSolvedNow();redoAfter(!revealed&&!bankHelp&&!taskErr);}
   }else{
     expected=nextAction(st);
     autoExtendExpected();
@@ -386,7 +534,7 @@ function recompute(){
 
 // ---------- building with feedback ----------
 let fb={kind:'',text:''};
-function setFeedback(kind,text){fb={kind,text};if((kind==='err'||kind==='warn')&&!lesson){taskErr=true;if(hwRun)hwNote('err');}if(kind==='err'||kind==='warn')fxStart('err');else if(kind==='ok')fxStart('ok');}
+function setFeedback(kind,text){fb={kind,text};if((kind==='err'||kind==='warn')&&!lesson){taskErr=true;if(!solved)errN++;if(hwRun)hwNote('err');}if(kind==='err'||kind==='warn')fxStart('err');else if(kind==='ok')fxStart('ok');}
 // feedback right where the student builds: a green tick pops at the new point or line,
 // a wrong line flashes red, shivers and melts away (nothing flashes over the whole drawing)
 let fx=null,lastTap=null,errSeg=null;
@@ -435,10 +583,13 @@ function build(fn,byMe){
   else if(useful){stepsDone++;setFeedback('ok','Верно! '+res.msg);}
   else if(st.ext.length>snap.ext.length)setFeedback(strict()?'warn':'',res.msg+(strict()?' Но сейчас это ребро не помогает. Продлевать стоит ребро, которое лежит в одной плоскости с уже построенной прямой сечения.':''));
   else setFeedback('warn',res.msg+' Но к сечению это не приближает: построение не лежит в его плоскости.');
+  const wasSolved=solved;
+  if(newLines.length)sfx('line');else if(newPts.length)sfx('tick');
   recompute();
+  if(!lesson&&!wasSolved&&solved&&!revealed)setTimeout(()=>sfx('chord'),newLines.length?260:120);
   if(!revealed&&!walk&&isSolved(st))albumAdd();
   if(lesson&&lessonCheck('build'))return true;
-  if(solved&&!lesson)setFeedback('ok',`Сечение — ${polyTitle()}.`);
+  if(solved&&!lesson)setFeedback('ok',`Сечение — ${polyTitle()}.`+(wasSolved?'':guessVerdict()));
   renderAll();return true;
 }
 const isExpected=(type,a,b)=>!!(expected&&expected.type===type&&(type==='par'?expected.args[0]===a&&expected.args[1]===b
@@ -519,6 +670,7 @@ function onTap(hit,x,y,touch){
   lastTap={x,y,t:performance.now()};
   hover=null;hoverCross=null;
   if(walk)return; // a walkthrough is watched, not built
+  if(guess&&guess.ask&&!lesson){setFeedback('','Сначала ответь на вопрос внизу — или нажми «Не угадывать».');return renderAll();}
   // in a lesson, steps without construction do not build anything on the drawing
   const ls=curStep();
   if(lesson&&(lesson.finished||lesson.pending||(ls&&['choice','theory','look','rotate','number'].includes(ls.type)))){
@@ -546,7 +698,7 @@ function onTap(hit,x,y,touch){
       if(lessonCheck('vertex',nm))return;
       setFeedback('err',`Это ${fmt(nm)}, а нужна ${fmt(s0.name)}. Покрути фигуру, если не видно.`);return renderAll();
     }
-    if(!sel){sel=hit;setFeedback('',`Выбрана точка ${fmt(st.points[hit.i].name)}. Нажми вторую точку, чтобы провести прямую, или прямую, чтобы провести через ${fmt(st.points[hit.i].name)} параллельную.`);return renderAll();}
+    if(!sel){sel=hit;sfx('tick');setFeedback('',`Выбрана точка ${fmt(st.points[hit.i].name)}. Нажми вторую точку, чтобы провести прямую, или прямую, чтобы провести через ${fmt(st.points[hit.i].name)} параллельную.`);return renderAll();}
     const a=sel.i;sel=null;
     if(a===hit.i){setFeedback('','Выбор снят.');return renderAll();}
     return tryLine(a,hit.i);
@@ -610,13 +762,15 @@ function renderPanel(){
     :guide?(expected?expected.goal:'Попробуй вспомогательную прямую или посмотри ответ'):'Построй сечение '+planePhrase(st.given);
   // with nothing to report, the space says how to do the current step
   const TIP={line:'Нажми одну точку, потом другую.',cross:'Нажми туда, где линии пересекаются.',ext:'Нажми на нужное ребро.',par:'Нажми точку, потом прямую, которой новая будет параллельна.'};
-  const tip=!fb.text&&!solved&&guide&&expected&&TIP[expected.type];
+  const tip=guess&&guess.ask&&!solved?'Сначала угадай форму — ответ внизу.':!fb.text&&!solved&&guide&&expected&&TIP[expected.type];
   const f=$('goal-fb');f.className='goal-fb'+(tip?' tip':fb.kind?' '+fb.kind:'');f.innerHTML=mt(tip||fb.text);
   $('btn-hint').hidden=$('btn-undo').hidden=solved;$('btn-next').hidden=!solved;$('btn-next').classList.toggle('go',solved);if(solved)$('btn-next').textContent='Продолжить';$('btn-cut').hidden=!solved||!MOTION;
+  $('btn-share').hidden=!solved||revealed||!!hwRun;$('btn-guess').hidden=solved||!!guess||stepsDone>0||!guessable();
+  renderGuess();
   $('done').hidden=!solved;
   if(solved){
     $('done-title').textContent=revealed?'Ответ показан':'Сечение построено!';
-    $('done-text').textContent=`${polyTitle().replace(/^./,c=>c.toUpperCase())}. Решено задач: ${solvedCount}.`;
+    $('done-text').textContent=`${polyTitle().replace(/^./,c=>c.toUpperCase())}.${guessVerdict()} Решено задач: ${solvedCount}.`;
     if(bankCur){const c=bankCount(bankSolid,stage),nx=stage<7&&bankList(bankSolid,stage+1).length?stage+1:0;
       $('done-text').textContent+=` Ступень ${stage}: ${c.done} из ${c.all}.`;
       if(nx&&(bankStreak[stage]||0)>=3)$('done-text').textContent+=` Три задачи подряд без подсказок — можно переходить на ступень ${nx} «${STAGES[nx].t}» (меню «Задачи»).`;}
@@ -696,7 +850,7 @@ function renderLessonPanel(){
   $('goal-actions').closest('.goalbar').classList.toggle('compact',!!(x&&['choice','theory','look','rotate','vertex','edge','skew','number'].includes(x.type))||lesson.finished);
   $('btn-demo').hidden=!(busy&&x&&x.type==='demo');
   $('btn-skip').hidden=!(busy&&kind==='test');
-  $('btn-step').hidden=kind==='test';
+  $('btn-step').hidden=kind==='test';$('btn-share').hidden=$('btn-guess').hidden=true;
   $('btn-next').hidden=!(lesson.finished&&kind==='lesson'&&!lesson.intro);
   $('btn-next').textContent=lesson.i<LESSONS.length-1?'Продолжить':'К практике';$('btn-next').classList.toggle('go',!!lesson.finished);
   $('done').hidden=!(lesson.finished&&kind!=='test');
@@ -1359,6 +1513,7 @@ $('set-close').onclick=()=>{setPanel.hidden=true;};
 const bindCheck=(id,key)=>$(id).onchange=e=>{cfg[key]=e.target.checked;saveCfg();renderAll();};
 // iPhone has no vibration API (the «switch» click works only up to iOS 26.4): no setting that does nothing
 if(!navigator.vibrate)$('set-haptic').closest('.set-row').hidden=true;
+$('set-sound').checked=soundOn();$('set-sound').onchange=e=>{store.set('sech-sound',e.target.checked?'1':'0');if(e.target.checked)sfx('tick');};
 $('set-haptic').checked=store.get('sech-haptic','1')==='1';$('set-haptic').onchange=e=>{store.set('sech-haptic',e.target.checked?'1':'0');if(e.target.checked)haptic('ok');};
 bindCheck('set-autopts','autoPts');bindCheck('set-autoext','autoExt');bindCheck('set-invy','invY');bindCheck('set-big','bigLabels');
 $('set-grid').onchange=e=>{cfg.grid=e.target.checked;saveCfg();applyGrid();};
@@ -1549,7 +1704,7 @@ function advanceStep(passed){
       setTimeout(()=>{if(lesson===tok&&curStep()===nx&&!lesson.finished)advanceStep(true);},MOTION?650:0);}
 }
 function finishLesson(){
-  lesson.finished=true;solved=true;expected=null;
+  lesson.finished=true;solved=true;expected=null;sfx('chord');
   // the try-out of the welcome: a short celebration, then the story goes on
   if(lesson.intro){const tok=lesson;lesson.secDone=true;recompute();renderAll();haptic('done');
     setTimeout(()=>{if(lesson!==tok)return;showCard({stamp:'Получилось',count:'Твоё первое сечение',title:'Это треугольник KLM',
@@ -1933,7 +2088,7 @@ function renderWalkPanel(){
   const n=walk.solvable?walk.acts.length:0,k=walk.k,a=k>0?walk.acts[k-1]:null;
   const plane=st.given.map(g=>fmt(g.name)).join('');
   $('goal-choices').hidden=true;renderSlide(null);
-  ['btn-hint','btn-undo','btn-demo','btn-continue','btn-skip','btn-next','btn-step','btn-answer','btn-exit'].forEach(id=>$(id).hidden=true);
+  ['btn-hint','btn-undo','btn-demo','btn-continue','btn-skip','btn-next','btn-step','btn-answer','btn-exit','btn-share','btn-guess'].forEach(id=>$(id).hidden=true);
   $('btn-wprev').hidden=!walk.solvable||k<=0;$('btn-wedit').hidden=false;
   // три кнопки в ряд на телефоне: длинная подпись переносилась на две строки
   $('btn-wedit').textContent=$('btn-wprev').hidden?'Изменить условие':'К условию';$('btn-wedit').title='Изменить условие';$('btn-wnext').hidden=false;

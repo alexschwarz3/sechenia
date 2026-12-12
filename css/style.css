@@ -1998,3 +1998,19 @@ button.hw-open:active{background:var(--accent-soft)}
 .hw-err-ic .ic{width:28px;height:28px;fill:none;stroke:var(--err);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 @media (max-width:420px){.hw-nums b{font-size:17px}.hw-pic{width:56px;height:42px}.hw-tasks li+li::before,.hw-run li+li::before{left:76px}}
 @media (prefers-reduced-motion: reduce){.hw-tasks li.hw-new{animation:none}}
+
+/* ===== v169: «Угадай форму», «Поделиться» ===== */
+#goal-choices.guess{grid-template-columns:repeat(4,1fr);gap:8px}
+#goal-choices.guess .guess-q{grid-column:1/-1;margin:2px 4px 4px;font-size:14.5px;line-height:1.35;color:var(--muted)}
+#goal-choices.guess .guess-q b{display:block;color:var(--ink);font-size:16px;margin-bottom:2px}
+#goal-choices.guess .guess-n{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;min-height:62px;padding:6px 4px}
+#goal-choices.guess .guess-n b{font-size:24px;line-height:1.1;font-weight:700;font-variant-numeric:tabular-nums}
+#goal-choices.guess .guess-n small{font-size:12px;color:var(--muted)}
+#goal-choices.guess .guess-skip{grid-column:1/-1;justify-self:center;margin:2px 0 0;font-size:14px;color:var(--muted)}
+.share-btn{display:inline-flex;align-items:center;gap:6px}
+.share-btn .ic{width:18px;height:18px}
+.alb{position:relative}
+.alb-guess{position:absolute;top:8px;right:8px;width:20px;height:20px;color:var(--accent)}
+.alb .alb-guess svg{width:100%;height:100%;margin:0;fill:none;stroke:currentColor;stroke-width:2;animation:none}
+#btn-share{background:var(--accent-soft);color:var(--accent);font-weight:600}
+@media (max-width:430px){.cut-more{display:none}}

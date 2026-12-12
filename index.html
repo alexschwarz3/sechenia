@@ -46,7 +46,7 @@
 <link rel="apple-touch-startup-image" href="icons/splash/dark-640x1136.png" media="(device-width: 320px) and (device-height: 568px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: dark)">
 <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
-<link rel="stylesheet" href="css/style.css?v=168">
+<link rel="stylesheet" href="css/style.css?v=169">
 </head>
 <body>
 <div class="onb" id="onb" hidden role="dialog" aria-modal="true" aria-labelledby="onb-title">
@@ -88,6 +88,7 @@
     </section>
     <section><h3>Вид</h3>
       <div class="chips"><button class="chip" data-theme-opt="system">Как в системе</button><button class="chip" data-theme-opt="light">Светлая</button><button class="chip" data-theme-opt="dark">Тёмная</button></div>
+      <label class="set-row"><span><b>Звук карандаша</b><small>Шорох, когда проводишь линию, щелчок на точке, тихий аккорд в конце. На iPhone в беззвучном режиме звука нет.</small></span><input type="checkbox" id="set-sound"></label>
       <label class="set-row"><span><b>Вибрация</b><small>Лёгкий щелчок на верный шаг, двойной — на ошибку.</small></span><input type="checkbox" id="set-haptic"></label>
       <label class="set-row"><span><b>Клетка на чертеже</b></span><input type="checkbox" id="set-grid"></label>
       <label class="set-row"><span><b>Крупные подписи вершин</b></span><input type="checkbox" id="set-big"></label>
@@ -227,11 +228,13 @@
         <button class="btn primary" id="btn-continue" hidden data-arrow>Дальше</button>
         <button class="btn" id="btn-skip" hidden>Не знаю</button>
         <button class="btn primary" id="btn-next" hidden>Следующая задача</button>
-        <button class="btn" id="btn-cut" hidden>Разрезать ещё раз</button>
+        <button class="btn share-btn" id="btn-share" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3.5M7.5 8L12 3.5 16.5 8"/><path d="M8 11H6.5A1.5 1.5 0 0 0 5 12.5v7A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5v-7a1.5 1.5 0 0 0-1.5-1.5H16"/></svg>Поделиться</button>
+        <button class="btn" id="btn-cut" hidden>Разрезать<span class="cut-more"> ещё раз</span></button>
         <div class="more-wrap">
           <button class="btn" id="btn-more" aria-expanded="false" aria-controls="more-menu" data-caret>Ещё</button>
           <div class="more-menu" id="more-menu" hidden>
             <button class="btn ghost" id="btn-rules">Правила</button>
+            <button class="btn ghost" id="btn-guess" hidden>Угадать форму сечения</button>
             <button class="btn ghost" id="btn-step">Сделать шаг за меня</button>
             <button class="btn ghost" id="btn-reset">Начать заново</button>
             <button class="btn ghost" id="btn-answer">Показать ответ</button>
@@ -453,21 +456,21 @@
 </section>
 </main>
 
-<script src="js/lessons.js?v=168"></script>
-<script src="js/drills.js?v=168"></script>
-<script src="js/bank.js?v=168"></script>
-<script src="js/core.js?v=168"></script>
-<script src="js/calc.js?v=168"></script>
-<script src="js/look.js?v=168"></script>
-<script src="js/mathtext.js?v=168"></script>
-<script src="js/welcome3d.js?v=168"></script>
-<script src="js/welcome.js?v=168"></script>
-<script src="js/city.js?v=168"></script>
-<script src="js/parse.js?v=168"></script>
-<script src="js/homework.js?v=168"></script>
-<script src="js/ocr.js?v=168"></script>
-<script src="js/app.js?v=168"></script>
-<script src="js/pwa.js?v=168"></script>
+<script src="js/lessons.js?v=169"></script>
+<script src="js/drills.js?v=169"></script>
+<script src="js/bank.js?v=169"></script>
+<script src="js/core.js?v=169"></script>
+<script src="js/calc.js?v=169"></script>
+<script src="js/look.js?v=169"></script>
+<script src="js/mathtext.js?v=169"></script>
+<script src="js/welcome3d.js?v=169"></script>
+<script src="js/welcome.js?v=169"></script>
+<script src="js/city.js?v=169"></script>
+<script src="js/parse.js?v=169"></script>
+<script src="js/homework.js?v=169"></script>
+<script src="js/ocr.js?v=169"></script>
+<script src="js/app.js?v=169"></script>
+<script src="js/pwa.js?v=169"></script>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 </body>
 </html>
