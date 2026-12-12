@@ -368,7 +368,7 @@ function onSolvedNow(){
 }
 document.addEventListener('visibilitychange',()=>{if(solved||!st)return;if(document.hidden){if(tRun.t0){tRun.acc+=Date.now()-tRun.t0;tRun.t0=0;}}else if(!tRun.t0)tRun.t0=Date.now();});
 const mmss=s=>`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
-const SITE_URL='https://alexschwarz3.github.io/sechenia/';
+const SITE_URL='https://sechenia.ru/';
 // ---------- карточка решения: картинка «тетрадь в клетку», чтобы отправить другу ----------
 const LIGHT_COL={ink:'#1c1c1e',hidden:'#b9b9bf',given:'#248a3d',built:'#f26b3a',line:'#8e8e93',section:'#d81e3c',sfill:'rgba(216,30,60,.13)',hint:'#f26b3a',paper:'#ffffff',muted:'#8a8a8e',accent:'#f26b3a',err:'#ff3b30',ok:'#34c759',grid:'rgba(0,0,0,0)',face:'#3a3a3c'};
 const plainName=t=>String(t).replace(/<[^>]+>/g,'').replace(/([A-Za-z])(\d+)/g,(m,a,d)=>a+d.replace(/\d/g,c=>'₀₁₂₃₄₅₆₇₈₉'[c]));
