@@ -46,7 +46,7 @@
 <link rel="apple-touch-startup-image" href="icons/splash/dark-640x1136.png" media="(device-width: 320px) and (device-height: 568px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: dark)">
 <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
-<link rel="stylesheet" href="css/style.css?v=170">
+<link rel="stylesheet" href="css/style.css?v=171">
 </head>
 <body>
 <div class="onb" id="onb" hidden role="dialog" aria-modal="true" aria-labelledby="onb-title">
@@ -99,6 +99,8 @@
     </section>
   </div>
   <div class="menu" id="menu" hidden>
+    <!-- песочница: вход из меню задач -->
+    <button class="sbx-entry" id="menu-sandbox"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5l8-4.5 8 4.5v7L12 20l-8-4.5z"/><path d="M6.5 13.2l6.8-5.6 4.4 6.6z" class="sbx-ic-cut"/><circle cx="6.5" cy="13.2" r="1.6"/><circle cx="13.3" cy="7.6" r="1.6"/><circle cx="17.7" cy="14.2" r="1.6"/></svg><span><b>Песочница</b><small>Тяни точки плоскости и смотри, как меняется сечение</small></span></button>
     <div><h3>Фигура</h3><div class="chips">
       <button class="chip" data-solid="any">Любая</button>
       <button class="chip" data-solid="cube">Куб</button>
@@ -201,6 +203,8 @@
 
   <h2 class="sec-title">Альбом сечений <small id="album-count"></small></h2>
   <div class="album" id="album"></div>
+  <!-- песочница: вход с главной, под альбомом форм -->
+  <button class="home-tile sbx-tile" id="tile-sandbox"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5l8-4.5 8 4.5v7L12 20l-8-4.5z"/><path d="M6.5 13.2l6.8-5.6 4.4 6.6z" class="sbx-ic-cut"/><circle cx="6.5" cy="13.2" r="1.6"/><circle cx="13.3" cy="7.6" r="1.6"/><circle cx="17.7" cy="14.2" r="1.6"/></svg><span><b>Песочница</b><span>Тяни точки — собирай формы сечений в альбом</span></span></button>
 
   <div class="after">
     <div><h2 class="sec-title">После курса</h2><p>Больше 6000 задач на 15 фигурах — от одной параллельной до внутреннего проектирования. Пройденные темы сами возвращаются на повторение.</p></div>
@@ -261,6 +265,16 @@
       <button class="btn" id="btn-zin" aria-label="Приблизить" title="Приблизить (+)">+</button>
       <button class="btn" id="btn-zout" aria-label="Отдалить" title="Отдалить (−)">−</button>
       <button class="btn" id="btn-view" aria-label="Вернуть вид" title="Вернуть вид (0)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 3.5v4h4"/></svg></button>
+    </div>
+    <!-- песочница: форма сечения сверху, фигуры и кнопки снизу -->
+    <div class="sbx-top" id="sbx-top">
+      <div class="sbx-shape" id="sbx-shape" aria-live="polite"><b id="sbx-name"></b><small id="sbx-sides"></small></div>
+      <div class="sbx-pips" id="sbx-pips" aria-hidden="true"></div>
+    </div>
+    <div class="sbx-bar" id="sbx-bar">
+      <p class="sbx-ask" id="sbx-ask"></p>
+      <div class="sbx-solids" id="sbx-solids" role="group" aria-label="Фигура"></div>
+      <div class="sbx-acts"><button class="btn primary" id="sbx-rand">Случайная плоскость</button><button class="btn" id="sbx-reset">Сброс</button></div>
     </div>
     <div class="sheet-foot">Тяни, чтобы вращать · колесо или два пальца — масштаб</div>
     <div class="stamp" aria-hidden="true"><span>Сечения</span><b id="stamp-title"></b><span id="stamp-kind">Лист</span><b id="stamp-sheet"></b></div>
@@ -458,22 +472,22 @@
 </section>
 </main>
 
-<script src="js/lessons.js?v=170"></script>
-<script src="js/drills.js?v=170"></script>
-<script src="js/bank.js?v=170"></script>
-<script src="js/core.js?v=170"></script>
-<script src="js/calc.js?v=170"></script>
-<script src="js/justify.js?v=170"></script>
-<script src="js/look.js?v=170"></script>
-<script src="js/mathtext.js?v=170"></script>
-<script src="js/welcome3d.js?v=170"></script>
-<script src="js/welcome.js?v=170"></script>
-<script src="js/city.js?v=170"></script>
-<script src="js/parse.js?v=170"></script>
-<script src="js/homework.js?v=170"></script>
-<script src="js/ocr.js?v=170"></script>
-<script src="js/app.js?v=170"></script>
-<script src="js/pwa.js?v=170"></script>
+<script src="js/lessons.js?v=171"></script>
+<script src="js/drills.js?v=171"></script>
+<script src="js/bank.js?v=171"></script>
+<script src="js/core.js?v=171"></script>
+<script src="js/calc.js?v=171"></script>
+<script src="js/justify.js?v=171"></script>
+<script src="js/look.js?v=171"></script>
+<script src="js/mathtext.js?v=171"></script>
+<script src="js/welcome3d.js?v=171"></script>
+<script src="js/welcome.js?v=171"></script>
+<script src="js/city.js?v=171"></script>
+<script src="js/parse.js?v=171"></script>
+<script src="js/homework.js?v=171"></script>
+<script src="js/ocr.js?v=171"></script>
+<script src="js/app.js?v=171"></script>
+<script src="js/pwa.js?v=171"></script>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 </body>
 </html>

@@ -2018,3 +2018,78 @@ button.hw-open:active{background:var(--accent-soft)}
 /* ---- длинные варианты ответа (обоснование пункта а): одной колонкой, текст помельче ---- */
 #goal-choices.long-opts{grid-template-columns:1fr!important}
 #goal-choices.long-opts .choice-btn{font-size:14px!important;line-height:1.35;padding:10px 12px!important;min-height:0}
+
+/* ===== v171 — песочница (#sandbox): тянешь три точки плоскости, сечение меняется на глазах ===== */
+.sbx-top,.sbx-bar{display:none}
+body.in-sandbox .sheet>.goalbar,body.in-sandbox .sheet>.lessonbar,body.in-sandbox #goal-choices,body.in-sandbox .stamp,body.in-sandbox .sheet-foot,body.in-sandbox aside.panel{display:none!important}
+body.in-sandbox .trainer{grid-template-columns:minmax(0,1fr)}
+body.in-sandbox #cv{cursor:grab}
+/* сверху слева: какая сейчас форма — крупно, под ней полоска форм от 3 до max сторон */
+body.in-sandbox .sbx-top{display:flex;flex-direction:column;align-items:stretch;gap:6px;position:absolute;left:14px;top:10px;right:150px;z-index:6;pointer-events:none}
+.sbx-shape{display:flex;flex-direction:column;line-height:1.1}
+.sbx-shape b{font-family:var(--f-display);font-size:28px;font-weight:700;letter-spacing:-.025em;color:var(--section)}
+.sbx-shape small{font-size:14px;color:var(--muted);margin-top:3px;font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:no-preference){
+  .sbx-shape.swap b{animation:sbx-swap .42s cubic-bezier(.2,1.25,.4,1)}
+  .sbx-shape.swap small{animation:sbx-fade .42s ease-out}
+  .sbx-pips span.cur svg{animation:sbx-pop .38s cubic-bezier(.2,1.4,.4,1)}
+}
+@keyframes sbx-swap{0%{opacity:0;transform:translateY(12px) scale(.94);filter:blur(2px)}100%{opacity:1;transform:none;filter:none}}
+@keyframes sbx-fade{0%{opacity:0}100%{opacity:1}}
+@keyframes sbx-pop{0%{transform:scale(.6)}100%{transform:none}}
+.sbx-pips{display:flex;gap:4px}
+.sbx-pips span{display:flex;flex-direction:column;align-items:center;width:28px;color:var(--hidden);transition:color .2s}
+.sbx-pips svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round}
+.sbx-pips b{font-size:10.5px;font-weight:600;line-height:1;margin-top:1px;font-variant-numeric:tabular-nums}
+.sbx-pips span.got{color:var(--section)}
+.sbx-pips span.got svg{stroke-dasharray:none}
+.sbx-pips span:not(.got) svg{stroke-dasharray:2.4 2.2}
+.sbx-pips span.cur svg{fill:var(--section-fill);stroke-width:2.2}
+.sbx-pips span.cur b{color:var(--section)}
+/* снизу: вопрос-подсказка, фигуры лентой, две кнопки */
+body.in-sandbox .sbx-bar{display:flex;flex-direction:column;gap:10px;flex:none;order:3;margin:0 8px 8px;padding:12px 14px;background:var(--panel);border-radius:20px;box-shadow:0 6px 24px rgba(0,0,0,.08);position:relative;z-index:5}
+.sbx-ask{display:flex;align-items:center;gap:8px;margin:0;font-size:15px;line-height:1.3;min-height:20px;color:var(--ink);transition:color .2s}
+.sbx-ask .ic{flex:none;width:20px;height:20px;fill:none;stroke:var(--accent);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.sbx-ask.ok{color:var(--given)}
+.sbx-ask.ok .ic{stroke:var(--given)}
+.sbx-solids{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -14px;padding:2px 14px;scroll-padding:0 14px;-webkit-mask-image:linear-gradient(90deg,transparent,#000 14px,#000 calc(100% - 14px),transparent)}
+.sbx-solids::-webkit-scrollbar{display:none}
+.sbx-chip{flex:none;display:flex;align-items:center;gap:6px;height:38px;padding:0 12px 0 6px;border:0;border-radius:19px;background:var(--chip);color:var(--ink);font-size:13.5px;cursor:pointer;white-space:nowrap}
+.sbx-chip .chip-pic{display:grid;place-items:center;width:28px;height:28px}
+.sbx-chip .chip-pic svg{width:26px;height:26px}
+.sbx-chip[aria-pressed="true"]{background:var(--accent-soft);box-shadow:inset 0 0 0 2px var(--accent)}
+.sbx-acts{display:grid;grid-template-columns:1fr auto;gap:8px}
+.sbx-acts .btn{min-height:44px}
+/* на компьютере — лист шире и пониже, панель такая же */
+@media (min-width:761px){
+  body.in-sandbox .sbx-bar{margin:0 12px 12px;flex-direction:row;flex-wrap:wrap;align-items:center}
+  body.in-sandbox .sbx-ask{flex:1 1 100%}
+  body.in-sandbox .sbx-solids{flex:1 1 0;margin:0;padding:2px 0}
+  body.in-sandbox .sbx-acts{flex:none}
+  body.in-sandbox .sbx-top{left:16px;top:14px}
+  body.in-sandbox .view-ctl{top:14px;bottom:auto} /* внизу их закрыла бы панель */
+  .sbx-shape b{font-size:32px}
+}
+/* телефон: справа сверху кнопки (вид, настройки, меню) — длинное название их не задевает */
+@media (max-width:760px){
+  body.in-sandbox .sbx-top{right:12px;gap:4px}
+  .sbx-shape b{font-size:26px;white-space:nowrap;max-width:calc(100% - 136px)}
+}
+/* телефон боком: панель песочницы — колонкой справа, как панель шага */
+@media (orientation:landscape) and (max-height:500px){
+  html body.in-sandbox.in-train:not(.x) .sheet>.sbx-bar{order:2;width:300px;height:100%;margin:0;border-radius:0;box-shadow:-1px 0 0 var(--border);justify-content:space-between;overflow:auto;flex-direction:column;flex-wrap:nowrap}
+  html body.in-sandbox.in-train:not(.x) .sbx-solids{flex:none;margin:0 -14px}
+  html body.in-sandbox.in-train:not(.x) .sbx-top{right:auto}
+}
+/* вход: строка в меню задач и плитка под альбомом на главной */
+.sbx-entry{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:0;border-radius:16px;background:var(--paper);padding:12px 14px;margin:0 0 14px;cursor:pointer;color:var(--ink)}
+.sbx-entry .ic,.sbx-tile .ic{flex:none;width:30px;height:30px;fill:none;stroke:var(--accent);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.sbx-entry .sbx-ic-cut,.sbx-tile .sbx-ic-cut{fill:var(--section-fill);stroke:var(--section)!important}
+.sbx-entry circle,.sbx-tile circle{fill:var(--given);stroke:none!important}
+.sbx-entry span{display:flex;flex-direction:column}
+.sbx-entry b{font-size:15px}
+.sbx-entry small{font-size:13px;color:var(--muted);line-height:1.3}
+.home-tile.sbx-tile{flex-direction:row;align-items:center;gap:12px;width:100%;margin-top:10px}
+.home-tile.sbx-tile .ic{margin:0}
+.home-tile.sbx-tile>span{display:flex;flex-direction:column;gap:2px}
+@media (min-width:761px){.learn .home-tile.sbx-tile{max-width:640px}}

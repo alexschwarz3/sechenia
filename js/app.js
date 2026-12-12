@@ -73,6 +73,8 @@ applyTheme();
 const applyGrid=()=>document.documentElement.toggleAttribute('data-nogrid',!cfg.grid);applyGrid();
 // helpers are off in the entrance test: it measures what the student can do alone
 const helpersOn=()=>!(lesson&&lesson.placement);
+// песочница (блок «песочница» ниже): объявлено здесь, его читают renderAll, loadTask и drawScene
+let sbx=null,sbxStale=false,sbDrag=null,sbProj=null,sbVis=null,sbRaf=0,sbPend=null;
 let lesson=null; // {i, def, step, finished, placement?, review?, results?, secDone, tried}
 let stepHelp=false; // the student used a hint or "do it for me" on the current step
 const strict=()=>!!lesson||mode==='guide';
@@ -312,12 +314,13 @@ function sectionFlat(P){
   const ox=(100-(Math.max(...xs)-x0)*k)/2,oy=(100-(Math.max(...ys)-y0)*k)/2;
   return q.map(p=>[Math.round(ox+(p[0]-x0)*k),Math.round(oy+(p[1]-y0)*k)]);
 }
-function albumAdd(){
+function albumAdd(quiet){
   if(lesson&&lesson.intro)return;   // the try-out of the welcome does not count
   const k=sectionKind(st.truth);if(!k)return;
   const al=loadJSON('sech-album',{});if(al[k])return;
   al[k]={s:sectionFlat(st.truth),solid:st.solid.key||solidKey,at:Date.now()};store.set('sech-album',JSON.stringify(al));
   const it=ALBUM.find(x=>x.k===k);
+  if(quiet)return {t:it.t,got:Object.keys(al).length};
   setTimeout(()=>showToast({ic:'poly',t:`Новое в альбоме: ${it.t.toLowerCase()}`,s:`${Object.keys(al).length} из ${ALBUM.length} форм сечений собрано`}),900);
 }
 function renderAlbum(){
@@ -430,6 +433,7 @@ $('btn-share').onclick=async()=>{
 };
 // ---------- task lifecycle ----------
 function loadTask(given){
+  if(sbx)sbxLeave();sbxStale=false;
   st=newState(customSolid||SOLIDS[solidKey],given);
   sel=null;undo=[];stepsDone=0;hintHL=null;solved=false;revealed=false;bankHelp=false;taskErr=false;
   errN=0;guess=null;shareBlob=null;solveSec=0;tRun={acc:0,t0:document.hidden?0:Date.now()};
@@ -866,6 +870,7 @@ function renderLessonPanel(){
   $('log-wrap').hidden=!st.log.length;
 }
 function renderAll(){
+  if(sbx){draw();return;} // песочница: своя панель, задачи нет
   const g=$('goal-text'),before=g.textContent;
   renderPanel();
   // the step bar above the drawing repeats the panel's stepper
@@ -965,7 +970,7 @@ function drawScene(){
   // the answer panel of a question covers the bottom of the sheet: keep the figure above it
   const chp=$('goal-choices'),chH=chp.hidden||getComputedStyle(chp).position==='static'?0:chp.offsetHeight+16;
   // в уроке справа сверху кнопка «Вернуть вид»: буква верхней вершины не должна уходить под неё
-  const narrow=W<600,padX=narrow?8:36,padTop=narrow?(document.body.classList.contains('in-train')&&!document.body.classList.contains('focus')&&!lesson?60:lesson&&!$('btn-view').closest('[hidden]')?46:18):26,padBot=Math.max(narrow?18:44,chH)+panelReserve();
+  const narrow=W<600,padX=narrow?8:36,padTop=sbx?(narrow?112:104):narrow?(document.body.classList.contains('in-train')&&!document.body.classList.contains('focus')&&!lesson?60:lesson&&!$('btn-view').closest('[hidden]')?46:18):26,padBot=Math.max(narrow?18:44,chH)+panelReserve();
   const box=Math.min(W-2*padX,H-padTop-padBot);
   const rad=Math.max(...Object.values(S.V).map(v=>len(sub(v,S.center))));
   // the camera is fixed for the whole task: it already makes room for the far points
@@ -1049,6 +1054,7 @@ function drawScene(){
   const poly=(pts,fill,stroke,lw)=>{ctx.beginPath();pts.forEach((p,i)=>{const q=P(p);i?ctx.lineTo(...q):ctx.moveTo(...q);});ctx.closePath();if(fill){ctx.fillStyle=fill;ctx.fill();}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=lw;ctx.stroke();}};
   const faceVis=S.faces.map(f=>{const n=rot(f.n);return n[0]*OB+n[1]*OB+n[2]>0;});
   const edgeVis=S.edges.map(e=>e.faces.some(fi=>faceVis[fi]));
+  if(sbx&&scenePass!==3){sbProj=P;sbVis=faceVis;} // песочница тянет точки по тому, что видно на экране
   ctx.lineCap='round';
   // a soft shadow under the solid: it stands on something
   {const pv=Object.values(S.V).map(P),xs=pv.map(q=>q[0]),ys=pv.map(q=>q[1]);
@@ -1123,7 +1129,7 @@ function drawScene(){
   ctx.globalAlpha=1;
   // in lessons that are not about the section itself (rotating, single lines) nothing is filled
   const secLesson=isSectionLesson();
-  const showSec=lesson?!!lesson.secDone&&isSolved(st):(solved||revealed);
+  const showSec=sbx?true:lesson?!!lesson.secDone&&isSolved(st):(solved||revealed);
   const now=performance.now();let animating=false;
   const wf=scenePass===3?-1:guideFace(),pl=MOTION?0.5+0.5*Math.sin(now/430):0.6;
   if(wf>=0){if(MOTION)animating=true;
@@ -1221,7 +1227,9 @@ function drawScene(){
     const s=P(q.p);screenPts.push({i,x:s[0],y:s[1],hid});
     if(hid)return;
     let col=q.kind==='vertex'?C.ink:q.kind==='given'?C.given:C.built;
-    if(truthIdx.has(i))col=C.section;
+    if(truthIdx.has(i)&&!(sbx&&q.kind==='given'))col=C.section;
+    // песочница: у точек, которые можно тянуть, — мягкий ободок
+    if(sbx&&q.kind==='given'&&!isSel('p',i)){ctx.beginPath();ctx.arc(s[0],s[1],11,0,Math.PI*2);ctx.globalAlpha=0.22;ctx.fillStyle=C.given;ctx.fill();ctx.globalAlpha=1;}
     // a new point pops in with a short overshoot and a fading ring
     const pe=MOTION&&q.born?Math.min(1,(now-q.born)/DUR_PT):1;if(pe<1)animating=true;
     const pop=pe<1?.6+.4*(1-Math.pow(1-pe,3)):1;
@@ -1269,7 +1277,7 @@ function drawScene(){
     const pos={x:s.x+L.dx,y:s.y+L.dy};
     placed.push(pos);
     const col=q.kind==='vertex'?C.ink:q.kind==='given'?C.given:C.built;
-    drawLabel(q.name,pos.x,pos.y,truthIdx.has(i)?C.section:col,C.paper);
+    drawLabel(q.name,pos.x,pos.y,truthIdx.has(i)&&!(sbx&&q.kind==='given')?C.section:col,C.paper);
   }
   drawLift(now); // drawn last, over the labels too: nothing but the section while it faces you
   if(labMoving||animating||motionOn)draw();
@@ -2828,6 +2836,182 @@ function goSolve(){
   showView('solve');renderForm();hwBuildRender();
 }
 
+// ---------- песочница: три точки плоскости тянутся пальцем, сечение меняется на глазах ----------
+// Рисует тот же drawScene, что и практика: st — обычное состояние newState с тремя данными точками.
+const SBX_ORDER=['cube','box','slant','prism','prism4','prism5','prism6','trap','tetra','pyr3','pyr4','pyr5','pyr6','pyrSA','frustum'];
+const SBX_SUB={trap:'трапеция',par:'параллелограмм',rect:'прямоугольник',rhomb:'ромб',square:'квадрат','tri-eq':'правильный','hex-reg':'правильный'};
+const SBX_SECRET=[['hex-reg','правильный шестиугольник'],['square','квадрат'],['tri-eq','правильный треугольник']];
+const sbxMax=S=>Math.min(8,S.faces.length);
+const sbxWord=n=>n<5?'стороны':'сторон';
+const sbxCap=w=>w[0].toUpperCase()+w.slice(1);
+// мини-многоугольник с n сторонами для полоски форм
+const sbxPoly=n=>{const pts=Array.from({length:n},(_,k)=>{const a=-Math.PI/2+2*Math.PI*k/n;return `${(12+9*Math.cos(a)).toFixed(1)},${(12.6+9*Math.sin(a)).toFixed(1)}`;}).join(' ');
+  return `<svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="${pts}"/></svg>`;};
+const sbxFound=()=>{try{return JSON.parse(store.get('sech-sbx','{}'))||{};}catch(e){return {};}};
+function sbxMark(n){const f=sbxFound(),k=sbx.key,a=f[k]||[];if(a.includes(n))return false;a.push(n);f[k]=a;store.set('sech-sbx',JSON.stringify(f));return true;}
+// стартовая плоскость: срезать один угол — треугольник у верхней передней вершины с тремя рёбрами
+function sbxStart(S){
+  const deg=v=>S.edges.filter(e=>e.a===v||e.b===v);
+  const vs=Object.keys(S.V).filter(v=>deg(v).length===3).sort((a,b)=>(S.V[b][1]+S.V[b][2])-(S.V[a][1]+S.V[a][2]));
+  const v=vs[0]||Object.keys(S.V)[0];
+  // доли разные: ровный (правильный) треугольник — секрет альбома, его ученик находит сам
+  return deg(v).slice(0,3).map((e,k)=>{const r=[0.35,0.55,0.45][k];return {edge:S.edges.indexOf(e),t:[e.a===v?r:1-r,1],name:'KLM'[k]};});
+}
+function sbxApply(given,fresh){
+  const s=newState(SOLIDS[sbx.key],given);if(!s)return false;
+  s.fitRad=0;st=s;sbx.given=given;secShown=true;if(fresh)secBorn=performance.now();
+  sbxInfo();return true;
+}
+function startSandbox(key){
+  $('lcard').hidden=true;hwOff();lesson=null;walk=null;ownTask=null;redoOn=null;redoRun=false;dailyOn=null;customSolid=null;presetKey='';presetTitle='';
+  if(!menu.hidden){menu.hidden=true;$('btn-menu').setAttribute('aria-expanded','false');}
+  const k=key||store.get('sech-sbx-solid','cube');
+  sbx={key:SOLIDS[k]?k:'cube',n:0,kind:null,moved:false,okT:0};
+  if(location.hash!=='#sandbox')history.replaceState(null,'','#sandbox');
+  sbxSolid(sbx.key);
+  showView('train');sbxSolids();
+}
+function sbxSolid(k){
+  sbx.key=k;store.set('sech-sbx-solid',k);
+  sel=null;undo=[];hintHL=null;solved=false;revealed=false;expected=null;sbDrag=null;
+  setView0();zoom=1;fitSc=null;labels={};extBorn={};sbx.n=0;
+  sbxApply(sbxStart(SOLIDS[k]),true);draw();
+  document.querySelectorAll('#sbx-solids [data-sb]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.sb===k));
+}
+function sbxLeave(){
+  if(!sbx)return;sbx=null;sbDrag=null;sel=null;hintHL=null;sbxStale=true;
+  document.body.classList.remove('in-sandbox');
+  if(location.hash==='#sandbox')history.replaceState(null,'',location.pathname+location.search);
+}
+// какая сейчас форма: крупно название и число сторон, полоска форм, вопрос-подсказка
+function sbxInfo(){
+  const T=st.truth,n=T.length,kind=sectionKind(T),changed=n!==sbx.n;
+  $('sbx-name').textContent=sbxCap(POLY_NAMES[n]||`${n}-угольник`);
+  $('sbx-sides').textContent=`${n} ${sbxWord(n)}${SBX_SUB[kind]?' · '+SBX_SUB[kind]:''}`;
+  const isNew=sbxMark(n);
+  if(changed&&sbx.n){
+    if(MOTION){const b=$('sbx-shape');b.classList.remove('swap');void b.offsetWidth;b.classList.add('swap');}
+    haptic('ok');
+  }
+  // вопрос сбылся: «Есть пятиугольник!» — на мгновение, потом следующий вопрос
+  if(isNew&&sbx.ask===n)sbxFlash(`Есть ${POLY_NAMES[n]}! Новая форма найдена`);
+  else if(!sbx.okT||performance.now()-sbx.okT>1700)sbxAsk();
+  sbx.n=n;sbx.kind=kind;
+  sbxPips();
+}
+const SBX_IC={check:'<path d="M5 12.5l4.2 4.2L19 7"/>',ask:'<circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.6"/><path d="M12 16.8v.2"/>',
+  drag:'<path d="M12 4v16M4 12h16M9 7l3-3 3 3M9 17l3 3 3-3M7 9l-3 3 3 3M17 9l3 3-3 3"/>',star:'<path d="M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.8l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/>'};
+// короткая радостная строка на месте вопроса, потом снова вопрос
+function sbxFlash(t){sbx.okT=performance.now();const a=$('sbx-ask');a.innerHTML=`${sbxIc('check')}<span>${esc(t)}</span>`;a.classList.add('ok');
+  setTimeout(()=>{if(sbx&&performance.now()-sbx.okT>=1700)sbxAsk();},1800);}
+const sbxIc=k=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${SBX_IC[k]}</svg>`;
+function sbxAsk(){
+  if(!sbx)return;const a=$('sbx-ask');a.classList.remove('ok');sbx.ask=0;
+  if(!sbx.moved){a.innerHTML=`${sbxIc('drag')}<span>Тяни зелёные точки K, L, M — по ребру, по грани или на другое ребро</span>`;return;}
+  const S=SOLIDS[sbx.key],got=sbxFound()[sbx.key]||[];
+  for(let n=3;n<=sbxMax(S);n++)if(!got.includes(n)){sbx.ask=n;a.innerHTML=`${sbxIc('ask')}<span>Сможешь получить ${POLY_NAMES[n]}?</span>`;return;}
+  // все формы фигуры найдены: у куба есть секреты альбома
+  const al=loadJSON('sech-album',{}),sec=sbx.key==='cube'&&SBX_SECRET.find(([k])=>!al[k]);
+  a.innerHTML=sec?`${sbxIc('star')}<span>Все формы есть. Секрет: получится ${sec[1]}?</span>`:`${sbxIc('star')}<span>Все формы этой фигуры найдены — попробуй другую</span>`;
+}
+function sbxPips(){
+  const S=SOLIDS[sbx.key],got=sbxFound()[sbx.key]||[],n=st.truth.length,box=$('sbx-pips');
+  const want=[];for(let k=3;k<=sbxMax(S);k++)want.push(k);
+  if(box.dataset.k!==sbx.key){box.dataset.k=sbx.key;box.innerHTML=want.map(k=>`<span data-n="${k}" title="${sbxCap(POLY_NAMES[k])}">${sbxPoly(k)}<b>${k}</b></span>`).join('');}
+  box.querySelectorAll('[data-n]').forEach(p=>{const k=+p.dataset.n;p.classList.toggle('cur',k===n);p.classList.toggle('got',got.includes(k));});
+}
+function sbxSolids(){
+  const box=$('sbx-solids');if(box.dataset.done)return;box.dataset.done='1';
+  const name=k=>{const b=document.querySelector(`.menu [data-solid="${k}"]`);return b?b.textContent.trim():SOLID_NAMES[k];};
+  box.innerHTML=SBX_ORDER.filter(k=>SOLIDS[k]).map(k=>`<button class="sbx-chip" data-sb="${k}" aria-pressed="${k===sbx.key}"><span class="chip-pic">${typeof SOLIDLOOK!=='undefined'?SOLIDLOOK.svg(k,0,26):''}</span>${esc(name(k))}</button>`).join('');
+  box.onclick=e=>{const b=e.target.closest('[data-sb]');if(!b||!sbx||b.dataset.sb===sbx.key)return;sbxSolid(b.dataset.sb);sbxAlbum();
+    b.scrollIntoView({block:'nearest',inline:'center',behavior:MOTION?'smooth':'auto'});};
+  const cur=box.querySelector('[aria-pressed="true"]');if(cur)requestAnimationFrame(()=>cur.scrollIntoView({block:'nearest',inline:'center'}));
+}
+const sbxAlbum=()=>{try{const r=albumAdd(true);if(r)sbxFlash(`В альбоме новое: ${r.t.replace('\u00ad','').toLowerCase()} — ${r.got} из ${ALBUM.length}`);}catch(e){}};
+// куда встаёт точка под пальцем: ближнее ребро (своё держит крепче), иначе видимая грань, иначе ребро у края
+function sbxPlace(x,y,cur){
+  const S=st.solid,P=sbProj;if(!P)return null;
+  let best=null,near=null;
+  S.edges.forEach((e,i)=>{
+    const a=P(S.V[e.a]),b=P(S.V[e.b]),vx=b[0]-a[0],vy=b[1]-a[1],L2=vx*vx+vy*vy||1,Lp=Math.sqrt(L2);
+    let t=Math.max(0.03,Math.min(0.97,((x-a[0])*vx+(y-a[1])*vy)/L2));
+    // удобные доли ребра притягивают: середина, трети, четверти
+    for(const f of [1/2,1/3,2/3,1/4,3/4])if(Math.abs(t-f)*Lp<7){t=f;break;}
+    const d=Math.hypot(a[0]+vx*t-x,a[1]+vy*t-y),own=cur.edge===i,sc=d-(own?14:0);
+    if(d<(own?38:22)&&(!best||sc<best.sc))best={edge:i,t,sc};
+    if(!near||sc<near.sc)near={edge:i,t,sc};
+  });
+  if(best)return {edge:best.edge,t:[best.t,1],name:cur.name};
+  for(let fi=0;fi<S.faces.length;fi++){if(!sbVis||!sbVis[fi])continue;
+    const f=S.faces[fi],P0=f.pts[0],P1=f.pts[1],Pn=f.pts[f.pts.length-1],q=P(P0),A=P(P1),B=P(Pn);
+    const ax=A[0]-q[0],ay=A[1]-q[1],bx=B[0]-q[0],by=B[1]-q[1],det=ax*by-ay*bx;if(Math.abs(det)<1e-6)continue;
+    const u=((x-q[0])*by-(y-q[1])*bx)/det,v=(ax*(y-q[1])-ay*(x-q[0]))/det;
+    const p=add(P0,add(mul(sub(P1,P0),u),mul(sub(Pn,P0),v)));
+    if(insideFace(f,p))return {face:fi,uv:[u,v],name:cur.name};
+  }
+  return near?{edge:near.edge,t:[near.t,1],name:cur.name}:null;
+}
+const sbxSame=(a,b)=>a.edge!=null?b.edge===a.edge&&Math.abs(a.t[0]-b.t[0])<1e-9:b.face===a.face&&Math.abs(a.uv[0]-b.uv[0])+Math.abs(a.uv[1]-b.uv[1])<1e-9;
+function sbxStep(){
+  sbRaf=0;if(!sbx||!sbDrag||!sbPend)return;
+  const g=sbx.given,cur=g[sbDrag.gi],nw=sbxPlace(sbPend.x+sbDrag.ox,sbPend.y+sbDrag.oy,cur);sbPend=null;
+  if(nw&&!sbxSame(cur,nw)){const next=g.slice();next[sbDrag.gi]=nw;
+    // плоскость не получилась (три точки на одной прямой или в одной грани) — точка просто стоит
+    if(sbxApply(next)){sbx.moved=true;sel={t:'p',i:sbDrag.pi};hintHL=nw.edge!=null?{points:[],lines:[nw.edge]}:null;}}
+  drawNow();
+}
+const sbxHit=(x,y,touch)=>{let best=-1,bd=touch?30:16;
+  for(const p of screenPts){if(p.hid||st.points[p.i].kind!=='given')continue;const d=Math.hypot(p.x-x,p.y-y);if(d<bd){bd=d;best=p.i;}}return best;};
+cv.addEventListener('pointerdown',e=>{
+  if(!sbx||!st)return;
+  if(sbDrag){e.stopImmediatePropagation();return;}
+  if(ptrs.size)return; // второй палец — масштаб, как обычно
+  const i=sbxHit(e.offsetX,e.offsetY,e.pointerType!=='mouse');if(i<0)return; // мимо точки — вращение
+  e.stopImmediatePropagation();e.preventDefault();cv.setPointerCapture(e.pointerId);
+  const s=screenPts.find(p=>p.i===i);
+  sbDrag={id:e.pointerId,pi:i,gi:st.given.findIndex(g=>g.name===st.points[i].name),ox:s.x-e.offsetX,oy:s.y-e.offsetY};
+  vYaw=vPitch=0;tYaw=yaw;tPitch=pitch;sel={t:'p',i};hover=null;mouse=null;cv.style.cursor='grabbing';draw();
+},true);
+cv.addEventListener('pointermove',e=>{
+  if(!sbx)return;
+  if(sbDrag){if(e.pointerId!==sbDrag.id)return;e.stopImmediatePropagation();
+    sbPend={x:e.offsetX,y:e.offsetY};if(!sbRaf)sbRaf=requestAnimationFrame(sbxStep);return;}
+  if(down||pinch||ptrs.size)return; // вращение и масштаб — обычным кодом
+  e.stopImmediatePropagation();
+  const i=e.pointerType==='mouse'?sbxHit(e.offsetX,e.offsetY,false):-1,h=i>=0?{t:'p',i}:null;
+  cv.style.cursor=h?'grab':'';
+  if((hover&&hover.i)!==(h&&h.i)){hover=h;draw();}
+},true);
+const sbxUp=e=>{
+  if(!sbx)return;
+  if(sbDrag&&e.pointerId===sbDrag.id){e.stopImmediatePropagation();
+    if(sbRaf){cancelAnimationFrame(sbRaf);sbxStep();}
+    sbDrag=null;sel=null;hintHL=null;cv.style.cursor='';sbxAlbum();if(sbx.moved)sbxPips();draw();return;}
+  if(down&&!down.moved)down.stop=true; // в песочнице касание мимо точек ничего не строит
+};
+cv.addEventListener('pointerup',sbxUp,true);
+cv.addEventListener('pointercancel',sbxUp,true);
+// клавиши задачи (отменить, подсказка) в песочнице не нужны; масштаб и «вернуть вид» остаются
+document.addEventListener('keydown',e=>{
+  if(!sbx||$('view-train').hidden||(e.target.closest&&e.target.closest('input,select,textarea')))return;
+  if(!['+','=','-','_','0'].includes(e.key)||e.ctrlKey||e.metaKey)e.stopImmediatePropagation();
+},true);
+$('sbx-rand').onclick=()=>{
+  if(!sbx)return;const S=SOLIDS[sbx.key],E=S.edges.length,cur=st.truth.length;
+  let pick=null;
+  for(let k=0;k<60;k++){
+    const es=[];while(es.length<3){const i=Math.floor(Math.random()*E);if(!es.includes(i))es.push(i);}
+    const g=es.map((i,j)=>({edge:i,t:[0.15+0.7*Math.random(),1],name:'KLM'[j]})),s=newState(S,g);
+    if(!s)continue;pick=g;if(s.truth.length!==cur)break;
+  }
+  if(pick){sbx.moved=true;sbxApply(pick,true);sbxAlbum();draw();}
+};
+$('sbx-reset').onclick=()=>{if(!sbx)return;sbxApply(sbxStart(SOLIDS[sbx.key]),true);$('btn-view').click();draw();};
+const sbxGo=()=>{if(location.hash==='#sandbox')startSandbox();else location.hash='sandbox';};
+$('tile-sandbox').onclick=sbxGo;
+$('menu-sandbox').onclick=sbxGo;
+
 // ---------- views: Обучение / Практика / Разбор / Теория ----------
 // the drawing takes exactly the screen left between the header and the tabs
 const setTopH=()=>document.documentElement.style.setProperty('--toph',document.querySelector('.top').offsetHeight+'px');
@@ -2839,6 +3023,8 @@ function showView(v){
   // practice-only controls
   const practice=v==='train'&&!lesson&&!walk&&!ownTask;
   $('mode-seg').hidden=$('btn-menu').hidden=!practice;
+  if(sbx)$('mode-seg').hidden=true;
+  document.body.classList.toggle('in-sandbox',v==='train'&&!!sbx);
   if(v==='train'&&hwRun&&!lesson)$('mode-seg').hidden=false;
   document.body.classList.toggle('in-hw',v==='hw'||(v==='train'&&!!hwRun));
   $('btn-exit').hidden=!lesson&&!hwRun;$('btn-answer').hidden=!!lesson||!!walk;
@@ -2903,7 +3089,7 @@ $('onb-back').onclick=()=>onbI&&showOnb(onbI-1);
 $('onb-skip').onclick=()=>closeOnb(false);
 function goPractice(){
   $('lcard').hidden=true;
-  const wasLesson=!!lesson||!!walk||!!ownTask||!!hwRun;hwOff();lesson=null;walk=null;ownTask=null;
+  const wasLesson=!!lesson||!!walk||!!ownTask||!!hwRun||!!sbx||sbxStale;if(sbx)sbxLeave();hwOff();lesson=null;walk=null;ownTask=null;
   history.replaceState(null,'',location.pathname+location.search);
   if(wasLesson||!st)newTask();
   showView('train');renderAll();
@@ -2916,6 +3102,7 @@ function route(){
   if(h==='#solve-try'){if(ownTask){showView('train');renderAll();}else goSolve();return;}
   if(h==='#solve-run'){if(walk){showView('train');renderAll();}else goSolve();return;}
   if(h==='#learn'){lesson=null;showView('learn');return;}
+  if(h==='#sandbox'){if(sbx){showView('train');draw();}else startSandbox();return;}
   if(m&&LESSONS[+m[1]-1]){if(!lesson||lesson.i!==+m[1]-1)startLesson(+m[1]-1);return;}
   if(h==='#test'){if(!lesson||!lesson.placement)startPlacement();return;}
   if(h==='#review'){if(!lesson||!lesson.review)startReview();return;}
