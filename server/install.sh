@@ -19,6 +19,8 @@ for f in core parse homework; do cp "$HERE/../js/$f.js" /opt/pocketbase/pb_hooks
 chown -R pocketbase:pocketbase /opt/pocketbase
 # секреты (.env) живут только на сервере
 [ -f /opt/pocketbase/.env ] || { install -m 600 -o pocketbase -g pocketbase /dev/null /opt/pocketbase/.env; }
+# секрет, по которому сервер отличает первый вход через Google от попытки создать аккаунт напрямую через API
+grep -q '^OAUTH_GATE=' /opt/pocketbase/.env || echo "OAUTH_GATE=$(openssl rand -hex 24)" >> /opt/pocketbase/.env
 install -m 644 "$HERE/pocketbase.service" /etc/systemd/system/pocketbase.service
 
 # Caddy из официального репозитория

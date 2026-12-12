@@ -44,6 +44,9 @@ onBootstrap((e) => {
   if (env("GOOGLE_ID")) prov.push({ name: "google", clientId: env("GOOGLE_ID"), clientSecret: env("GOOGLE_SECRET") });
   users.oauth2.providers = prov;
   users.oauth2.enabled = prov.length > 0;
+  // создание записи users напрямую через API закрыто. Пускаем только первый вход через Google: хук ниже кладёт в createData
+  // секрет OAUTH_GATE (он есть только на сервере, в .env), и правило создания требует именно его.
+  users.createRule = env("OAUTH_GATE") ? '@request.body.sech_gate = "' + env("OAUTH_GATE") + '"' : null;
   users.otp.emailTemplate.subject = "Код для входа: {OTP}";
   users.otp.emailTemplate.body =
     '<p>Здравствуйте!</p><p>Код для входа в тренажёр «Сечения»:</p>' +
@@ -81,8 +84,8 @@ onMailerRecordOTPSend((e) => {
 }, "users");
 
 // ---------- регистрация ----------
-// Напрямую создавать пользователей нельзя: правило createRule (миграция 1765200000) пускает только первый вход
-// через Google — с согласием (consent_ver) и без пароля в запросе. Остальные пути — свои маршруты: /api/sech/register,
+// Напрямую создавать пользователей нельзя: правило createRule (onBootstrap) пускает только первый вход
+// через Google — с секретом OAUTH_GATE, который подставляет сервер. Остальные пути — свои маршруты: /api/sech/register,
 // код на почту (хук ниже), Telegram (/api/sech/tg/check).
 
 // код на почту: новый адрес = новый аккаунт, но только с согласием на обработку данных
@@ -112,6 +115,7 @@ onRecordAuthWithOAuth2Request((e) => {
     if (!e.createData || e.createData.consent_ver !== S.CONSENT_VER)
       throw new BadRequestError("Нужно согласие на обработку персональных данных.");
     e.createData.consent_at = new Date().toISOString();
+    e.createData.sech_gate = ($os.getenv("OAUTH_GATE") || "").trim();
   }
   e.next();
 }, "users");
