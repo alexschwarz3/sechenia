@@ -554,7 +554,8 @@ function faceGiven(solid,faceName,u,v,name){
 }
 // a given from a lesson spec: [a, b, [p,q], name] on an edge or {f, u, v, n} inside a face
 // {par:'line'|'plane', pts:[вершины]} — плоскость параллельна прямой или плоскости через эти вершины
-const givenOf=(solid,g)=>Array.isArray(g)?edgeGiven(solid,...g):g.par?{name:'',...g}:faceGiven(solid,g.f,g.u,g.v,g.n);
+// уже готовая точка задачи ({edge,t} / {face,uv} / {vertex}) идёт как есть
+const givenOf=(solid,g)=>Array.isArray(g)?edgeGiven(solid,...g):g.par?{name:'',...g}:(g.edge!=null&&g.t||g.uv||g.vertex!=null)?g:faceGiven(solid,g.f,g.u,g.v,g.n);
 function edgeGiven(solid,a,b,t,name){
   const E=solid.edges,i=E.findIndex(e=>(e.a===a&&e.b===b)||(e.a===b&&e.b===a));
   return {edge:i,t:E[i].a===a?t:[t[1]-t[0],t[1]],name,from:a,to:b,r:t};

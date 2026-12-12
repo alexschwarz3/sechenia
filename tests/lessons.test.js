@@ -5,6 +5,7 @@ const {LESSONS,LEVELS,PLACEMENT,PICS,QUIZ}=require('../js/lessons.js');
 // упражнения-вопросы из js/drills.js: в браузере они видят core.js как общие глобальные имена, здесь — через vm
 const vm=require('vm'),fs=require('fs'),path=require('path');
 const {CALC}=require('../js/calc.js');
+const {JUSTIFY}=require('../js/justify.js');
 const DR=(()=>{const ctx={structuredClone,console,Math};vm.createContext(ctx);
   vm.runInContext(['core.js','drills.js'].map(f=>fs.readFileSync(path.join(__dirname,'../js',f),'utf8')).join(';\n')+';this.R={DRILLS};',ctx);return ctx.R.DRILLS;})();
 let fails=0;
@@ -29,6 +30,12 @@ function run(def,name){
     const where=`${name} / шаг ${k+1} (${x.type})`;
     if(x.gen){const t=C.makeSkillTask(x.gen);if(!t)return fail(where,'генератор не нашёл задачу');solid=t.solid;st=C.newState(C.SOLIDS[solid],t.given);}
     else if(x.given){solid=x.solid||def.solid;st=load(solid,x.given);if(!st)return fail(where,'задача шага некорректна');}
+    if(x.type==='justify'){
+      if(!C.isSolved(st))solveAll(st);
+      const qs=JUSTIFY.steps(st);if(!qs.length)fail(where,'нет вопросов обоснования');
+      for(const q of qs)if(!(q.correct>=0&&q.correct<q.options.length)||new Set(q.options.map(o=>o.t)).size!==q.options.length)fail(where,'плохой вопрос: '+q.text);
+      return;
+    }
     if(x.calc){
       for(let t=0;t<30;t++){const names=[].concat(x.calc),g=CALC.make(names[t%names.length],Math.random,x.kinds);
         if(!g){fail(where,'генератор задачи не сработал: '+names[t%names.length]);break;}
@@ -83,6 +90,12 @@ run(PLACEMENT,'Входной тест');
   for(const f of Object.keys(CALC.P3))for(let i=0;i<40;i++){const g=CALC.make(f);n++;if(!g||!isFinite(g.value)||g.value<=0)fail('задание 3: '+f,g&&g.q);}
   for(let i=0;i<40;i++){const g=CALC.make('vecSum');n++;if(!g||g.correct!==0||new Set(g.options.map(o=>o.t)).size!==3)fail('векторы',g&&g.text);}
   console.log(`Расчётные задачи: ${n} проверено`);}
+// режим ЕГЭ: задача решается, обоснование собирается, у пункта б есть ответ
+{let n=0;for(let i=0;i<150;i++){const e=JUSTIFY.exam();if(!e){fail('режим ЕГЭ','нет задачи');break;}n++;
+  const st=C.newState(C.SOLIDS[e.solid],e.given);if(!st||!solveAll(st)){fail('режим ЕГЭ','не решается');continue;}
+  const qs=JUSTIFY.steps(st);if(qs.length<2||qs.some(q=>!(q.correct>=0)||new Set(q.options.map(o=>o.t)).size!==q.options.length))fail('режим ЕГЭ','обоснование: '+e.title);
+  if(!(e.value>0&&isFinite(e.value)))fail('режим ЕГЭ','ответ б');}
+ console.log(`Режим ЕГЭ: ${n} задач проверено`);}
 // банк Практики: каждая задача строится и решается до конца 
 {const {BANK}=require('../js/bank.js');let bad=0;
   BANK.forEach((r,i)=>{const S=C.SOLIDS[r[0]];if(!S){bad++;return fail('банк '+i,'нет фигуры '+r[0]);}

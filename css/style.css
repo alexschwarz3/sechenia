@@ -2014,3 +2014,7 @@ button.hw-open:active{background:var(--accent-soft)}
 .alb .alb-guess svg{width:100%;height:100%;margin:0;fill:none;stroke:currentColor;stroke-width:2;animation:none}
 #btn-share{background:var(--accent-soft);color:var(--accent);font-weight:600}
 @media (max-width:430px){.cut-more{display:none}}
+
+/* ---- длинные варианты ответа (обоснование пункта а): одной колонкой, текст помельче ---- */
+#goal-choices.long-opts{grid-template-columns:1fr!important}
+#goal-choices.long-opts .choice-btn{font-size:14px!important;line-height:1.35;padding:10px 12px!important;min-height:0}

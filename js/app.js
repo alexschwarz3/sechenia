@@ -764,7 +764,7 @@ function renderPanel(){
   const TIP={line:'Нажми одну точку, потом другую.',cross:'Нажми туда, где линии пересекаются.',ext:'Нажми на нужное ребро.',par:'Нажми точку, потом прямую, которой новая будет параллельна.'};
   const tip=guess&&guess.ask&&!solved?'Сначала угадай форму — ответ внизу.':!fb.text&&!solved&&guide&&expected&&TIP[expected.type];
   const f=$('goal-fb');f.className='goal-fb'+(tip?' tip':fb.kind?' '+fb.kind:'');f.innerHTML=mt(tip||fb.text);
-  $('btn-hint').hidden=$('btn-undo').hidden=solved;$('btn-next').hidden=!solved;$('btn-next').classList.toggle('go',solved);if(solved)$('btn-next').textContent='Продолжить';$('btn-cut').hidden=!solved||!MOTION;
+  $('btn-hint').hidden=$('btn-undo').hidden=solved;$('btn-next').hidden=!solved;$('btn-justify').hidden=!solved||revealed||typeof JUSTIFY==='undefined';$('btn-next').classList.toggle('go',solved);if(solved)$('btn-next').textContent='Продолжить';$('btn-cut').hidden=!solved||!MOTION;
   $('btn-share').hidden=!solved||revealed||!!hwRun;$('btn-guess').hidden=solved||!!guess||stepsDone>0||!guessable();
   renderGuess();
   $('done').hidden=!solved;
@@ -786,8 +786,8 @@ function renderPanel(){
 const TIP={line:'Нажми одну точку, потом другую.',cross:'Нажми туда, где линии пересекаются.',ext:'Нажми на нужное ребро.',par:'Нажми точку, потом прямую, которой новая будет параллельна.'};
 function renderLessonPanel(){
   const d=lesson.def,n=d.steps.length,x=curStep(),hideG=givensHidden();
-  const kind=lesson.placement?'test':lesson.review?'review':'lesson';
-  $('eyebrow-task').textContent=lesson.intro?'Попробуй сам':kind==='test'?'Определяем уровень':kind==='review'?'Повторение с перерывами':`Тема ${d.level+1} · ${LEVELS[d.level].title}`;
+  const kind=lesson.placement?'test':lesson.review?'review':d.exam?'exam':d.justifyRun?'justify':'lesson';
+  $('eyebrow-task').textContent=lesson.intro?'Попробуй сам':kind==='exam'?'Режим ЕГЭ':kind==='justify'?'Обоснование':kind==='test'?'Определяем уровень':kind==='review'?'Повторение с перерывами':`Тема ${d.level+1} · ${LEVELS[d.level].title}`;
   $('solid-title').textContent=kind==='lesson'?`Урок ${lesson.i+1}. ${d.title}`:d.title;
   $('givens').innerHTML=hideG?'':st.given.map(g=>`<span class="math"><b>${g.name}</b> ${esc(ratioText(g))}</span>`).join('');
   $('task-plane').hidden=hideG;$('task-plane').textContent='Построй сечение '+planePhrase(st.given)+'.';
@@ -798,8 +798,9 @@ function renderLessonPanel(){
   const guided=x&&x.type==='solve'&&!x.free;
   const cnt=guided?totalSteps:n,cur=guided?stepsDone:lesson.step;
   $('stepper').innerHTML=Array.from({length:cnt},(_,k)=>`<i class="${k<cur||lesson.finished?'on':k===cur?'now':''}"></i>`).join('');
-  const where=lesson.intro?'Проба · шаг':kind==='test'?'Входной тест · задание':kind==='review'?'Повторение · задача':d.quiz?'Тест по теории · вопрос':`Урок ${lesson.i+1} · шаг`;
+  const where=lesson.intro?'Проба · шаг':kind==='exam'?'Задание 14 · шаг':kind==='justify'?'Обоснование · шаг':kind==='test'?'Входной тест · задание':kind==='review'?'Повторение · задача':d.quiz?'Тест по теории · вопрос':`Урок ${lesson.i+1} · шаг`;
   $('goal-step').textContent=lesson.finished?(d.quiz&&kind==='lesson'?(lesson.quizPassed?'Тест сдан':'Тест не сдан'):kind==='lesson'&&!lesson.intro?`Урок ${lesson.i+1} пройден`:'Готово'):`${where} ${Math.min(cur+1,cnt)} из ${cnt}`;
+  if(kind==='exam'&&!lesson.finished&&lesson.examStart)$('goal-step').innerHTML=`<span id="exam-clock">${examClock()}</span> · ${esc($('goal-step').textContent)}`;
   $('goal-text').innerHTML=mt(lesson.finished?'Готово!':lesson.pending?'Сейчас будет новая задача…':x&&x.type==='theory'?x.title:guided?(expected?expected.goal:x.text):x.text);
   let tip='';
   if(!fb.text&&x){
@@ -808,6 +809,8 @@ function renderLessonPanel(){
     else if(x.type==='theory')tip='Прочитай слайд и нажми «Дальше».';
     else if(x.type==='demo')tip='Нажимай «Показать шаг» и читай, почему так.';
     else if(x.type==='solve'&&kind==='test')tip='Строй сам. Не получается — нажми «Не знаю».';
+    else if(x.type==='solve'&&kind==='exam')tip='Как на экзамене: подсказок нет. Построй сечение до конца.';
+    else if(x.type==='number'&&kind==='exam')tip='Одна попытка — как на экзамене.';
     else if(x.type==='solve'&&x.free)tip='Целей шагов нет. Подсказка есть, но тогда задача засчитается как решённая с помощью.';
   }
   const f=$('goal-fb');f.className='goal-fb'+(tip?' tip':fb.kind?' '+fb.kind:'');f.innerHTML=mt(tip||fb.text);
@@ -818,6 +821,8 @@ function renderLessonPanel(){
   const ch=$('goal-choices');
   if(x&&x.type==='choice'){
     ch.hidden=false;
+    // long answers (justification phrases) read better in one column
+    ch.classList.toggle('long-opts',x.options.some(o=>String(o.t).length>60));
     // both verdicts are shown above the options; the bar keeps one fixed line, so nothing moves
     const why=(fb.kind==='err'||fb.kind==='ok')&&fb.text?`<p class="choice-why${fb.kind==='ok'?' ok':''}">${mt(fb.text)}</p>`:'';
     const ans=lesson.answered;
@@ -841,7 +846,7 @@ function renderLessonPanel(){
   const busy=!lesson.finished&&!lesson.pending;
   const watching=x&&x.type==='demo';
   const reading=x&&(x.type==='theory'||x.type==='look');
-  $('btn-hint').hidden=!busy||kind==='test'||!x||x.type==='choice'||watching||reading;
+  $('btn-hint').hidden=!busy||kind==='test'||kind==='exam'||!x||x.type==='choice'||watching||reading;
   $('btn-undo').hidden=!busy||!x||['choice','rotate','vertex','edge','skew','number'].includes(x.type)||watching||reading;
   $('btn-continue').hidden=!(busy&&x&&x.type==='look');
   // on a question the buttons row keeps its place but is not shown
@@ -849,12 +854,14 @@ function renderLessonPanel(){
   // nothing gets built on these steps, so the bar may follow its text instead of a fixed height
   $('goal-actions').closest('.goalbar').classList.toggle('compact',!!(x&&['choice','theory','look','rotate','vertex','edge','skew','number'].includes(x.type))||lesson.finished);
   $('btn-demo').hidden=!(busy&&x&&x.type==='demo');
-  $('btn-skip').hidden=!(busy&&kind==='test');
-  $('btn-step').hidden=kind==='test';$('btn-share').hidden=$('btn-guess').hidden=true;
+  $('btn-skip').hidden=!(busy&&(kind==='test'||kind==='exam'&&x&&x.type!=='choice'));
+  $('btn-skip').textContent=kind==='exam'?'Пропустить':'Не знаю';
+  $('btn-step').hidden=kind==='test'||kind==='exam';$('btn-share').hidden=$('btn-guess').hidden=true;
+  if($('btn-justify'))$('btn-justify').hidden=true;
   $('btn-next').hidden=!(lesson.finished&&kind==='lesson'&&!lesson.intro);
   $('btn-next').textContent=lesson.i<LESSONS.length-1?'Продолжить':'К практике';$('btn-next').classList.toggle('go',!!lesson.finished);
-  $('done').hidden=!(lesson.finished&&kind!=='test');
-  if(lesson.finished&&kind!=='test'){$('done-title').textContent=kind==='review'?'Повторение закончено':'Урок пройден!';$('done-text').textContent=kind==='review'?'Темы вернутся по расписанию.':d.outro;}
+  $('done').hidden=!(lesson.finished&&(kind==='lesson'||kind==='review'));
+  if(lesson.finished&&(kind==='lesson'||kind==='review')){$('done-title').textContent=kind==='review'?'Повторение закончено':'Урок пройден!';$('done-text').textContent=kind==='review'?'Темы вернутся по расписанию.':d.outro;}
   $('log').innerHTML=st.log.map(t=>`<li>${esc(t)}</li>`).join('');
   $('log-wrap').hidden=!st.log.length;
 }
@@ -1123,7 +1130,7 @@ function drawScene(){
     const F=S.faces[wf].pts;
     ctx.globalAlpha=0.10+0.06*pl;poly(F,C.accent);ctx.globalAlpha=1;}
   const inWF=ei=>S.edges[ei].faces.includes(wf);
-  if(showSec&&!secShown){secShown=true;secBorn=now;if(secLesson&&MOTION&&!document.body.classList.contains('demo-mode')){cutStart=now+DUR_SEC+250;liftStart=cutStart+CUT_END+1200;}}
+  if(showSec&&!secShown){secShown=true;secBorn=now;if(secLesson&&MOTION&&!document.body.classList.contains('demo-mode')&&!(lesson&&(lesson.def.exam||lesson.def.justifyRun))){cutStart=now+DUR_SEC+250;liftStart=cutStart+CUT_END+1200;}}
   // the cut and the lift are planned ahead: keep the frames coming while they wait, or the drawing falls asleep until the next touch
   if(MOTION&&(now<cutStart+CUT_END+100||(now>cutStart&&now<liftStart+2600)))animating=true;
   if(!showSec)secShown=false;
@@ -1446,6 +1453,7 @@ function checkNumber(raw){
   const x=curStep();if(!x||x.type!=='number')return;
   const v=parseAnswer(raw),want=x.value!=null?x.value:sectionValue(st,x);
   if(isNaN(v)){setFeedback('err','Не получилось прочитать ответ. Пиши, например: 4,5√3, 9√3/2 или 7,79.');return renderAll();}
+  if(lesson.def.exam){lesson.examAnswer=v;return advanceStep(Math.abs(v-want)<=Math.max(0.015*Math.abs(want),0.01));}
   if(Math.abs(v-want)<=Math.max(0.015*Math.abs(want),0.01)){lessonCheck('number');return;}
   stepHelp=true;(lesson.tried=lesson.tried||[]).push(v);
   if(lesson.tried.length>=3&&lesson.def.steps[lesson.step+1]&&lesson.def.steps[lesson.step+1].title==='Решение'){
@@ -1475,7 +1483,7 @@ function renderSlide(x){
 }
 $('slide-next').onclick=()=>lessonCheck('continue');
 $('btn-continue').onclick=()=>{if(lesson&&lesson.answered)return advanceStep(true);lessonCheck('continue');};
-$('btn-skip').onclick=()=>{if(lesson&&lesson.placement&&!lesson.finished)advanceStep(false);};
+$('btn-skip').onclick=()=>{if(lesson&&(lesson.placement||lesson.def.exam)&&!lesson.finished)advanceStep(false);};
 $('btn-cond').onclick=()=>{const c=$('cond');c.hidden=!c.hidden;$('btn-cond').setAttribute('aria-expanded',!c.hidden);};
 document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{mode=b.dataset.mode;store.set('sech-mode',mode);if(hwRun)hwNote('mode');setFeedback('',mode==='guide'?'Режим по шагам: на каждом шаге — одна подсказка-цель.':'Свободный режим: строй как хочешь, проверка автоматическая.');renderAll();});
 const menu=$('menu');
@@ -1646,6 +1654,13 @@ function enterStep(){
     if(!given)given=(x.given||lesson.def.given).map(g=>givenOf(SOLIDS[solid],g));
     solidKey=solid;loadTask(given);lesson.secDone=false;
   }
+  // «обоснуй построение» (js/justify.js): вопросы о каждой прямой и точке, которые сейчас на чертеже
+  if(x.type==='justify'){
+    const qs=typeof JUSTIFY!=='undefined'&&st&&isSolved(st)?JUSTIFY.steps(st):[];
+    lesson.def.steps.splice(lesson.step,1,...qs);
+    if(!qs.length)return lesson.step>=lesson.def.steps.length?finishLesson():enterStep();
+    hintHL=resolveHL(lesson.def.steps[lesson.step].hl);recompute();return;
+  }
   // a computed task (js/calc.js): new numbers every time, the worked solution follows as a slide
   if(x.calc&&typeof CALC!=='undefined'){
     const names=[].concat(x.calc);let g=null;
@@ -1683,6 +1698,7 @@ function lessonCheck(ev,data){
 function advanceStep(passed){
   const x=curStep();
   if(lesson.placement)lesson.results.push({level:x.level,ok:passed&&!stepHelp});
+  if(lesson.def.exam||lesson.def.justifyRun)lesson.results.push({type:x.type,ok:passed&&!stepHelp,x});
   if(lesson.def.quiz)lesson.results.push({level:x.level,ok:!!(lesson.answered&&lesson.answered.ok)});
   lesson.answered=null;
   if(lesson.review&&x.reviewOf!=null){scheduleReview(x.reviewOf,passed&&!stepHelp);lesson.results.push(passed&&!stepHelp);}
@@ -1705,6 +1721,8 @@ function advanceStep(passed){
 }
 function finishLesson(){
   lesson.finished=true;solved=true;expected=null;sfx('chord');
+  if(lesson.def.exam)return finishExam();
+  if(lesson.def.justifyRun)return finishJustify();
   // the try-out of the welcome: a short celebration, then the story goes on
   if(lesson.intro){const tok=lesson;lesson.secDone=true;recompute();renderAll();haptic('done');
     setTimeout(()=>{if(lesson!==tok)return;showCard({stamp:'Получилось',count:'Твоё первое сечение',title:'Это треугольник KLM',
@@ -1810,7 +1828,7 @@ function startReview(){
 }
 function handleChoice(k){
   const x=curStep();if(!x||x.type!=='choice')return;
-  if(lesson.placement)return advanceStep(k===x.correct);
+  if(lesson.placement||lesson.def.exam)return advanceStep(k===x.correct);
   if(lesson.def.quiz){
     if(lesson.answered)return;
     const ok=k===x.correct;lesson.answered={k,ok};
@@ -1862,7 +1880,7 @@ const nextLessonLevel=()=>{const d=lessonsDone(),n=LESSONS.findIndex((_,i)=>!d.i
 function renderLearn(){
   {const ex=store.get('sech-aim','')==='exam',c=$('exam-card');c.hidden=!ex;
    if(ex){const d=examDays();$('exam-days').textContent=d>0?`До ЕГЭ около ${d} ${daysWord(d)}`:'ЕГЭ уже идёт — удачи!';
-    $('exam-go').onclick=()=>{level=2;store.set('sech-level',2);stage=4;store.set('sech-stage',4);bankSolid='any';store.set('sech-bsolid','any');goPractice();newTask();renderAll();};}}
+    $('exam-go').onclick=()=>startExam();}}
   const done=lessonsDone(),next=LESSONS.findIndex((_,i)=>!done.includes(i)),testDone=store.get('sech-test-done','')==='1';
   const total=LESSONS.length,pct=Math.round(100*done.length/total),mins=LESSONS.reduce((m,l)=>m+lessonMinutes(l),0);
   const fresh=!done.length,hrs=String(Math.round(mins/60*2)/2).replace('.',',');
@@ -2088,7 +2106,7 @@ function renderWalkPanel(){
   const n=walk.solvable?walk.acts.length:0,k=walk.k,a=k>0?walk.acts[k-1]:null;
   const plane=st.given.map(g=>fmt(g.name)).join('');
   $('goal-choices').hidden=true;renderSlide(null);
-  ['btn-hint','btn-undo','btn-demo','btn-continue','btn-skip','btn-next','btn-step','btn-answer','btn-exit','btn-share','btn-guess'].forEach(id=>$(id).hidden=true);
+  ['btn-hint','btn-undo','btn-demo','btn-continue','btn-skip','btn-next','btn-step','btn-answer','btn-exit','btn-share','btn-guess','btn-justify'].forEach(id=>$(id).hidden=true);
   $('btn-wprev').hidden=!walk.solvable||k<=0;$('btn-wedit').hidden=false;
   // три кнопки в ряд на телефоне: длинная подпись переносилась на две строки
   $('btn-wedit').textContent=$('btn-wprev').hidden?'Изменить условие':'К условию';$('btn-wedit').title='Изменить условие';$('btn-wnext').hidden=false;
@@ -2952,6 +2970,60 @@ window.SECH_TRY=onDone=>{
   const watch=setInterval(()=>{if(lesson!==run||run.finished){clearInterval(watch);return;}
     try{if(run.step>=1&&!run.pending&&st&&isSolved(st)&&!sideMissing()){if(++seen>=2){clearInterval(watch);run.step=run.def.steps.length-1;advanceStep(true);}}else seen=0;}catch(e){clearInterval(watch);}},400);
 };
+// ---------- пункт а задания 14: обоснование и режим ЕГЭ (вопросы — js/justify.js) ----------
+let examTimer=null;
+const examClock=()=>{const s=Math.max(0,Math.round((Date.now()-(lesson&&lesson.examStart||Date.now()))/1000));return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;};
+// отношение для ответа: 1,5 → «3 : 2»
+function ratioWords(v){for(let q=1;q<=60;q++){const p=v*q;if(Math.abs(p-Math.round(p))<1e-6)return `${Math.round(p)} : ${q}`;}return String(Math.round(v*1000)/1000).replace('.',',');}
+// задача практики решена: обоснуй каждый шаг своего построения
+function startJustify(){
+  if(!st||!isSolved(st)||lesson||typeof JUSTIFY==='undefined')return;
+  const saved=cloneState(st);saved.fitRad=st.fitRad;
+  const def={title:'Обоснование построения',solid:solidKey,given:st.given,justifyRun:true,steps:[{type:'justify'}]};
+  redoOn=null;redoRun=false;hwOff();walk=null;
+  lesson={i:-1,def,step:0,finished:false,secDone:true,results:[]};
+  // the solid stays whole: the construction is what the questions are about
+  setView0();st=saved;setFeedback('','');enterStep();showView('train');renderAll();
+}
+function finishJustify(){
+  const R=lesson.results,ok=R.filter(r=>r.ok).length,n=R.length;
+  renderAll();
+  showCard({stamp:ok===n?'Обосновано':'',count:`Обоснование: с первой попытки ${ok} из ${n}`,title:ok===n?'Пункт а — на балл':'Почти: проверь записи ниже',
+    paras:['Так этот пункт записывают в решении:',...R.map((r,k)=>`${k+1}. ${r.x.phrase}.`)],
+    go:'Следующая задача',onGo:()=>{lesson=null;goPractice();newTask();renderAll();},alt:'Закрыть',onAlt:()=>{}});
+}
+// режим ЕГЭ: а) построй и обоснуй, б) отношение, в котором сечение делит ребро. Таймер, без подсказок
+function startExam(){
+  const e=typeof JUSTIFY!=='undefined'&&JUSTIFY.exam();if(!e)return goPractice();
+  const nm=e.given.map(g=>g.name).join('');
+  const def={title:'Задание 14 · режим ЕГЭ',solid:e.solid,given:e.given,exam:true,steps:[
+    {type:'solve',free:true,text:`а) Построй сечение плоскостью ${nm}`,ok:'Сечение построено.'},
+    {type:'justify'},
+    {type:'number',value:e.value,text:'б) Найди отношение',label:`б) В каком отношении плоскость ${nm} делит ребро ${fmt(e.edge)}, считая от точки ${fmt(e.from)}?`}]};
+  clearInterval(examTimer);
+  beginRun({i:-1,def,step:0,finished:false,secDone:false,results:[]},def.given,location.hash||'#train');
+  const S=st.solid,conds=st.given.map(g=>`${g.name} ${ratioText(g)}`);
+  showCard({count:'Режим ЕГЭ · задание 14',title:fmt(S.def.title),
+    paras:[`Точки: ${conds.join('; ')}.`,`а) Постройте сечение плоскостью ${nm} и обоснуйте построение. б) В каком отношении плоскость ${nm} делит ребро ${fmt(e.edge)}, считая от точки ${fmt(e.from)}?`,
+      'Как на экзамене: подсказок и «шага за меня» нет, ответ — с одной попытки. Пункт а — 1 балл (построение и обоснование), пункт б — 2 балла.'],
+    go:'Начать',onGo:()=>{lesson.examStart=Date.now();clearInterval(examTimer);examTimer=setInterval(()=>{const c=$('exam-clock');if(!lesson||!lesson.def.exam||lesson.finished){clearInterval(examTimer);return;}if(c)c.textContent=examClock();else renderAll();},1000);renderAll();},
+    alt:'Назад',onAlt:goPractice});
+}
+function finishExam(){
+  clearInterval(examTimer);
+  const R=lesson.results,built=R.some(r=>r.type==='solve'&&r.ok),js=R.filter(r=>r.x&&r.x.justify),jOk=js.filter(r=>r.ok).length,num=R.find(r=>r.type==='number');
+  const a=built&&js.length&&jOk===js.length?1:0,b=num&&num.ok?2:0,nx=lesson.def.steps.find(x=>x.type==='number');
+  const secs=Math.round((Date.now()-(lesson.examStart||Date.now()))/1000),time=`${Math.floor(secs/60)} мин ${secs%60} с`;
+  const wrong=js.filter(r=>!r.ok).map(r=>`• ${r.x.phrase}.`);
+  renderAll();
+  showCard({stamp:a+b===3?'3 балла':'',count:`Режим ЕГЭ · время ${time}`,title:`${a+b} из 3 баллов`,
+    paras:[`а) Построение: ${built?'верно':'не построено'}. Обоснование: ${js.length?`${jOk} из ${js.length} шагов верно`:'не проверялось'}. ${a?'+1 балл.':'0 баллов: нужно и построить, и обосновать каждый шаг.'}`,
+      `б) ${b?'Ответ верный: +2 балла.':`Ответ неверный: 0 баллов.${lesson.examAnswer!=null?` Твой ответ: ${ratioWords(lesson.examAnswer)}.`:''}`} Правильный ответ: ${ratioWords(nx.value)}.`,
+      ...(wrong.length?['Как надо было обосновать:',...wrong]:[])],
+    go:'Ещё задача',onGo:startExam,alt:'К практике',onAlt:goPractice});
+}
+$('btn-justify').onclick=startJustify;
+{const b=$('exam-start');if(b)b.onclick=()=>{$('menu').hidden=true;startExam();};}
 // first visit: the short story of the site, then the three questions
 if(typeof WELCOME!=='undefined'&&(new URLSearchParams(location.search).get('intro')==='w'||(firstVisit&&WELCOME.should())))WELCOME.show(()=>{if(firstVisit){showOnb(0);const o=$('onb');o.classList.remove('soft');void o.offsetWidth;o.classList.add('soft');setTimeout(()=>o.classList.remove('soft'),900);}});
 else if(firstVisit)showOnb(0);

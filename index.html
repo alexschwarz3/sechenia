@@ -46,7 +46,7 @@
 <link rel="apple-touch-startup-image" href="icons/splash/dark-640x1136.png" media="(device-width: 320px) and (device-height: 568px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: dark)">
 <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
-<link rel="stylesheet" href="css/style.css?v=169">
+<link rel="stylesheet" href="css/style.css?v=170">
 </head>
 <body>
 <div class="onb" id="onb" hidden role="dialog" aria-modal="true" aria-labelledby="onb-title">
@@ -120,6 +120,7 @@
     <div><h3>Ступень</h3><p class="stage-intro">Задачи разложены по сложности: каждая ступень — один приём построения. Иди сверху вниз. Справа — сколько задач ступени ты уже решил.</p><div class="stage-list" id="stage-list"></div></div>
     <div><h3>Готовые задачи</h3><div class="chips">
       <button class="chip" data-preset="theory">Пример из теории</button>
+      <button class="chip" id="exam-start">Режим ЕГЭ: задание 14</button>
     </div></div>
     <button class="btn primary" id="btn-new">Следующая задача</button>
   </div>
@@ -149,7 +150,7 @@
   <div class="exam-card" id="exam-card" hidden>
     <span class="exam-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></span>
     <div class="exam-body"><b id="exam-days"></b><small>Профильная математика. Сечения нужны в задаче по стереометрии.</small></div>
-    <button class="btn" id="exam-go">Задача уровня ЕГЭ</button>
+    <button class="btn" id="exam-go">Режим ЕГЭ</button>
   </div>
 
   <div class="review-box redo-box" id="learn-redo" hidden>
@@ -229,6 +230,7 @@
         <button class="btn" id="btn-skip" hidden>Не знаю</button>
         <button class="btn primary" id="btn-next" hidden>Следующая задача</button>
         <button class="btn share-btn" id="btn-share" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3.5M7.5 8L12 3.5 16.5 8"/><path d="M8 11H6.5A1.5 1.5 0 0 0 5 12.5v7A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5v-7a1.5 1.5 0 0 0-1.5-1.5H16"/></svg>Поделиться</button>
+        <button class="btn" id="btn-justify" hidden>Обосновать построение</button>
         <button class="btn" id="btn-cut" hidden>Разрезать<span class="cut-more"> ещё раз</span></button>
         <div class="more-wrap">
           <button class="btn" id="btn-more" aria-expanded="false" aria-controls="more-menu" data-caret>Ещё</button>
@@ -456,21 +458,22 @@
 </section>
 </main>
 
-<script src="js/lessons.js?v=169"></script>
-<script src="js/drills.js?v=169"></script>
-<script src="js/bank.js?v=169"></script>
-<script src="js/core.js?v=169"></script>
-<script src="js/calc.js?v=169"></script>
-<script src="js/look.js?v=169"></script>
-<script src="js/mathtext.js?v=169"></script>
-<script src="js/welcome3d.js?v=169"></script>
-<script src="js/welcome.js?v=169"></script>
-<script src="js/city.js?v=169"></script>
-<script src="js/parse.js?v=169"></script>
-<script src="js/homework.js?v=169"></script>
-<script src="js/ocr.js?v=169"></script>
-<script src="js/app.js?v=169"></script>
-<script src="js/pwa.js?v=169"></script>
+<script src="js/lessons.js?v=170"></script>
+<script src="js/drills.js?v=170"></script>
+<script src="js/bank.js?v=170"></script>
+<script src="js/core.js?v=170"></script>
+<script src="js/calc.js?v=170"></script>
+<script src="js/justify.js?v=170"></script>
+<script src="js/look.js?v=170"></script>
+<script src="js/mathtext.js?v=170"></script>
+<script src="js/welcome3d.js?v=170"></script>
+<script src="js/welcome.js?v=170"></script>
+<script src="js/city.js?v=170"></script>
+<script src="js/parse.js?v=170"></script>
+<script src="js/homework.js?v=170"></script>
+<script src="js/ocr.js?v=170"></script>
+<script src="js/app.js?v=170"></script>
+<script src="js/pwa.js?v=170"></script>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 </body>
 </html>
