@@ -2233,3 +2233,6 @@ a.acc-go[aria-disabled="true"]{opacity:.5;pointer-events:none}
 .acc-m .btn{min-height:34px!important;padding:6px 12px!important;font-size:13px!important}
 .acc-foot{gap:6px!important}
 @media (prefers-reduced-motion: reduce){.acc-wait::before{animation:none}}
+
+/* ===== v184 — регистрация: Google, Telegram и код на почту и на экране «Новый аккаунт» ===== */
+.acc-or-note{margin:-4px 0 0;text-align:center}

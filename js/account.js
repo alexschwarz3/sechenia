@@ -181,7 +181,8 @@ const SECH_ACC = (() => {
       ${c.mail ? field('acc-email', 'Почта — по желанию', 'type="email" autocomplete="email" inputmode="email" placeholder="name@mail.ru"', 'Нужна, чтобы восстановить пароль. Без почты забытый пароль не вернуть — придётся заводить новый аккаунт.') : '<p class="acc-warn">Запиши пароль: восстановить его без почты нельзя.</p>'}
       ${CONSENT()}
       <button class="btn primary acc-go" id="acc-reg" value="">Создать аккаунт</button>
-      <div class="acc-row"><button class="textbtn" data-go="main" value="">У меня уже есть аккаунт</button></div>`, msg);
+      <div class="acc-row"><button class="textbtn" data-go="main" value="">У меня уже есть аккаунт</button></div>
+      ${others.length ? `<p class="acc-or"><span>или без пароля</span></p><div class="acc-oauth">${others.join('')}</div><p class="acc-hint acc-or-note">Первый вход любым из этих способов сам создаёт аккаунт.</p>` : ''}`, msg);
     else if (step === 'mail' || step === 'reset' || step === 'link') h = box(ic('mail'), step === 'reset' ? 'Забыл пароль' : step === 'link' ? 'Привязать почту' : 'Код на почту',
       step === 'reset' ? 'Пришлём код на почту, привязанную к аккаунту. Войдёшь по коду — и сразу задашь новый пароль.' : step === 'link' ? 'Пришлём код — после этого входить можно будет и по почте, а пароль — восстановить.' : 'Без пароля: пришлём код, входишь по нему.', `
       ${field('acc-email', 'Почта', `type="email" autocomplete="email" inputmode="email" placeholder="name@mail.ru" value="${esc(email)}"`)}
