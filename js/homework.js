@@ -1,10 +1,24 @@
 // Задания учителя по ссылке (без сервера): набор задач и результат ученика целиком лежат в адресе.
 // #hw=<код>   — набор от учителя: название и задачи
 // #hwr=<код>  — результат ученика: имя, набор и как решена каждая задача
+// Помощь ученику (учитель выбирает): подсказки, «шаг за меня», «показать ответ», режим. Всё включено = как в старых ссылках;
+// если что-то выключено, ссылка получает версию 2 — старый сайт не откроет её молча с подсказками, а попросит обновиться.
 // Код = base64url(JSON) + «.» + 4 знака проверки (обрезанную в мессенджере ссылку видно сразу).
 // Задача хранится так же, как форма «Проверить и поправить»: фигура, буквы вершин, три точки.
 const HW=(()=>{
-  const VER=1,MAX_TASKS=10;
+  const VER=2,MAX_TASKS=10;
+  const OPTS0={hints:true,auto:true,answer:true,mode:'any'};
+  // настройки в ссылке: 0 = всё как обычно, иначе строка: h — без подсказок, a — без «шага за меня», r — без ответа, g|f — только этот режим
+  function packOpts(o){
+    o=normOpts(o);let k='';if(!o.hints)k+='h';if(!o.auto)k+='a';if(!o.answer)k+='r';if(o.mode!=='any')k+=o.mode==='guide'?'g':'f';
+    return k;
+  }
+  function unpackOpts(k){
+    if(k==null||k===0||k==='')return {...OPTS0};
+    if(typeof k!=='string'||!/^[hargf]*$/.test(k))return null;
+    return {hints:!k.includes('h'),auto:!k.includes('a'),answer:!k.includes('r'),mode:k.includes('g')?'guide':k.includes('f')?'free':'any'};
+  }
+  function normOpts(o){o=o||{};return {hints:o.hints!==false,auto:o.auto!==false,answer:o.answer!==false,mode:o.mode==='guide'||o.mode==='free'?o.mode:'any'};}
   const enc=typeof TextEncoder!=='undefined'?new TextEncoder():null,dec=typeof TextDecoder!=='undefined'?new TextDecoder():null;
   function b64(str){
     if(typeof Buffer!=='undefined'&&!enc)return Buffer.from(str,'utf8').toString('base64url');
@@ -53,7 +67,9 @@ const HW=(()=>{
   const clip=(s,n)=>String(s||'').replace(/\s+/g,' ').trim().slice(0,n);
   // ---- набор ----
   function encodeSet(set,defLabelsOf){
-    return pack(['S',VER,clip(set.title,80),set.tasks.slice(0,MAX_TASKS).map(t=>packTask(t,defLabelsOf(t.solid)))]);
+    const k=packOpts(set.opts),d=['S',k?2:1,clip(set.title,80),set.tasks.slice(0,MAX_TASKS).map(t=>packTask(t,defLabelsOf(t.solid)))];
+    if(k)d.push(k);
+    return pack(d);
   }
   function readTasks(arr,defLabelsOf){
     if(!Array.isArray(arr)||!arr.length||arr.length>MAX_TASKS)return null;
@@ -65,27 +81,29 @@ const HW=(()=>{
     const d=u.data;
     if(!Array.isArray(d)||d[0]!=='S')return {error:'broken'};
     if(d[1]>VER)return {error:'new'};
-    const tasks=readTasks(d[3],defLabelsOf);if(!tasks)return {error:'broken'};
-    return {set:{title:clip(d[2],80),tasks}};
+    const tasks=readTasks(d[3],defLabelsOf),opts=unpackOpts(d[4]);if(!tasks||!opts)return {error:'broken'};
+    return {set:{title:clip(d[2],80),tasks,opts}};
   }
   // ---- результат: по каждой задаче [итог 0 не решена · 1 решена · 2 смотрел ответ, режим g|f, секунды, ошибки, подсказки, шаги, шаги «за меня»] ----
   function encodeResult(r,defLabelsOf){
-    return pack(['R',VER,clip(r.name,40),clip(r.title,80),r.tasks.map(t=>packTask(t,defLabelsOf(t.solid))),
-      r.res.map(x=>[x.status|0,x.mode==='free'?'f':'g',Math.round(x.sec||0),x.err|0,x.hints|0,x.steps|0,x.auto|0]),Math.round((r.at||Date.now())/1000)]);
+    const k=packOpts(r.opts),d=['R',k?2:1,clip(r.name,40),clip(r.title,80),r.tasks.map(t=>packTask(t,defLabelsOf(t.solid))),
+      r.res.map(x=>[x.status|0,x.mode==='free'?'f':'g',Math.round(x.sec||0),x.err|0,x.hints|0,x.steps|0,x.auto|0]),Math.round((r.at||Date.now())/1000)];
+    if(k)d.push(k);
+    return pack(d);
   }
   function decodeResult(code,defLabelsOf){
     const u=unpack(code);if(u.error)return u;
     const d=u.data;
     if(!Array.isArray(d)||d[0]!=='R')return {error:'broken'};
     if(d[1]>VER)return {error:'new'};
-    const tasks=readTasks(d[4],defLabelsOf);
-    if(!tasks||!Array.isArray(d[5])||d[5].length!==tasks.length)return {error:'broken'};
+    const tasks=readTasks(d[4],defLabelsOf),opts=unpackOpts(d[7]);
+    if(!tasks||!opts||!Array.isArray(d[5])||d[5].length!==tasks.length)return {error:'broken'};
     const res=d[5].map(x=>Array.isArray(x)?{status:[0,1,2].includes(x[0])?x[0]:0,mode:x[1]==='f'?'free':'guide',sec:Math.max(0,+x[2]||0),err:Math.max(0,x[3]|0),hints:Math.max(0,x[4]|0),steps:Math.max(0,x[5]|0),auto:Math.max(0,x[6]|0)}:null);
     if(res.some(x=>!x))return {error:'broken'};
-    return {result:{name:clip(d[2],40),title:clip(d[3],80),tasks,res,at:(+d[6]||0)*1000}};
+    return {result:{name:clip(d[2],40),title:clip(d[3],80),tasks,res,at:(+d[6]||0)*1000,opts}};
   }
   // одинаковые задачи в наборе не нужны
   const taskKey=t=>JSON.stringify(packTask(t,null));
-  return {encodeSet,decodeSet,encodeResult,decodeResult,taskKey,MAX_TASKS,check};
+  return {normOpts,OPTS0,encodeSet,decodeSet,encodeResult,decodeResult,taskKey,MAX_TASKS,check};
 })();
 if(typeof module!=='undefined')module.exports=HW;

@@ -2093,3 +2093,17 @@ body.in-sandbox .sbx-bar{display:flex;flex-direction:column;gap:10px;flex:none;o
 .home-tile.sbx-tile .ic{margin:0}
 .home-tile.sbx-tile>span{display:flex;flex-direction:column;gap:2px}
 @media (min-width:761px){.learn .home-tile.sbx-tile{max-width:640px}}
+
+/* ===== v172 — задания учителя: какая помощь будет у ученика (подсказки, «шаг за меня», ответ, режим) ===== */
+.hw-nums{grid-template-columns:repeat(auto-fit,minmax(0,1fr))}
+.hw-help{display:flex;flex-direction:column}
+.hw-help .hw-list-h{margin-bottom:8px}
+.hw-help .set-row{background:var(--panel);cursor:pointer}
+.hw-help .set-row:first-of-type{border-radius:14px 14px 0 0!important}
+.hw-help .set-row:last-child{border-radius:0 0 14px 14px!important}
+.hw-help .set-row b{font-size:15px;font-weight:600;color:var(--ink)}
+.hw-mode-row{flex-wrap:wrap;cursor:default!important}
+.hw-mode-row>span{flex:1 1 200px}
+.hw-mode-row .seg{flex:none}
+.hw-rule{display:flex;align-items:flex-start;gap:8px;margin:4px 0 0;padding:10px 12px;border-radius:12px;background:var(--panel);color:var(--ink);font-size:14px;line-height:1.4;max-width:62ch}
+.hw-rule .ic{width:18px;height:18px;flex:none;margin-top:1px;color:var(--accent)}

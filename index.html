@@ -46,7 +46,7 @@
 <link rel="apple-touch-startup-image" href="icons/splash/dark-640x1136.png" media="(device-width: 320px) and (device-height: 568px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: dark)">
 <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
-<link rel="stylesheet" href="css/style.css?v=171">
+<link rel="stylesheet" href="css/style.css?v=172">
 </head>
 <body>
 <div class="onb" id="onb" hidden role="dialog" aria-modal="true" aria-labelledby="onb-title">
@@ -338,6 +338,14 @@
   <!-- задание для класса: конструктор учителя поверх обычного «Разбора» -->
   <div class="hw-build" id="hw-build" hidden>
     <label class="hw-field"><span>Название</span><input id="hw-title" maxlength="80" autocomplete="off" placeholder="Например: Сечения куба, 10 «Б»"></label>
+    <div class="hw-help" role="group" aria-labelledby="hw-help-h">
+      <div class="hw-list-h"><b id="hw-help-h">Помощь ученику</b><small id="hw-help-sum"></small></div>
+      <label class="set-row"><span><b>Подсказки</b><small>Кнопка «Подсказка»: что строить дальше и почему.</small></span><input type="checkbox" id="hw-o-hints" checked></label>
+      <label class="set-row"><span><b>Шаг за меня</b><small>Сайт сам делает очередной шаг построения.</small></span><input type="checkbox" id="hw-o-auto" checked></label>
+      <label class="set-row"><span><b>Показать ответ</b><small>Готовое сечение сразу. Задача засчитается как «смотрел ответ».</small></span><input type="checkbox" id="hw-o-answer" checked></label>
+      <div class="set-row hw-mode-row"><span><b>Режим</b><small>«По шагам» — ученик видит цель каждого шага, «Сам» — строит без неё.</small></span>
+        <div class="seg" role="group" aria-label="Режим для ученика" id="hw-o-mode"><button type="button" data-hwmode="any">На выбор</button><button type="button" data-hwmode="guide">По шагам</button><button type="button" data-hwmode="free">Сам</button></div></div>
+    </div>
     <div class="hw-list-h"><b>Задачи</b><small id="hw-count"></small></div>
     <ul class="hw-tasks" id="hw-tasks"></ul>
     <div class="hw-link" id="hw-link" hidden>
@@ -472,22 +480,22 @@
 </section>
 </main>
 
-<script src="js/lessons.js?v=171"></script>
-<script src="js/drills.js?v=171"></script>
-<script src="js/bank.js?v=171"></script>
-<script src="js/core.js?v=171"></script>
-<script src="js/calc.js?v=171"></script>
-<script src="js/justify.js?v=171"></script>
-<script src="js/look.js?v=171"></script>
-<script src="js/mathtext.js?v=171"></script>
-<script src="js/welcome3d.js?v=171"></script>
-<script src="js/welcome.js?v=171"></script>
-<script src="js/city.js?v=171"></script>
-<script src="js/parse.js?v=171"></script>
-<script src="js/homework.js?v=171"></script>
-<script src="js/ocr.js?v=171"></script>
-<script src="js/app.js?v=171"></script>
-<script src="js/pwa.js?v=171"></script>
+<script src="js/lessons.js?v=172"></script>
+<script src="js/drills.js?v=172"></script>
+<script src="js/bank.js?v=172"></script>
+<script src="js/core.js?v=172"></script>
+<script src="js/calc.js?v=172"></script>
+<script src="js/justify.js?v=172"></script>
+<script src="js/look.js?v=172"></script>
+<script src="js/mathtext.js?v=172"></script>
+<script src="js/welcome3d.js?v=172"></script>
+<script src="js/welcome.js?v=172"></script>
+<script src="js/city.js?v=172"></script>
+<script src="js/parse.js?v=172"></script>
+<script src="js/homework.js?v=172"></script>
+<script src="js/ocr.js?v=172"></script>
+<script src="js/app.js?v=172"></script>
+<script src="js/pwa.js?v=172"></script>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 </body>
 </html>

@@ -39,5 +39,22 @@ ok(rb&&rb.name==='Маша К.'&&rb.title===set.title,'имя и названи�
 ok(rb&&rb.res[0].mode==='free'&&rb.res[0].sec===184&&rb.res[0].err===2&&rb.res[1].status===2&&rb.res[1].hints===3&&rb.res[1].auto===4&&rb.res[0].auto===0,'итоги задач');
 ok(rb&&rb.at===r.at,'время отправки');
 ok(rc.length<500,'результат — короткий код: '+rc.length);
+// помощь ученику: настройки учителя в ссылке
+const raw=c=>JSON.parse(Buffer.from(c.split('.')[0],'base64url').toString('utf8'));
+ok(raw(code)[1]===1&&raw(code).length===4,'без настроек ссылка как раньше (версия 1, без лишнего поля)');
+ok(JSON.stringify(back.set.opts)===JSON.stringify(HW.OPTS0),'старая ссылка — вся помощь включена');
+ok(raw(HW.encodeSet({...set,opts:HW.OPTS0},defLabelsOf))[1]===1,'всё включено — тоже версия 1');
+const strict={hints:false,auto:false,answer:true,mode:'free'};
+const sc=HW.encodeSet({...set,opts:strict},defLabelsOf),sb=HW.decodeSet(sc,defLabelsOf);
+ok(raw(sc)[1]===2,'с настройками — версия 2: старый сайт попросит обновиться, а не откроет с подсказками');
+ok(sb.set&&JSON.stringify(sb.set.opts)===JSON.stringify(strict),'настройки вернулись: '+JSON.stringify(sb.set&&sb.set.opts));
+ok(sc.length<=code.length+8,'настройки почти не удлиняют ссылку');
+const only=HW.decodeSet(HW.encodeSet({...set,opts:{mode:'guide'}},defLabelsOf),defLabelsOf).set;
+ok(only&&only.opts.hints&&only.opts.auto&&only.opts.answer&&only.opts.mode==='guide','только режим «по шагам»');
+const badOpts=b64(JSON.stringify(['S',2,'x',raw(code)[3],'hz']));
+ok(HW.decodeSet(badOpts+'.'+HW.check(badOpts),defLabelsOf).error==='broken','непонятные настройки — «сломана»');
+ok(HW.decodeResult(rc,defLabelsOf).result.opts.hints===true,'старый итог — помощь была');
+const rs=HW.decodeResult(HW.encodeResult({...r,opts:strict},defLabelsOf),defLabelsOf).result;
+ok(rs&&JSON.stringify(rs.opts)===JSON.stringify(strict)&&rs.res[0].sec===184,'итог помнит настройки учителя');
 console.log(fail?`${fail} FAIL`:'homework: all ok');
 process.exit(fail?1:0);
