@@ -2244,3 +2244,21 @@ a.acc-go[aria-disabled="true"]{opacity:.5;pointer-events:none}
 .home-acc.in{padding:0;width:36px;background:var(--panel);color:var(--ink)}
 .home-acc:active{transform:scale(.96)}
 @media (prefers-reduced-motion:reduce){.home-acc:active{transform:none}}
+
+/* ===== v188: логотип ведёт на главную; три вопроса при первом входе — вид для компьютера ===== */
+a.logo{color:inherit;text-decoration:none;cursor:pointer;border-radius:12px}
+a.logo:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+@media (min-width:900px) and (min-height:560px){
+  .onb{display:flex;padding:32px}
+  .onb-in{width:min(860px,100%);max-width:none;min-height:0;margin:auto;padding:28px 36px 32px;background:var(--panel);border-radius:28px;gap:10px}
+  .onb-top{margin-bottom:22px}
+  .onb-title{font-size:34px}
+  .onb-sub{margin-bottom:18px;font-size:16px}
+  .onb-opts{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  .onb .onb-opt{flex-direction:column;align-items:flex-start;gap:14px;padding:20px;background:var(--bg)!important;min-height:170px}
+  .onb .onb-opt[aria-pressed="true"]{background:var(--panel)!important}
+  .onb-opt:not([aria-pressed="true"]):hover{box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--accent) 35%,transparent)!important}
+  .onb-opt b{font-size:18px}
+  .onb-ic{background:var(--panel)}
+  .onb-go{margin-top:22px;align-self:flex-end;min-width:240px;padding:0 28px}
+}

@@ -3162,6 +3162,8 @@ function route(){
   goPractice();
 }
 $('tab-learn').onclick=()=>{location.hash='learn';};
+// логотип в шапке — тоже путь на главную (как «Главная» в меню); уже на главной — плавно наверх
+$('logo-home').onclick=e=>{e.preventDefault();if(location.hash==='#learn'||location.hash===''&&!$('view-learn').hidden)scrollTo({top:0,behavior:MOTION?'smooth':'auto'});else location.hash='learn';};
 $('tab-train').onclick=goPractice;
 // шпаргалка «Правила» — поверх задачи или урока, без отдельной вкладки
 function openRules(){const r=$('view-theory');r.hidden=false;r.scrollTop=0;$('rules-close').focus();}
