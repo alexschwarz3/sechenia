@@ -17,6 +17,19 @@ const SECH_ACC = (() => {
   let synced = false;
   try { synced = SYNC.boot(localStorage); } catch (e) {}
 
+  // возврат от Google (?code=…&state=…): адрес чистим сразу, до app.js — иначе app.js по адресу без раздела откроет «Практику»,
+  // а подмена адреса потом не переключит экран (и кнопка «Главная» не сработает: адрес уже #learn)
+  let oauthBack = null;
+  try {
+    const q = new URLSearchParams(location.search);
+    if (q.get('code') && q.get('state')) {
+      oauthBack = { code: q.get('code'), state: q.get('state'), o: JSON.parse(sessionStorage.getItem('sech-oauth') || 'null') };
+      sessionStorage.removeItem('sech-oauth');
+      const back = oauthBack.o && oauthBack.o.back && oauthBack.o.back !== '#' ? oauthBack.o.back : '#learn';
+      history.replaceState(null, '', location.pathname + back);
+    }
+  } catch (e) {}
+
   // ---------- вход ----------
   const ACC = 'sech-acc', REV = 'sech-sync-rev', LAST = 'sech-sync-at', HWQ = 'sech-hw-queue', HWSRV = 'sech-hw-srv';
   let acc = J(lsGet(ACC, ''), null); // {token, id, email, name}
@@ -323,11 +336,8 @@ const SECH_ACC = (() => {
     } catch (e) { say(errText(e)); }
   }
   async function oauthReturn() {
-    const q = new URLSearchParams(location.search), code = q.get('code'), st = q.get('state');
-    if (!code || !st) return;
-    const o = J(sessionStorage.getItem('sech-oauth') || '', null);
-    sessionStorage.removeItem('sech-oauth');
-    history.replaceState(null, '', location.pathname + ((o && o.back) || '#learn'));
+    if (!oauthBack) return;
+    const { code, state: st, o } = oauthBack; oauthBack = null;
     if (!o || o.state !== st) return;
     const linking = on();
     try {
