@@ -10,7 +10,7 @@ onBootstrap((e) => {
   const env = (k) => ($os.getenv(k) || "").trim();
   const s = $app.settings();
   s.meta.appName = "Сечения";
-  s.meta.appURL = env("SITE_URL") || "https://alexschwarz3.github.io/sechenia/";
+  s.meta.appURL = env("SITE_URL") || "https://sechenia.ru/";
   s.meta.senderName = "Сечения";
   s.meta.senderAddress = env("SMTP_FROM") || env("SMTP_USER") || "no-reply@sechenia.ru"; // Яндекс отправляет только от имени самого ящика
   s.meta.hideControls = true;
@@ -60,7 +60,7 @@ onBootstrap((e) => {
       const me = $http.send({ url: api + "/getMe", timeout: 15 });
       if (me.statusCode === 200 && me.json.ok) {
         $app.store().set("tgBot", me.json.result.username);
-        const hook = (env("API_URL") || "https://193-42-126-122.sslip.io") + "/api/sech/tg/hook";
+        const hook = (env("API_URL") || "https://api.sechenia.ru") + "/api/sech/tg/hook";
         const r = $http.send({ url: api + "/setWebhook", method: "POST", headers: { "Content-Type": "application/json" }, timeout: 15,
           body: JSON.stringify({ url: hook, secret_token: S.tgSecret(), allowed_updates: ["message"], drop_pending_updates: true }) });
         console.log("telegram webhook", r.statusCode, hook);
