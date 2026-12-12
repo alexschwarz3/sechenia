@@ -123,6 +123,8 @@ const SECH_ACC = (() => {
   const IC = {
     cloud: '<path d="M7 18.5h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.6 9.1 4.75 4.75 0 0 0 7 18.5z"/><path d="M9.5 13.5l2 2 3.5-3.5"/>',
     user: '<circle cx="12" cy="8.5" r="3.6"/><path d="M4.8 20c.8-3.8 3.6-5.6 7.2-5.6s6.4 1.8 7.2 5.6"/>',
+    // регистрация: человек и плюс — «новый аккаунт», отличается от «Вход»
+    userAdd: '<circle cx="10" cy="8.5" r="3.6"/><path d="M3 20c.8-3.8 3.5-5.6 7-5.6 1.5 0 2.9.3 4 .9"/><path d="M18.5 13.5v6M15.5 16.5h6"/>',
     class: '<path d="M3.5 9.5L12 5l8.5 4.5L12 14z"/><path d="M7 11.5v4.2c1.4 1.3 3 1.9 5 1.9s3.6-.6 5-1.9v-4.2"/><path d="M20.5 9.5v5"/>',
     mail: '<rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><path d="M4 7l8 6 8-6"/>',
     check: '<path d="M5 12.5l4.2 4.2L19 7"/>', eye: '<path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
@@ -173,7 +175,7 @@ const SECH_ACC = (() => {
       <button class="btn primary acc-go" id="acc-pwgo" value="">Войти</button>
       <div class="acc-row"><button class="textbtn" data-go="reg" value="">Создать аккаунт</button>${c.mail ? '<button class="textbtn" data-go="reset" value="">Забыл пароль</button>' : ''}</div>
       ${others.length ? `<p class="acc-or"><span>или</span></p><div class="acc-oauth">${others.join('')}</div>` : ''}`, msg);
-    else if (step === 'reg') h = box(ic('user'), 'Новый аккаунт', 'Без почты и телефона: только логин и пароль.', `
+    else if (step === 'reg') h = box(ic('userAdd'), 'Новый аккаунт', 'Без почты и телефона: только логин и пароль.', `
       ${field('acc-login', 'Логин', 'autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="30" placeholder="например, petya.ivanov"', 'Латинские буквы, цифры, точка, _ и -. От 3 знаков.')}
       ${pwField('acc-pass', 'Пароль', 'От 8 знаков. Не 12345678 и не совпадает с логином.', 'new-password')}
       ${c.mail ? field('acc-email', 'Почта — по желанию', 'type="email" autocomplete="email" inputmode="email" placeholder="name@mail.ru"', 'Нужна, чтобы восстановить пароль. Без почты забытый пароль не вернуть — придётся заводить новый аккаунт.') : '<p class="acc-warn">Запиши пароль: восстановить его без почты нельзя.</p>'}
