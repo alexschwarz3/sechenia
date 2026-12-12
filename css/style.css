@@ -1843,3 +1843,78 @@ html.w-light,html.w-light body{background:#f5f5f7!important}
    и главная под ним не прокручивается */
 .welcome.w-cover,.welcome.w-3d,.welcome.w-story{background-color:#f5f5f7;background-image:linear-gradient(rgba(0,0,0,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(0,0,0,.045) 1px,transparent 1px);background-size:24px 24px}
 html:has(body > .welcome:not(.w-demo):not(.out)),html:has(body > .welcome:not(.w-demo):not(.out)) body{overflow:hidden;overscroll-behavior:none}
+
+/* ===== v167 — практика, шторки и переходы между вкладками ===== */
+/* меню практики на телефоне — шторка снизу, как настройки; фигуры — плитки с рисунком */
+@media (max-width:760px){
+  #menu:not([hidden]){position:fixed!important;left:0!important;right:0!important;bottom:0!important;top:auto!important;width:auto!important;max-height:84vh;overflow:auto;z-index:300!important;
+    border-radius:22px 22px 0 0!important;padding:10px 16px calc(20px + env(safe-area-inset-bottom,0px))!important;background:var(--bg)!important;border:none!important;
+    box-shadow:0 0 0 100vmax rgba(0,0,0,.42)!important;overscroll-behavior:contain}
+  #menu:not([hidden])::before{content:"";display:block;width:38px;height:5px;border-radius:3px;background:var(--hidden);margin:0 auto 12px}
+  body:has(#menu:not([hidden])){overflow:hidden}
+}
+#menu .chips:has([data-solid]){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#menu .chip[data-solid]{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:4px;min-height:74px;padding:9px 4px 8px;border-radius:14px!important;
+  background:var(--paper)!important;border:none!important;font-size:12.5px;line-height:1.2;text-align:center;color:var(--ink)}
+#menu .chip[data-solid] .chip-pic{display:grid;place-items:center;width:34px;height:30px;color:var(--ink)}
+#menu .chip[data-solid] .chip-pic svg{width:30px;height:30px}
+#menu .chip[data-solid][aria-pressed="true"]{background:var(--accent-soft)!important;box-shadow:inset 0 0 0 2px var(--accent)!important}
+#menu h3{margin:4px 2px 10px}
+/* панель шага в практике — плотнее, чертежу больше места */
+@media (max-width:760px){
+  body.in-train:not(.try-mode) .sheet .goalbar{padding:10px 14px 12px!important;margin:0 8px 8px!important}
+  body.in-train:not(.try-mode) .goal-text{font-size:17px;line-height:1.3}
+  body.in-train:not(.try-mode) .sheet .goal-actions .btn{min-height:40px!important;font-size:15px!important}
+}
+/* переходы: вкладка проявляется с лёгким подъёмом, шторки выезжают снизу по «пружинной» кривой iPhone */
+@media (prefers-reduced-motion:no-preference){
+  #view-learn:not([hidden]),#view-solve:not([hidden]){animation:tab-in .34s cubic-bezier(.2,.8,.2,1)}
+  #view-train:not([hidden]){animation:tab-fade .26s ease}
+  @media (max-width:760px){#menu:not([hidden]){animation:sheet-in .42s cubic-bezier(.32,.72,0,1)}#settings:not([hidden]){animation:sheet-in .42s cubic-bezier(.32,.72,0,1)!important}}
+  .more-menu:not([hidden]){animation:pop-in .2s cubic-bezier(.2,.8,.2,1);transform-origin:bottom right}
+}
+@media (prefers-reduced-motion:reduce){
+  #view-learn:not([hidden]),#view-solve:not([hidden]),#view-train:not([hidden]),#menu:not([hidden]),.more-menu:not([hidden]){animation:tab-fade .12s linear}
+  @media (max-width:760px){#settings:not([hidden]){animation:tab-fade .12s linear!important}}
+}
+@keyframes tab-in{from{opacity:0;transform:translateY(12px)}}
+@keyframes tab-fade{from{opacity:0}}
+@keyframes sheet-in{from{transform:translateY(100%)}}
+@keyframes pop-in{from{opacity:0;transform:scale(.94)}}
+
+/* ===== v167 — «Разбор»: вкладки Фото/Текст, большая зона для снимка, полоса сканирования, маленькая фигура ===== */
+.sv-seg{display:flex;background:var(--chip);border-radius:12px;padding:3px}
+.sv-seg button{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;border:0;background:none;border-radius:9px;padding:8px 0;font-size:14px;font-weight:600;color:var(--muted);cursor:pointer;transition:background .2s,color .2s}
+.sv-seg button svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.sv-seg button[aria-selected="true"]{background:var(--paper);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.1)}
+.sv-pane{display:flex;flex-direction:column;gap:12px}
+.sv-pane[hidden]{display:none}
+.sv-drop{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:34px 18px 18px;border-radius:18px;border:1.6px dashed var(--rule);
+  background-color:var(--bg);background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:20px 20px}
+.sv-ic{width:64px;height:64px;border-radius:20px;background:var(--paper);display:grid;place-items:center;color:var(--accent);margin-bottom:6px;box-shadow:0 0 0 1px var(--border)}
+.sv-ic svg{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.sv-drop b{font-size:19px;line-height:1.2;font-weight:600}
+.sv-drop small{font-size:13px;color:var(--muted);max-width:260px}
+.sv-shoot{width:100%;margin-top:12px;min-height:48px}
+.sv-gal{background:none;border:0;color:var(--accent);font-size:14px;padding:8px 10px;cursor:pointer}
+.sv-tips{display:flex;gap:8px}
+.sv-tips span{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;line-height:1.25;color:var(--muted);text-align:center}
+.sv-tips svg{width:22px;height:22px;fill:none;stroke:var(--ink);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;opacity:.75}
+.sv-read{width:100%}
+#solve-text{min-height:140px}
+/* the scan: a line runs down the frame, the part already read is tinted */
+.sv-scan{position:absolute;inset:0;overflow:hidden;pointer-events:none;border-radius:inherit;display:none}
+.crop-wrap.scanning .sv-scan{display:block}
+.sv-scan .sv-line{position:absolute;left:0;right:0;top:0;height:0;background:rgba(242,107,58,.12);border-bottom:2px solid var(--accent);animation:sv-scan 1.8s cubic-bezier(.45,0,.55,1) infinite alternate}
+@keyframes sv-scan{from{height:0}to{height:100%}}
+@media (prefers-reduced-motion:reduce){.sv-scan .sv-line{animation:none;height:100%;border-bottom:0;background:rgba(242,107,58,.1)}}
+.sv-prog{height:5px;border-radius:3px;background:var(--chip);overflow:hidden}
+.sv-prog i{display:block;height:100%;width:0;background:var(--accent);border-radius:3px;transition:width .3s ease}
+/* the small live figure in the folded «Проверить и поправить» */
+.sf-toggle .sf-mini{flex:0 0 auto;width:64px;height:44px;border-radius:10px;background:var(--bg);display:grid;place-items:center;overflow:hidden}
+.sf-toggle .sf-mini svg{width:64px;height:42px}
+.sf-toggle .sf-mini:empty{display:none}
+.sf-toggle>span:nth-child(2){flex:1}
+.sv-drop{background-image:linear-gradient(color-mix(in srgb,var(--grid) 40%,transparent) 1px,transparent 1px),linear-gradient(90deg,color-mix(in srgb,var(--grid) 40%,transparent) 1px,transparent 1px)}
+.solve-status:empty{display:none}
+.sf-toggle .sf-mini{width:56px;height:56px}.sf-toggle .sf-mini svg{width:44px;height:44px}

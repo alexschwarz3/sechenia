@@ -1325,6 +1325,11 @@ document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{mode=b.datase
 const menu=$('menu');
 $('btn-menu').onclick=e=>{e.stopPropagation();menu.hidden=!menu.hidden;$('btn-menu').setAttribute('aria-expanded',!menu.hidden);};
 document.addEventListener('click',e=>{if(!menu.hidden&&!menu.contains(e.target)&&e.target!==$('btn-menu')){menu.hidden=true;$('btn-menu').setAttribute('aria-expanded','false');}});
+// the figures in the menu: a small drawing of each one above its name, so the choice is seen, not read
+document.querySelectorAll('.menu [data-solid]').forEach(b=>{const k=b.dataset.solid;
+  const pic=k==='any'?'<svg viewBox="0 0 44 44" width="30" height="30" aria-hidden="true"><path d="M11 15h7l10 14h6M11 29h7l10-14h6M31 11l4 4-4 4M31 25l4 4-4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+    :(typeof SOLIDLOOK!=='undefined'&&SOLIDS[k]?SOLIDLOOK.svg(k,0,30):'');
+  b.insertAdjacentHTML('afterbegin',`<span class="chip-pic">${pic}</span>`);});
 document.querySelectorAll('[data-solid]').forEach(b=>b.onclick=()=>{bankSolid=b.dataset.solid;store.set('sech-bsolid',bankSolid);if(bankSolid!=='any'){solidKey=bankSolid;store.set('sech-solid',solidKey);}
   newTask();renderStages();});
 // ступени: номер, приём, сколько решено; ступени без задач для этой фигуры — серые
@@ -2021,6 +2026,8 @@ function renderPreview(S){
   Object.entries(S.V).forEach(([n,v])=>{const a=P(v),d0=sub(P(add(v,mul(sub(v,c),.3))),a),dl=Math.hypot(d0[0],d0[1])||1,d=[d0[0]/dl*13,d0[1]/dl*13];out+=`<text x="${(a[0]+d[0]).toFixed(1)}" y="${(a[1]+d[1]+4).toFixed(1)}" text-anchor="middle" font-family="PT Serif, Georgia, serif" font-style="italic" font-size="13" fill="var(--ink)">${n.replace(/1/g,'₁')}</text>`;});
   form.points.forEach(p=>{const q=pointPos(S,p);if(!q)return;const a=P(q);out+=`<circle cx="${a[0].toFixed(1)}" cy="${a[1].toFixed(1)}" r="4.5" fill="var(--given)"/><text x="${(a[0]+7).toFixed(1)}" y="${(a[1]-6).toFixed(1)}" font-family="PT Serif, Georgia, serif" font-style="italic" font-weight="700" font-size="14" fill="var(--given)">${esc(p.name).replace(/1/g,'₁')}</text>`;});
   $('sf-preview').innerHTML=`<svg viewBox="0 0 320 210" role="img" aria-label="Фигура с точками">${out}</svg>`;
+  // the recognized figure, small, in the folded line: what the site understood is seen at a glance
+  $('sf-mini').innerHTML=typeof SOLIDLOOK!=='undefined'&&SOLIDS[form.solid]?SOLIDLOOK.svg(form.solid,.7,44):'';
   renderSummary();
 }
 $('sf-points').addEventListener('input',e=>{
@@ -2142,7 +2149,14 @@ $('solve-read').onclick=()=>{
 };
 $('sf-go').onclick=()=>tryStart();
 $('solve-text').addEventListener('input',()=>{photoThumb=null;});
-function setSolveStatus(t,err){const s=$('solve-status');s.textContent=t;s.classList.toggle('err',!!err);}
+function setSolveStatus(t,err){const s=$('solve-status');s.textContent=t;s.classList.toggle('err',!!err);
+  // while the photo is read: a bar under it fills with the percent from the status
+  const m=/(\d+)%/.exec(t||''),pr=$('sv-prog');if(pr){pr.hidden=!(m&&$('crop-wrap').classList.contains('scanning'));if(m)pr.firstChild.style.width=m[1]+'%';}}
+// «Фото» / «Текст»: two ways to give the condition
+function svTab(which){const ph=which==='photo';$('sv-photo').hidden=!ph;$('sv-text').hidden=ph;
+  $('sv-tab-photo').setAttribute('aria-selected',ph);$('sv-tab-text').setAttribute('aria-selected',!ph);}
+$('sv-tab-photo').onclick=()=>svTab('photo');
+$('sv-tab-text').onclick=()=>{svTab('text');setTimeout(()=>$('solve-text').focus({preventScroll:true}),50);};
 // photo → text, right in the browser (Tesseract.js, loaded on first use).
 // The whole photo is read first; the lines of text are grouped into tasks and the one about a section
 // is chosen by itself. The frame shows what was taken and can be moved to another task.
@@ -2279,7 +2293,7 @@ async function paddlePart(c0,ctx,phase){
 }
 async function runOcr(auto){
   if(ocrBusy)return;
-  ocrBusy=true;['crop-go','crop-all','solve-photo-btn'].forEach(id=>$(id).disabled=true);
+  ocrBusy=true;['crop-go','crop-all','solve-photo-btn','solve-gallery-btn'].forEach(id=>$(id).disabled=true);$('crop-wrap').classList.add('scanning');
   setSolveStatus(auto?'Ищу условие на фото…':'Читаю выделенное…');
   try{
     let text,noSection=false;
@@ -2311,22 +2325,25 @@ async function runOcr(auto){
     if(!many)setSolveStatus('Текст распознан.');
     $('solve-read').click();
   }catch(err){ocrWorker=null;setSolveStatus('Не получилось распознать фото. Проверь интернет (нужен в первый раз) или впиши условие руками.',true);}
-  finally{ocrBusy=false;['crop-go','crop-all','solve-photo-btn'].forEach(id=>$(id).disabled=false);}
+  finally{ocrBusy=false;['crop-go','crop-all','solve-photo-btn','solve-gallery-btn'].forEach(id=>$(id).disabled=false);$('crop-wrap').classList.remove('scanning');$('sv-prog').hidden=true;}
 }
 $('solve-photo-btn').onclick=()=>$('solve-photo').click();
-$('solve-photo').onchange=async e=>{
+$('solve-gallery-btn').onclick=()=>$('solve-gallery').click();
+// on a computer there is no camera to point: one button picks a file
+if(matchMedia('(pointer:fine)').matches){$('solve-photo-btn').textContent='Выбрать фото';$('solve-gallery-btn').hidden=true;document.querySelector('#sv-drop b').textContent='Загрузи фото задачи';}
+$('solve-photo').onchange=$('solve-gallery').onchange=async e=>{
   const file=e.target.files&&e.target.files[0];e.target.value='';
   if(!file)return;
   const img=$('solve-img');img.src=URL.createObjectURL(file);
   try{await img.decode();}catch(err){setSolveStatus('Не получилось открыть фото.',true);return;}
   crop={...CROP_ALL};drawCropBox();$('crop-go').hidden=true;
-  $('crop-wrap').hidden=false;window.resetCropZoom();
+  $('crop-wrap').hidden=false;$('sv-drop').hidden=$('sv-tips').hidden=true;window.resetCropZoom();
   paddleReady().catch(()=>{});      // Paddle downloads while Tesseract reads the whole photo
   runOcr(true);
 };
 $('crop-go').onclick=()=>runOcr(false);
 $('crop-all').onclick=()=>{crop={...CROP_ALL};drawCropBox();runOcr(true);};
-$('crop-cancel').onclick=()=>{photoThumb=null;$('crop-wrap').hidden=true;setSolveStatus('');};
+$('crop-cancel').onclick=()=>{photoThumb=null;$('crop-wrap').hidden=true;$('sv-drop').hidden=$('sv-tips').hidden=false;setSolveStatus('');};
 function goSolve(){
   lesson=null;$('lcard').hidden=true;
   showView('solve');renderForm();

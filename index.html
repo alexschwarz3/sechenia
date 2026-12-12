@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
-<link rel="stylesheet" href="css/style.css?v=166">
+<link rel="stylesheet" href="css/style.css?v=167">
 </head>
 <body>
 <div class="onb" id="onb" hidden role="dialog" aria-modal="true" aria-labelledby="onb-title">
@@ -282,28 +282,46 @@
 <section id="view-solve" class="solve" hidden>
   <div class="solve-head">
     <h1 class="solve-title">Разбор своей задачи</h1>
-    <p class="solve-sub">Вставь условие из учебника или сфотографируй его. Сайт найдёт фигуру и точки, а потом покажет построение по шагам — с объяснением каждого шага.</p>
+    <p class="solve-sub">Сфоткай или вставь условие — сайт найдёт фигуру и точки и покажет построение по шагам.</p>
   </div>
   <div class="solve-grid">
-    <div class="solve-card">
-      <h2>Условие</h2>
-      <textarea id="solve-text" rows="6" spellcheck="false" placeholder="Например: В кубе ABCDA1B1C1D1 точка K — середина ребра AA1, точка L лежит на ребре BC, BL : LC = 1 : 2, M — середина C1D1. Постройте сечение плоскостью KLM."></textarea>
-      <div class="solve-row">
-        <button class="btn" id="solve-photo-btn"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Фото условия</button>
-        <input type="file" id="solve-photo" accept="image/*" hidden>
-        <button class="btn primary" id="solve-read" data-arrow>Разобрать по шагам</button>
+    <div class="solve-card sv-card">
+      <div class="sv-seg" role="tablist" aria-label="Как ввести условие">
+        <button role="tab" id="sv-tab-photo" aria-selected="true" aria-controls="sv-photo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Фото</button>
+        <button role="tab" id="sv-tab-text" aria-selected="false" aria-controls="sv-text"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M12 6v13M9 19h6"/></svg>Текст</button>
       </div>
-      <p class="solve-status" id="solve-status" aria-live="polite"></p>
+      <div class="sv-pane" id="sv-photo" role="tabpanel" aria-labelledby="sv-tab-photo">
+        <div class="sv-drop" id="sv-drop">
+          <span class="sv-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span>
+          <b>Наведи камеру на задачу</b>
+          <small>Одно задание в кадре — рамку потом можно подвинуть</small>
+          <button class="btn primary sv-shoot" id="solve-photo-btn">Сфоткать</button>
+          <button class="textbtn sv-gal" id="solve-gallery-btn">или выбрать из галереи</button>
+          <input type="file" id="solve-photo" accept="image/*" capture="environment" hidden>
+          <input type="file" id="solve-gallery" accept="image/*" hidden>
+        </div>
+        <div class="sv-tips" id="sv-tips">
+          <span><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="16" rx="1.5"/><path d="M8 9h8M8 12h8M8 15h5"/></svg>Ровно, без наклона</span>
+          <span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/></svg>При хорошем свете</span>
+          <span><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="2"/><rect x="7" y="9" width="10" height="6" rx="1" stroke-dasharray="2 2"/></svg>Одно задание</span>
+        </div>
       <div class="crop-wrap" id="crop-wrap" hidden>
-        <div class="crop-stage" id="crop-stage"><div class="crop-inner" id="crop-inner"><img id="solve-img" alt="Фото условия" draggable="false"><div class="crop-box" id="crop-box"><i data-h="nw"></i><i data-h="ne"></i><i data-h="sw"></i><i data-h="se"></i><b data-h="n"></b><b data-h="s"></b><b data-h="w"></b><b data-h="e"></b></div></div></div>
+        <div class="crop-stage" id="crop-stage"><div class="crop-inner" id="crop-inner"><img id="solve-img" alt="Фото условия" draggable="false"><div class="crop-box" id="crop-box"><div class="sv-scan" aria-hidden="true"><span class="sv-line"></span></div><i data-h="nw"></i><i data-h="ne"></i><i data-h="sw"></i><i data-h="se"></i><b data-h="n"></b><b data-h="s"></b><b data-h="w"></b><b data-h="e"></b></div></div></div>
         <p class="solve-note">Рамка стоит на найденном условии. Нужно другое задание — передвинь рамку или потяни за уголки. Приблизить — двумя пальцами или двойным касанием, двигать фото — двумя пальцами.</p>
         <div class="solve-row"><button class="btn primary" id="crop-go" hidden>Распознать выделенное</button><button class="btn" id="crop-all">Найти условие заново</button><button class="btn ghost" id="crop-cancel">Убрать фото</button></div>
       </div>
+      </div>
+      <div class="sv-pane" id="sv-text" role="tabpanel" aria-labelledby="sv-tab-text" hidden>
+        <textarea id="solve-text" rows="6" spellcheck="false" placeholder="Например: В кубе ABCDA1B1C1D1 точка K — середина ребра AA1, точка L лежит на ребре BC, BL : LC = 1 : 2, M — середина C1D1. Постройте сечение плоскостью KLM."></textarea>
+        <button class="btn primary sv-read" id="solve-read" data-arrow>Разобрать по шагам</button>
+      </div>
+      <div class="sv-prog" id="sv-prog" hidden><i></i></div>
+      <p class="solve-status" id="solve-status" aria-live="polite"></p>
       <p class="solve-note">Фото никуда не отправляется: текст распознаётся прямо в браузере. Лучше всего читается печатный текст, снятый ровно и при хорошем свете.</p>
     </div>
     <div class="solve-card sf-card">
       <button class="sf-toggle" id="sf-toggle" aria-expanded="false" aria-controls="sf-body" data-caret>
-        <span><b>Проверить и поправить</b><small id="sf-summary">Если сайт понял условие не так — или чтобы ввести задачу вручную</small></span>
+        <span class="sf-mini" id="sf-mini" aria-hidden="true"></span><span><b>Проверить и поправить</b><small id="sf-summary">Если сайт понял условие не так — или чтобы ввести задачу вручную</small></span>
       </button>
       <div class="sf-body" id="sf-body" hidden>
       <div class="sf-top">
@@ -382,19 +400,19 @@
 </section>
 </main>
 
-<script src="js/lessons.js?v=166"></script>
-<script src="js/drills.js?v=166"></script>
-<script src="js/bank.js?v=166"></script>
-<script src="js/core.js?v=166"></script>
-<script src="js/calc.js?v=166"></script>
-<script src="js/look.js?v=166"></script>
-<script src="js/mathtext.js?v=166"></script>
-<script src="js/welcome3d.js?v=166"></script>
-<script src="js/welcome.js?v=166"></script>
-<script src="js/city.js?v=166"></script>
-<script src="js/parse.js?v=166"></script>
-<script src="js/ocr.js?v=166"></script>
-<script src="js/app.js?v=166"></script>
+<script src="js/lessons.js?v=167"></script>
+<script src="js/drills.js?v=167"></script>
+<script src="js/bank.js?v=167"></script>
+<script src="js/core.js?v=167"></script>
+<script src="js/calc.js?v=167"></script>
+<script src="js/look.js?v=167"></script>
+<script src="js/mathtext.js?v=167"></script>
+<script src="js/welcome3d.js?v=167"></script>
+<script src="js/welcome.js?v=167"></script>
+<script src="js/city.js?v=167"></script>
+<script src="js/parse.js?v=167"></script>
+<script src="js/ocr.js?v=167"></script>
+<script src="js/app.js?v=167"></script>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 </body>
 </html>
