@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
-<link rel="stylesheet" href="css/style.css?v=167">
+<link rel="stylesheet" href="css/style.css?v=168">
 </head>
 <body>
 <div class="onb" id="onb" hidden role="dialog" aria-modal="true" aria-labelledby="onb-title">
@@ -281,8 +281,21 @@
 
 <section id="view-solve" class="solve" hidden>
   <div class="solve-head">
-    <h1 class="solve-title">Разбор своей задачи</h1>
-    <p class="solve-sub">Сфоткай или вставь условие — сайт найдёт фигуру и точки и покажет построение по шагам.</p>
+    <h1 class="solve-title" id="solve-title">Разбор своей задачи</h1>
+    <p class="solve-sub" id="solve-sub">Сфоткай или вставь условие — сайт найдёт фигуру и точки и покажет построение по шагам.</p>
+  </div>
+  <!-- задание для класса: конструктор учителя поверх обычного «Разбора» -->
+  <div class="hw-build" id="hw-build" hidden>
+    <label class="hw-field"><span>Название</span><input id="hw-title" maxlength="80" autocomplete="off" placeholder="Например: Сечения куба, 10 «Б»"></label>
+    <div class="hw-list-h"><b>Задачи</b><small id="hw-count"></small></div>
+    <ul class="hw-tasks" id="hw-tasks"></ul>
+    <div class="hw-link" id="hw-link" hidden>
+      <label class="hw-field"><span>Ссылка для учеников</span><input id="hw-url" readonly></label>
+      <div class="solve-row"><button class="btn primary" id="hw-copy">Скопировать ссылку</button><button class="btn" id="hw-share" hidden>Поделиться</button><button class="btn ghost" id="hw-try">Открыть как ученик</button></div>
+      <p class="solve-note">Ученик решит задачи и пришлёт итог ссылкой или картинкой. Открой ссылку итога — увидишь, кто и как решал. Сайт ничего не хранит: всё задание — в самой ссылке.</p>
+    </div>
+    <div class="solve-row"><button class="btn primary" id="hw-make" data-arrow>Получить ссылку</button><button class="btn ghost" id="hw-quit">Выйти из конструктора</button></div>
+    <h2 class="hw-add-h" id="hw-add-h">Добавить задачу</h2>
   </div>
   <div class="solve-grid">
     <div class="solve-card sv-card">
@@ -349,7 +362,15 @@
     <h2 class="mine-h">Мои задачи <span id="mine-n"></span></h2>
     <ul class="mine-list" id="mine-list"></ul>
   </div>
+  <button class="hw-entry" id="hw-entry">
+    <span class="hw-entry-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h9l3 3v14H6z"/><path d="M9 10h6M9 13.5h6M9 17h3.5"/><path d="M15 3.5v3h3"/></svg></span>
+    <span><b>Задание для класса</b><small>Для учителя: собери задачи и отправь ученикам одной ссылкой</small></span>
+    <svg class="hw-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+  </button>
 </section>
+
+<!-- задание по ссылке: экран ученика (#hw=…) и итог для учителя (#hwr=…); содержимое рисует app.js -->
+<section id="view-hw" class="hw" hidden></section>
 
 <section id="view-theory" class="theory rules" hidden role="dialog" aria-modal="true" aria-labelledby="rules-title">
   <div class="rules-head"><h1 id="rules-title">Правила</h1><button class="btn" id="rules-close">Закрыть</button></div>
@@ -400,19 +421,20 @@
 </section>
 </main>
 
-<script src="js/lessons.js?v=167"></script>
-<script src="js/drills.js?v=167"></script>
-<script src="js/bank.js?v=167"></script>
-<script src="js/core.js?v=167"></script>
-<script src="js/calc.js?v=167"></script>
-<script src="js/look.js?v=167"></script>
-<script src="js/mathtext.js?v=167"></script>
-<script src="js/welcome3d.js?v=167"></script>
-<script src="js/welcome.js?v=167"></script>
-<script src="js/city.js?v=167"></script>
-<script src="js/parse.js?v=167"></script>
-<script src="js/ocr.js?v=167"></script>
-<script src="js/app.js?v=167"></script>
+<script src="js/lessons.js?v=168"></script>
+<script src="js/drills.js?v=168"></script>
+<script src="js/bank.js?v=168"></script>
+<script src="js/core.js?v=168"></script>
+<script src="js/calc.js?v=168"></script>
+<script src="js/look.js?v=168"></script>
+<script src="js/mathtext.js?v=168"></script>
+<script src="js/welcome3d.js?v=168"></script>
+<script src="js/welcome.js?v=168"></script>
+<script src="js/city.js?v=168"></script>
+<script src="js/parse.js?v=168"></script>
+<script src="js/homework.js?v=168"></script>
+<script src="js/ocr.js?v=168"></script>
+<script src="js/app.js?v=168"></script>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 </body>
 </html>

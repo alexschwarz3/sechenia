@@ -336,7 +336,7 @@ function bankSolved(){
 }
 let bankHelp=false;
 function newTask(){
-  redoOn=null;redoRun=false;dailyOn=null;customSolid=null;ownTask=null;presetKey='';presetTitle='';
+  hwOff();redoOn=null;redoRun=false;dailyOn=null;customSolid=null;ownTask=null;presetKey='';presetTitle='';
   const r=bankPick();
   if(r){bankCur=r;solidKey=r[0];loadTask(bankDecode(r));}
   else{bankCur=null;if(bankSolid!=='any')solidKey=bankSolid;loadTask(makeTask(solidKey,Math.min(2,Math.floor((stage-1)/2))));}
@@ -376,7 +376,7 @@ function recompute(){
   }
   if(isSolved(st)){
     expected=null;totalSteps=stepsDone;
-    if(!solved){solved=true;bankSolved();if(!revealed){solvedCount++;store.set('sech-solved',solvedCount);addActivity(dailyOn===dayKey()?'daily':ownTask?'own':'task');}if(ownTask&&ownTask.ownId)mineDone(ownTask.ownId);redoAfter(!revealed&&!bankHelp&&!taskErr);}
+    if(!solved){solved=true;bankSolved();if(!revealed){solvedCount++;store.set('sech-solved',solvedCount);addActivity(dailyOn===dayKey()?'daily':ownTask?'own':'task');}if(ownTask&&ownTask.ownId)mineDone(ownTask.ownId);if(hwRun)hwSolvedNow();redoAfter(!revealed&&!bankHelp&&!taskErr);}
   }else{
     expected=nextAction(st);
     autoExtendExpected();
@@ -386,7 +386,7 @@ function recompute(){
 
 // ---------- building with feedback ----------
 let fb={kind:'',text:''};
-function setFeedback(kind,text){fb={kind,text};if((kind==='err'||kind==='warn')&&!lesson)taskErr=true;if(kind==='err'||kind==='warn')fxStart('err');else if(kind==='ok')fxStart('ok');}
+function setFeedback(kind,text){fb={kind,text};if((kind==='err'||kind==='warn')&&!lesson){taskErr=true;if(hwRun)hwNote('err');}if(kind==='err'||kind==='warn')fxStart('err');else if(kind==='ok')fxStart('ok');}
 // feedback right where the student builds: a green tick pops at the new point or line,
 // a wrong line flashes red, shivers and melts away (nothing flashes over the whole drawing)
 let fx=null,lastTap=null,errSeg=null;
@@ -627,6 +627,7 @@ function renderPanel(){
   document.querySelectorAll('[data-solid]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.solid===bankSolid&&!presetKey));
   renderStages();
   document.querySelectorAll('[data-preset]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.preset===presetKey));
+  if(hwRun)hwPanel();
 }
 const TIP={line:'Нажми одну точку, потом другую.',cross:'Нажми туда, где линии пересекаются.',ext:'Нажми на нужное ребро.',par:'Нажми точку, потом прямую, которой новая будет параллельна.'};
 function renderLessonPanel(){
@@ -1216,7 +1217,7 @@ $('btn-view').onclick=()=>{panX=panY=0;tYaw=VIEW0.yaw;tPitch=VIEW0.pitch;vYaw=vP
 $('btn-undo').onclick=doUndo;
 // the hint is shown in the goal bar, right where the student is already looking
 $('btn-hint').onclick=()=>{
-  const s=curStep();stepHelp=true;bankHelp=true;
+  const s=curStep();stepHelp=true;bankHelp=true;if(hwRun)hwNote('hint');
   if(s&&s.type!=='solve'&&s.type!=='demo'){setFeedback('hint',s.hint||'');hintHL=resolveHL(s.hl);return renderAll();}
   if(!expected){setFeedback('hint','Стандартного шага не нашлось. Попробуй вспомогательную прямую или посмотри ответ.');hintHL=null;}
   else{setFeedback('hint',expected.why);hintHL=expected.hl;}
@@ -1227,7 +1228,7 @@ const closeMore=()=>{moreMenu.hidden=true;$('btn-more').setAttribute('aria-expan
 $('btn-more').onclick=e=>{e.stopPropagation();moreMenu.hidden=!moreMenu.hidden;$('btn-more').setAttribute('aria-expanded',!moreMenu.hidden);};
 document.addEventListener('click',e=>{if(!moreMenu.hidden&&!moreMenu.contains(e.target)&&e.target!==$('btn-more'))closeMore();});
 $('btn-step').onclick=()=>{
-  closeMore();stepHelp=true;bankHelp=true;
+  closeMore();stepHelp=true;bankHelp=true;if(hwRun)hwNote('auto');
   const s=curStep();
   if(s&&s.type==='choice'){setFeedback('hint','Здесь нужно выбрать ответ. Подумай над вопросом ещё раз.');return renderAll();}
   if(s&&(s.type==='theory'||s.type==='look'))return lessonCheck('continue');
@@ -1257,15 +1258,16 @@ $('btn-step').onclick=()=>{
   if(build(()=>runAction(st,a),true)&&!solved){setFeedback('ok','Сделано за тебя. '+narrate(a.why));renderAll();}
 };
 $('btn-reset').onclick=()=>{closeMore();if(lesson)return lesson.placement?startPlacement():lesson.review?startReview():startLesson(lesson.i,false);loadTask(st.given);setFeedback('','Чертёж очищен, задача та же.');renderPanel();};
-$('btn-answer').onclick=()=>{closeMore();revealed=true;if(!solved){bankSolved();if(!lesson)redoAfter(false);}solved=true;expected=null;setFeedback('','');renderAll();};
+$('btn-answer').onclick=()=>{closeMore();revealed=true;if(!solved){bankSolved();if(!lesson)redoAfter(false);if(hwRun)hwSolvedNow();}solved=true;expected=null;setFeedback('','');renderAll();};
 $('btn-next').onclick=()=>{
+  if(hwRun&&!lesson){hwNextTask();if(document.activeElement)document.activeElement.blur();return;}
   if(lesson){if(lesson.i<0)return goLearn();const n=lesson.i+1;if(n<LESSONS.length)startLesson(n);else goLearn();}
   else if(ownTask){ownTask=null;customSolid=null;location.hash='solve';}
   else if(redoRun&&dueRedo().length)startRedo();
   else newTask();
   if(document.activeElement)document.activeElement.blur();
 };
-$('btn-exit').onclick=()=>{closeMore();goLearn();};
+$('btn-exit').onclick=()=>{closeMore();if(hwRun&&!lesson){location.hash='hw='+hwRun.code;return;}goLearn();};
 $('btn-x').onclick=()=>{closeMore();if(lesson&&lesson.intro){const f=lesson.onDone;lesson=null;document.body.classList.remove('try-mode');f&&f();return;}goLearn();};
 $('btn-cut').onclick=()=>{cutStart=performance.now();liftStart=MOTION?cutStart+CUT_END+1200:-1e9;draw();};
 $('btn-home').onclick=()=>{closeMore();goLearn();};
@@ -1321,7 +1323,7 @@ $('slide-next').onclick=()=>lessonCheck('continue');
 $('btn-continue').onclick=()=>{if(lesson&&lesson.answered)return advanceStep(true);lessonCheck('continue');};
 $('btn-skip').onclick=()=>{if(lesson&&lesson.placement&&!lesson.finished)advanceStep(false);};
 $('btn-cond').onclick=()=>{const c=$('cond');c.hidden=!c.hidden;$('btn-cond').setAttribute('aria-expanded',!c.hidden);};
-document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{mode=b.dataset.mode;store.set('sech-mode',mode);setFeedback('',mode==='guide'?'Режим по шагам: на каждом шаге — одна подсказка-цель.':'Свободный режим: строй как хочешь, проверка автоматическая.');renderAll();});
+document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{mode=b.dataset.mode;store.set('sech-mode',mode);if(hwRun)hwNote('mode');setFeedback('',mode==='guide'?'Режим по шагам: на каждом шаге — одна подсказка-цель.':'Свободный режим: строй как хочешь, проверка автоматическая.');renderAll();});
 const menu=$('menu');
 $('btn-menu').onclick=e=>{e.stopPropagation();menu.hidden=!menu.hidden;$('btn-menu').setAttribute('aria-expanded',!menu.hidden);};
 document.addEventListener('click',e=>{if(!menu.hidden&&!menu.contains(e.target)&&e.target!==$('btn-menu')){menu.hidden=true;$('btn-menu').setAttribute('aria-expanded','false');}});
@@ -1584,7 +1586,7 @@ function scheduleReview(i,ok){
 }
 const dueReviews=()=>LESSONS.map((l,i)=>i).filter(i=>LESSONS[i].review&&prog[i]&&prog[i].due!=null&&prog[i].due<=Date.now());
 function beginRun(run,given,hash){
-  redoOn=null;redoRun=false;
+  redoOn=null;redoRun=false;hwOff();
   walk=null;customSolid=null;ownTask=null;
   lesson=run;bankCur=null;solidKey=run.def.solid;presetKey='';presetTitle='';
   loadTask(given.map(g=>givenOf(SOLIDS[run.def.solid],g)));
@@ -1899,7 +1901,7 @@ function walkActions(st0){
   return acts;
 }
 function startWalk(b){
-  redoOn=null;redoRun=false;
+  redoOn=null;redoRun=false;hwOff();
   walk={title:b.title||b.solid.def.title,solid:b.solid,given:b.st.given,acts:b.solvable?walkActions(b.st):null,k:0,turned:b.turned};
   walk.solvable=!!walk.acts;
   lesson=null;customSolid=null;
@@ -2017,18 +2019,31 @@ function pointPos(S,p){
   const A=S.V[p.a],B=S.V[p.b];return A&&B?add(A,mul(sub(B,A),p.p/(p.p+p.q))):null;
 }
 function renderPreview(S){
-  const R=p=>{const cy=Math.cos(VIEW0.yaw),sy=Math.sin(VIEW0.yaw),cp=Math.cos(VIEW0.pitch),sp=Math.sin(VIEW0.pitch);const x1=cy*p[0]+sy*p[2],z1=-sy*p[0]+cy*p[2];return [x1,cp*p[1]-sp*z1,sp*p[1]+cp*z1];};
+  $('sf-preview').innerHTML=previewSvg(S,form.points);
+  // the recognized figure, small, in the folded line: what the site understood is seen at a glance
+  $('sf-mini').innerHTML=typeof SOLIDLOOK!=='undefined'&&SOLIDS[form.solid]?SOLIDLOOK.svg(form.solid,.7,44):'';
+  renderSummary();
+}
+// the figure with its given points, as in «Проверить и поправить» (also in the teacher's task list)
+function previewSvg(S,points,thumb){
+  // the small picture is drawn the school way (oblique, depth goes up and to the right), like the drawing in the trainer
+  const OB=.42*Math.SQRT1_2;
+  const R=thumb?p=>[p[0]+OB*p[2],p[1]+OB*p[2],-p[2]+OB*(p[0]+p[1])]:p=>{const cy=Math.cos(VIEW0.yaw),sy=Math.sin(VIEW0.yaw),cp=Math.cos(VIEW0.pitch),sp=Math.sin(VIEW0.pitch);const x1=cy*p[0]+sy*p[2],z1=-sy*p[0]+cy*p[2];return [x1,cp*p[1]-sp*z1,sp*p[1]+cp*z1];};
   const P=p=>{const r=R(p);return [160+r[0]*66,108-r[1]*66];};
   const vis=S.faces.map(f=>R(f.n)[2]>0);
   let out='';
   S.edges.forEach(e=>{const a=P(S.V[e.a]),b=P(S.V[e.b]),v=e.faces.some(fi=>vis[fi]);out+=`<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}" stroke="var(--${v?'ink':'hidden'})" stroke-width="${v?1.6:1.2}"${v?'':' stroke-dasharray="5 4"'}/>`;});
   const c=mul(Object.values(S.V).reduce((s,q)=>add(s,q),[0,0,0]),1/Object.keys(S.V).length);
   Object.entries(S.V).forEach(([n,v])=>{const a=P(v),d0=sub(P(add(v,mul(sub(v,c),.3))),a),dl=Math.hypot(d0[0],d0[1])||1,d=[d0[0]/dl*13,d0[1]/dl*13];out+=`<text x="${(a[0]+d[0]).toFixed(1)}" y="${(a[1]+d[1]+4).toFixed(1)}" text-anchor="middle" font-family="PT Serif, Georgia, serif" font-style="italic" font-size="13" fill="var(--ink)">${n.replace(/1/g,'₁')}</text>`;});
-  form.points.forEach(p=>{const q=pointPos(S,p);if(!q)return;const a=P(q);out+=`<circle cx="${a[0].toFixed(1)}" cy="${a[1].toFixed(1)}" r="4.5" fill="var(--given)"/><text x="${(a[0]+7).toFixed(1)}" y="${(a[1]-6).toFixed(1)}" font-family="PT Serif, Georgia, serif" font-style="italic" font-weight="700" font-size="14" fill="var(--given)">${esc(p.name).replace(/1/g,'₁')}</text>`;});
-  $('sf-preview').innerHTML=`<svg viewBox="0 0 320 210" role="img" aria-label="Фигура с точками">${out}</svg>`;
-  // the recognized figure, small, in the folded line: what the site understood is seen at a glance
-  $('sf-mini').innerHTML=typeof SOLIDLOOK!=='undefined'&&SOLIDS[form.solid]?SOLIDLOOK.svg(form.solid,.7,44):'';
-  renderSummary();
+  points.forEach(p=>{const q=pointPos(S,p);if(!q)return;const a=P(q);out+=`<circle cx="${a[0].toFixed(1)}" cy="${a[1].toFixed(1)}" r="4.5" fill="var(--given)"/><text x="${(a[0]+7).toFixed(1)}" y="${(a[1]-6).toFixed(1)}" font-family="PT Serif, Georgia, serif" font-style="italic" font-weight="700" font-size="14" fill="var(--given)">${esc(p.name).replace(/1/g,'₁')}</text>`;});
+  if(thumb){
+    // a small picture: no letters, the figure fills the frame
+    out=out.replace(/<text[^>]*>[^<]*<\/text>/g,'').replace(/r="4.5"/g,'r="7"');
+    const xy=Object.values(S.V).map(P),xs=xy.map(a=>a[0]),ys=xy.map(a=>a[1]);
+    const x0=Math.min(...xs)-10,x1=Math.max(...xs)+10,y0=Math.min(...ys)-10,y1=Math.max(...ys)+10,w=Math.max(x1-x0,(y1-y0)*4/3),h=w*3/4;
+    return `<svg viewBox="${((x0+x1-w)/2).toFixed(1)} ${((y0+y1-h)/2).toFixed(1)} ${w.toFixed(1)} ${h.toFixed(1)}" aria-hidden="true">${out}</svg>`;
+  }
+  return `<svg viewBox="0 0 320 210" role="img" aria-label="Фигура с точками">${out}</svg>`;
 }
 $('sf-points').addEventListener('input',e=>{
   const el=e.target,i=+el.dataset.i,f=el.dataset.f,p=form.points[i];if(!p)return;
@@ -2076,6 +2091,7 @@ function renderSummary(){
 function tryStart(){
   const names=form.points.map(p=>p.name);
   if(names.some(n=>!/^[A-Z]\d?$/.test(n))){formIssues=['Имя точки — одна латинская буква, можно с цифрой (K, M1).'];setFormOpen(true);return false;}
+  if(hwBuilding)return hwAddFromForm();
   const b=buildTask({solid:form.solid,labels:form.labels,points:form.points});
   if(b.error){formIssues=[b.error];setFormOpen(true);return false;}
   b.title=formKind()+' '+labelsToText(form.solid,form.labels);
@@ -2143,7 +2159,7 @@ $('solve-read').onclick=()=>{
   if(new Set(r.points.map(p=>p.name)).size<r.points.length)formIssues.unshift('Две точки распознались с одним именем — проверь имена.');
   const sure=r.solid&&r.points.length===3&&!r.issues.length&&new Set(r.points.map(p=>p.name)).size===3;
   if(sure){setSolveStatus('');if(tryStart())return;}
-  setSolveStatus(r.points.length===3?'Почти понял — проверь отмеченное ниже и нажми «Разобрать по шагам».':'Не нашёл все три точки — укажи их ниже.',r.points.length!==3);
+  setSolveStatus(r.points.length===3?`Почти понял — проверь отмеченное ниже и нажми «${$('sf-go').firstChild.textContent.trim()}».`:'Не нашёл все три точки — укажи их ниже.',r.points.length!==3);
   setFormOpen(true);
   $('sf-toggle').scrollIntoView({behavior:MOTION?'smooth':'auto',block:'start'});
 };
@@ -2344,9 +2360,299 @@ $('solve-photo').onchange=$('solve-gallery').onchange=async e=>{
 $('crop-go').onclick=()=>runOcr(false);
 $('crop-all').onclick=()=>{crop={...CROP_ALL};drawCropBox();runOcr(true);};
 $('crop-cancel').onclick=()=>{photoThumb=null;$('crop-wrap').hidden=true;$('sv-drop').hidden=$('sv-tips').hidden=false;setSolveStatus('');};
+// ---------- задания учителя по ссылке (шаг 1: без сервера, всё в адресе; кодирование — js/homework.js) ----------
+// Учитель: «Разбор» → «Задание для класса» (#hw-new) — тот же ввод условия, но задача добавляется в набор.
+// Ученик: #hw=<код> — название, задачи, имя; каждая задача строится в практике («По шагам» или «Сам»).
+// Учитель: #hwr=<код> — кто, что и как решил.
+let hwRun=null,hwBuilding=false;
+const hwDefLabels=k=>SOLID_DEFS[k]?Object.keys(SOLID_DEFS[k].V):null;
+const hwDraft=()=>{const d=loadJSON('sech-hw-draft',null);return d&&Array.isArray(d.tasks)?d:{title:'',tasks:[]};};
+const hwDraftSet=d=>store.set('sech-hw-draft',JSON.stringify(d));
+const HW_SOLID={cube:'Куб',prism:'Призма',prism5:'Призма',prism6:'Призма',pyr4:'Пирамида',pyr5:'Пирамида',pyr6:'Пирамида',tetra:'Тетраэдр'};
+const hwTaskName=t=>fmt((HW_SOLID[t.solid]||SOLID_NAMES[t.solid]||'')+' '+labelsToText(t.solid,t.labels));
+const hwTaskThru=t=>t.points.map(p=>pointSummary(p).replace(/ : /g,'\u00a0:\u00a0')).join(' · ');
+const hwTaskSvg=t=>{try{return previewSvg(relabeledSolid(t.solid,t.labels),t.points,true);}catch(e){return '';}};
+const hwUrl=(k,code)=>location.origin+location.pathname+location.search+'#'+k+'='+code;
+const hwTime=sec=>{sec=Math.round(sec||0);const m=Math.floor(sec/60),s=sec%60;return m?`${m} мин ${String(s).padStart(2,'0')} с`:`${s} с`;};
+const hwN=(n,a,b,c)=>n%10===1&&n%100!==11?a:n%10>=2&&n%10<=4&&(n%100<10||n%100>=20)?b:c;
+const hwTasksWord=n=>`${n} ${hwN(n,'задача','задачи','задач')}`;
+const HW_IC={
+  check:'<path d="M5 12.5l4.2 4.2L19 7"/>',
+  eye:'<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',
+  dot:'<circle cx="12" cy="12" r="3.2"/>',
+  x:'<path d="M7 7l10 10M17 7L7 17"/>',
+  up:'<path d="M12 18V6M7 11l5-5 5 5"/>',
+  link:'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+  pic:'<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M3.5 16l5-5 4 4 3-3 5 5"/><circle cx="15.5" cy="9" r="1.5"/>',
+  broken:'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-3.2-6.8"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 3.2 6.8"/><path d="M4 4l3 3M20 20l-3-3"/>'
+};
+const hwIc=(k,cls='')=>`<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${HW_IC[k]}</svg>`;
+async function hwCopy(text){
+  try{await navigator.clipboard.writeText(text);return true;}catch(e){}
+  const t=document.createElement('textarea');t.value=text;t.setAttribute('readonly','');t.style.cssText='position:fixed;opacity:0';document.body.appendChild(t);t.select();
+  let ok=false;try{ok=document.execCommand('copy');}catch(e){}t.remove();return ok;
+}
+const hwToast=t=>showToast({ic:'check',t,s:''});
+
+// ===== учитель: конструктор =====
+function hwBuildRender(){
+  const on=hwBuilding;
+  $('hw-build').hidden=!on;$('hw-entry').hidden=on;
+  document.body.classList.toggle('hw-building',on);
+  $('solve-title').textContent=on?'Задание для класса':'Разбор своей задачи';
+  $('solve-sub').textContent=on?'Добавь задачи текстом, с фото или вручную. Каждую сайт решает сам: задачу, которую нельзя построить по шагам, он не пропустит.':'Сфоткай или вставь условие — сайт найдёт фигуру и точки и покажет построение по шагам.';
+  const add=on?'Добавить в задание':'Разобрать по шагам';
+  $('solve-read').firstChild.textContent=add;$('sf-go').firstChild.textContent=add;
+  if(!on)return;
+  const d=hwDraft();
+  if(document.activeElement!==$('hw-title'))$('hw-title').value=d.title||'';
+  $('hw-count').textContent=d.tasks.length?`${d.tasks.length} из ${HW.MAX_TASKS}`:'';
+  $('hw-tasks').innerHTML=d.tasks.length?d.tasks.map((t,i)=>`<li>
+    <span class="hw-pic">${hwTaskSvg(t)}</span>
+    <span class="hw-txt"><b>${i+1}. ${esc(hwTaskName(t))}</b><small>${esc(hwTaskThru(t))}</small></span>
+    <span class="hw-acts">${i?`<button class="hw-mini" data-up="${i}" aria-label="Поднять выше">${hwIc('up')}</button>`:''}<button class="hw-mini" data-see="${i}" aria-label="Посмотреть разбор">${hwIc('eye')}</button><button class="hw-mini del" data-del="${i}" aria-label="Убрать задачу">${hwIc('x')}</button></span>
+  </li>`).join(''):'<li class="hw-empty">Пока пусто. Добавь первую задачу ниже — вставь условие или выбери фигуру и точки в «Проверить и поправить».</li>';
+  $('hw-make').disabled=!d.tasks.length;
+  $('hw-make').hidden=!$('hw-link').hidden;
+  $('hw-add-h').textContent=d.tasks.length?'Добавить ещё задачу':'Добавить задачу';
+  if(!$('hw-link').hidden)hwLinkRender();
+}
+function hwLinkRender(){
+  const d=hwDraft();
+  if(!d.tasks.length){$('hw-link').hidden=true;return hwBuildRender();}
+  $('hw-url').value=hwUrl('hw',HW.encodeSet({title:d.title||'Задание',tasks:d.tasks},hwDefLabels));
+  $('hw-share').hidden=!navigator.share;
+}
+// a task from the form joins the set — only if the solver can build it step by step
+function hwAddFromForm(){
+  const b=buildTask({solid:form.solid,labels:form.labels,points:form.points});
+  // the form opens with the reason; «true» = the message stays as it is
+  if(b.error){formIssues=[b.error];setFormOpen(true);setSolveStatus('Не добавлено: '+b.error.replace(/^./,c=>c.toLowerCase()),true);return true;}
+  if(!b.solvable){formIssues=['Эту задачу сайт не умеет построить по шагам — у ученика не будет ни подсказок, ни проверки. Поменяй точки или возьми другую задачу.'];setFormOpen(true);
+    setSolveStatus('Не добавлено: сайт не может решить эту задачу по шагам.',true);return true;}
+  const d=hwDraft(),t={solid:form.solid,labels:form.labels.slice(),points:form.points.map(p=>p.kind==='edge'?{name:p.name,kind:'edge',a:p.a,b:p.b,p:p.p,q:p.q}:p.kind==='center'?{name:p.name,kind:'center',face:p.face.slice(),p:1,q:1}:{name:p.name,kind:'vertex',p:1,q:1})};
+  if(d.tasks.some(x=>HW.taskKey(x)===HW.taskKey(t))){setFormOpen(false);setSolveStatus('Эта задача уже есть в задании.',true);return true;}
+  if(d.tasks.length>=HW.MAX_TASKS){setFormOpen(false);setSolveStatus(`В одном задании — не больше ${HW.MAX_TASKS} задач. Сделай второе задание.`,true);return true;}
+  d.tasks.push(t);hwDraftSet(d);
+  formIssues=[];setFormOpen(false);$('solve-text').value='';photoThumb=null;
+  setSolveStatus(`Задача ${d.tasks.length} добавлена. Можно добавить ещё или получить ссылку.`);
+  hwBuildRender();
+  const li=$('hw-tasks').lastElementChild;if(li){li.classList.add('hw-new');li.scrollIntoView({behavior:MOTION?'smooth':'auto',block:'center'});}
+  return true;
+}
+$('hw-entry').onclick=()=>{location.hash='hw-new';};
+$('hw-quit').onclick=()=>{hwBuilding=false;$('hw-link').hidden=true;setSolveStatus('');hwBuildRender();renderMine();history.replaceState(null,'','#solve');scrollTo(0,0);};
+$('hw-title').addEventListener('input',e=>{const d=hwDraft();d.title=e.target.value.slice(0,80);hwDraftSet(d);if(!$('hw-link').hidden)hwLinkRender();});
+$('hw-tasks').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;const d=hwDraft();
+  if(b.dataset.del!=null){d.tasks.splice(+b.dataset.del,1);hwDraftSet(d);hwBuildRender();return;}
+  if(b.dataset.up!=null){const i=+b.dataset.up;[d.tasks[i-1],d.tasks[i]]=[d.tasks[i],d.tasks[i-1]];hwDraftSet(d);hwBuildRender();return;}
+  if(b.dataset.see!=null){const t=d.tasks[+b.dataset.see],x=buildTask(t);if(x.error)return;x.title=hwTaskName(t);startWalk(x);}
+});
+$('hw-make').onclick=()=>{
+  const d=hwDraft();if(!d.tasks.length)return;
+  if(!d.title.trim()){$('hw-title').focus();setSolveStatus('Дай заданию название — его увидят ученики.',true);return;}
+  setSolveStatus('');$('hw-link').hidden=false;hwBuildRender();
+  $('hw-link').scrollIntoView({behavior:MOTION?'smooth':'auto',block:'center'});
+};
+$('hw-url').onfocus=e=>e.target.select();
+$('hw-copy').onclick=async()=>{const ok=await hwCopy($('hw-url').value);hwToast(ok?'Ссылка скопирована':'Не получилось — выдели ссылку и скопируй');if(!ok)$('hw-url').select();};
+$('hw-share').onclick=()=>{const d=hwDraft();navigator.share({title:d.title||'Задание',text:`Задание по сечениям: ${d.title}`,url:$('hw-url').value}).catch(()=>{});};
+$('hw-try').onclick=()=>{location.href=$('hw-url').value;};
+
+// ===== ученик =====
+const hwKey=code=>'sech-hw-'+code.slice(-4)+code.length;
+function hwProgress(code,n){
+  const p=loadJSON(hwKey(code),null);
+  if(p&&Array.isArray(p.res)&&p.res.length===n)return p;
+  return {name:store.get('sech-hw-name',''),res:Array.from({length:n},()=>({status:0,mode:'guide',sec:0,err:0,hints:0,auto:0,steps:0,guide:false})),at:0};
+}
+const hwSave=()=>{if(hwRun)store.set(hwKey(hwRun.code),JSON.stringify(hwRun.prog));};
+const hwCur=()=>hwRun&&hwRun.i>=0?hwRun.prog.res[hwRun.i]:null;
+// time runs only while the task is on screen
+function hwTick(){const r=hwRun,c=hwCur();if(!r||!c||r.t0==null)return;c.sec+=(Date.now()-r.t0)/1000;r.t0=Date.now();}
+function hwPause(){if(!hwRun)return;hwTick();hwRun.t0=null;hwSave();}
+function hwResume(){const c=hwCur();if(hwRun&&c&&!c.status&&!document.hidden)hwRun.t0=Date.now();}
+document.addEventListener('visibilitychange',()=>{if(!hwRun||hwRun.i<0)return;if(document.hidden)hwPause();else hwResume();});
+// what the trainer reports while a task of the set is solved
+function hwNote(kind){
+  const c=hwCur();if(!c||c.status||!hwRun.on)return;
+  if(kind==='err')c.err++;else if(kind==='hint')c.hints++;else if(kind==='auto')c.auto=(c.auto||0)+1;else if(kind==='mode'){if(mode==='guide')c.guide=true;}
+  hwSave();
+}
+function hwSolvedNow(){
+  const c=hwCur();if(!c||c.status||!hwRun.on)return;
+  hwTick();hwRun.t0=null;c.status=revealed?2:1;c.steps=stepsDone;c.mode=c.guide||mode==='guide'?'guide':'free';hwSave();
+}
+function hwOff(){if(hwRun){hwPause();hwRun.on=false;hwRun=null;}}
+function hwStartTask(code,set,i){
+  hwOff();
+  redoOn=null;redoRun=false;dailyOn=null;lesson=null;walk=null;ownTask=null;bankCur=null;presetKey='';$('lcard').hidden=true;
+  const t=set.tasks[i],b=buildTask(t);
+  if(b.error||!b.st){hwShowError('broken');return;}
+  hwRun={code,set,i,prog:hwProgress(code,set.tasks.length),on:true,t0:null};
+  const c=hwCur();if(!c.status&&mode==='guide')c.guide=true;
+  customSolid=b.solid;solidKey=b.solid.key;presetTitle=`Задача ${i+1} из ${set.tasks.length}`;
+  loadTask(b.st.given);
+  if(c.status)setFeedback('',c.status===1?'Эта задача уже решена — можно построить ещё раз, итог не изменится.':'В этой задаче ты смотрел ответ — можно построить ещё раз, итог не изменится.');
+  hwResume();
+  // one history entry for all the tasks: «back» always returns to the page of the set
+  const h=`#hw=${code}&t=${i+1}`;if(location.hash!==h)history[location.hash.startsWith(`#hw=${code}&t=`)?'replaceState':'pushState'](null,'',h);
+  showView('train');renderAll();
+}
+function hwNextTask(){
+  const r=hwRun;if(!r)return;
+  const n=r.set.tasks.length,res=r.prog.res,j=[...Array(n).keys()].map(k=>(r.i+1+k)%n).find(k=>!res[k].status);
+  if(j==null){const code=r.code;hwOff();history.replaceState(null,'','#hw='+code);hwRoute('#hw='+code);return;}
+  hwStartTask(r.code,r.set,j);
+}
+// the panel of the trainer while a task of the set is solved
+function hwPanel(){
+  const r=hwRun,n=r.set.tasks.length,c=hwCur(),left=r.prog.res.filter(x=>!x.status).length;
+  $('eyebrow-task').textContent=`Задание · ${r.i+1} из ${n}`;
+  $('solid-title').textContent=r.set.title+' · '+fmt(st.solid.def.title);
+  if(solved){
+    $('btn-next').textContent=left?'Следующая задача':'К итогу';
+    $('done-text').textContent=`${polyTitle().replace(/^./,c=>c.toUpperCase())}. ${c&&c.status===2?'Ответ показан — учитель это увидит.':`Время: ${hwTime(c?c.sec:0)}, ошибок: ${c?c.err:0}, подсказок: ${c?c.hints:0}${c&&c.auto?`, шагов за тебя: ${c.auto}`:''}.`}${left?` Осталось: ${hwTasksWord(left)}.`:' Все задачи пройдены.'}`;
+  }
+  $('stamp-kind').textContent='Задание';
+}
+function hwShowError(kind){
+  hwOff();showView('hw');
+  const v=$('view-hw');
+  v.innerHTML=`<div class="hw-card hw-err">
+    <span class="hw-err-ic">${hwIc('broken')}</span>
+    <h1>${kind==='new'?'Ссылка из новой версии сайта':'Ссылка не открылась'}</h1>
+    <p>${kind==='new'?'Это задание сделано в более новой версии тренажёра. Обнови страницу — если не помогло, закрой вкладку и открой ссылку заново.':'Похоже, ссылку скопировали не целиком или в ней что-то изменилось — так бывает, когда мессенджер обрезает длинные ссылки. Попроси прислать её ещё раз или скопируй целиком, от начала до конца.'}</p>
+    <div class="solve-row">${kind==='new'?'<button class="btn primary" id="hw-reload">Обновить страницу</button>':''}<button class="btn${kind==='new'?'':' primary'}" id="hw-home">На главную</button></div>
+  </div>`;
+  $('hw-home').onclick=()=>goLearn();
+  if($('hw-reload'))$('hw-reload').onclick=()=>location.reload();
+}
+function hwStats(res){
+  const done=res.filter(x=>x.status===1).length,seen=res.filter(x=>x.status===2).length;
+  return {done,seen,sec:res.reduce((s,x)=>s+Math.round(x.sec),0),err:res.reduce((s,x)=>s+x.err,0),hints:res.reduce((s,x)=>s+x.hints,0),auto:res.reduce((s,x)=>s+(x.auto||0),0)};
+}
+const hwStatusText=x=>x.status===1?'решена':x.status===2?'смотрел ответ':'не решена';
+const hwModeText=x=>x.mode==='free'?'сам':'по шагам';
+// the student's page of the set: name, tasks, then the result to send
+function hwSetPage(code,set){
+  showView('hw');
+  const prog=hwProgress(code,set.tasks.length),st0=hwStats(prog.res),n=set.tasks.length,left=prog.res.filter(x=>!x.status).length;
+  const all=!left;
+  const v=$('view-hw');
+  v.innerHTML=`<div class="hw-head">
+      <p class="hw-kicker">Задание от учителя · ${hwTasksWord(n)}</p>
+      <h1 class="hw-title">${esc(set.title||'Задание')}</h1>
+      <p class="hw-sub">${all?'Все задачи пройдены. Отправь итог учителю.':left<n?`Решено ${n-left} из ${n}. Продолжай — прогресс сохраняется на этом устройстве.`:'Построй сечение в каждой задаче. Режим можно выбрать сверху: «По шагам» — с подсказкой-целью, «Сам» — без. Учитель увидит время, ошибки и подсказки.'}</p>
+    </div>
+    <label class="hw-field hw-name"><span>Твоё имя и фамилия</span><input id="hw-name" maxlength="40" autocomplete="name" placeholder="Например: Маша Котова" value="${esc(prog.name||'')}"></label>
+    <ol class="hw-run" style="order:${all?3:0}">${set.tasks.map((t,i)=>{const x=prog.res[i];return `<li><button class="hw-open${x.status?' is-solved':''}" data-t="${i}">
+      <span class="hw-pic">${hwTaskSvg(t)}</span>
+      <span class="hw-txt"><b>Задача ${i+1}. ${esc(hwTaskName(t))}</b><small>${x.status?`${hwStatusText(x)} · ${hwTime(x.sec)} · ошибок ${x.err} · подсказок ${x.hints}${x.auto?` · шагов за тебя ${x.auto}`:''}`:esc('Сечение через '+fmt(t.points.map(p=>p.name).join(', ')))}</small></span>
+      <span class="hw-state${x.status===1?' ok':x.status===2?' seen':''}">${x.status===1?hwIc('check'):x.status===2?hwIc('eye'):''}</span>
+    </button></li>`;}).join('')}</ol>
+    ${all?'':`<button class="btn primary hw-go" id="hw-go" data-arrow>${left<n?'Продолжить':'Начать'}</button>`}
+    <div class="hw-card hw-sum"${left===n?' hidden':''}>
+      <h2>${all?'Итог':'Итог пока'}</h2>
+      <div class="hw-nums"><span><b>${st0.done}</b><small>${hwN(st0.done,'решена','решены','решено')} из ${n}</small></span><span><b>${hwTime(st0.sec).replace(/ \d+ с$/,'')}</b><small>время</small></span><span><b>${st0.err}</b><small>${hwN(st0.err,'ошибка','ошибки','ошибок')}</small></span><span><b>${st0.hints+st0.auto}</b><small>помощь</small></span></div>
+      <p class="solve-note">${all?'Учитель увидит твоё имя и как решена каждая задача.':'Можно отправить и сейчас — нерешённые задачи учитель увидит как нерешённые.'}</p>
+      <div class="solve-row"><button class="btn${all?' primary':''}" id="hw-send">${hwIc('link')}Отправить ссылкой</button><button class="btn" id="hw-card">${hwIc('pic')}Картинкой</button></div>
+      <p class="hw-status" id="hw-status" aria-live="polite"></p>
+    </div>`;
+  v.querySelectorAll('[data-arrow]').forEach(b=>b.insertAdjacentHTML('beforeend',ICON_ARROW));
+  const nameIn=$('hw-name');
+  nameIn.addEventListener('input',()=>{prog.name=nameIn.value.slice(0,40);store.set(hwKey(code),JSON.stringify(prog));store.set('sech-hw-name',prog.name.trim());});
+  const needName=()=>{if(nameIn.value.trim())return false;nameIn.focus();nameIn.closest('.hw-field').classList.add('need');$('hw-status')&&($('hw-status').textContent='Сначала впиши имя — иначе учитель не узнает, чей это итог.');return true;};
+  nameIn.addEventListener('input',()=>nameIn.closest('.hw-field').classList.remove('need'));
+  v.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>hwStartTask(code,set,+b.dataset.t));
+  if($('hw-go'))$('hw-go').onclick=()=>{const i=prog.res.findIndex(x=>!x.status);hwStartTask(code,set,i<0?0:i);};
+  const resultCode=()=>{prog.at=Date.now();store.set(hwKey(code),JSON.stringify(prog));return HW.encodeResult({name:nameIn.value.trim(),title:set.title,tasks:set.tasks,res:prog.res,at:prog.at},hwDefLabels);};
+  if($('hw-send'))$('hw-send').onclick=async()=>{
+    if(needName())return;
+    const url=hwUrl('hwr',resultCode()),text=`${nameIn.value.trim()} — итог задания «${set.title}»`;
+    if(navigator.share){try{await navigator.share({title:'Итог задания',text,url});$('hw-status').textContent='Готово. Если учитель не получил — нажми ещё раз.';return;}catch(e){if(e&&e.name==='AbortError')return;}}
+    const ok=await hwCopy(url);
+    $('hw-status').textContent=ok?'Ссылка на итог скопирована — вставь её в чат с учителем.':'Не получилось скопировать. Ссылка: '+url;
+  };
+  if($('hw-card'))$('hw-card').onclick=async()=>{
+    if(needName())return;
+    const code2=resultCode(),blob=await hwCardImage({name:nameIn.value.trim(),title:set.title,tasks:set.tasks,res:prog.res,at:prog.at});
+    const file=new File([blob],'itog-zadaniya.png',{type:'image/png'}),url=hwUrl('hwr',code2);
+    if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:'Итог задания',text:url});$('hw-status').textContent='Готово.';return;}catch(e){if(e&&e.name==='AbortError')return;}}
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=file.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+    $('hw-status').textContent='Картинка сохранена — отправь её учителю.';
+  };
+}
+// the result as a picture: a sheet of squared paper, easy to send in any chat
+async function hwCardImage(r){
+  if(document.fonts&&document.fonts.load)try{await Promise.all([document.fonts.load('600 40px "Golos Text"'),document.fonts.load('400 30px "Golos Text"')]);}catch(e){}
+  const W=1080,rowH=150,H=520+r.tasks.length*rowH+120,c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');
+  const F=(w,s)=>`${w} ${s}px "Golos Text", system-ui, sans-serif`;
+  g.fillStyle='#fffdf8';g.fillRect(0,0,W,H);
+  g.strokeStyle='#efe8da';g.lineWidth=2;for(let x=0;x<=W;x+=40){g.beginPath();g.moveTo(x,0);g.lineTo(x,H);g.stroke();}for(let y=0;y<=H;y+=40){g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke();}
+  g.fillStyle='#f26b3a';g.fillRect(0,0,W,14);
+  const fit=(t,max,font)=>{g.font=font;if(g.measureText(t).width<=max)return t;while(t.length>1&&g.measureText(t+'…').width>max)t=t.slice(0,-1);return t+'…';};
+  g.fillStyle='#776f63';g.font=F(500,30);g.fillText('Сечения · итог задания',80,100);
+  g.fillStyle='#2a2723';g.fillText(fit(r.title||'Задание',W-160,F(600,52)),80,172);
+  g.font=F(600,64);g.fillText(fit(r.name,W-160,F(600,64)),80,268);
+  const s=hwStats(r.res),n=r.tasks.length;
+  g.fillStyle='#776f63';g.font=F(400,30);
+  g.fillText(`${new Date(r.at).toLocaleString('ru-RU',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})} · решено ${s.done} из ${n} · ${hwTime(s.sec)}`,80,322);
+  g.fillText(`ошибок ${s.err} · подсказок ${s.hints}${s.auto?` · шагов за него ${s.auto}`:''}${s.seen?` · ответ смотрел: ${s.seen}`:''}`,80,366);
+  r.tasks.forEach((t,i)=>{
+    const y=430+i*rowH,x=r.res[i];
+    g.fillStyle='#ffffff';g.strokeStyle='#e3dac8';g.lineWidth=2;g.beginPath();g.roundRect?g.roundRect(60,y,W-120,rowH-24,18):g.rect(60,y,W-120,rowH-24);g.fill();g.stroke();
+    const col=x.status===1?'#1f6b52':x.status===2?'#b46f12':'#b2aa9a';
+    g.strokeStyle=col;g.lineWidth=6;g.lineCap='round';g.lineJoin='round';g.beginPath();g.arc(124,y+63,30,0,Math.PI*2);g.stroke();
+    g.beginPath();if(x.status===1){g.moveTo(110,y+64);g.lineTo(120,y+74);g.lineTo(140,y+52);}else if(x.status===2){g.arc(124,y+63,6,0,Math.PI*2);}else{g.moveTo(112,y+63);g.lineTo(136,y+63);}g.stroke();
+    g.fillStyle='#2a2723';g.font=F(600,34);g.fillText(fit(`${i+1}. ${hwTaskName(t)}`,W-300,F(600,34)),180,y+54);
+    g.fillStyle='#776f63';g.font=F(400,28);
+    g.fillText(x.status?`${hwStatusText(x)} · ${hwModeText(x)} · ${hwTime(x.sec)} · ошибок ${x.err} · подсказок ${x.hints}${x.auto?` · за него ${x.auto}`:''}`:'не решена',180,y+98);
+  });
+  g.fillStyle='#776f63';g.font=F(400,26);g.fillText('Ссылка на итог — в сообщении с картинкой',80,H-56);
+  return await new Promise(res=>c.toBlob(res,'image/png'));
+}
+// ===== учитель: итог ученика =====
+function hwResultPage(r){
+  hwOff();showView('hw');
+  const s=hwStats(r.res),n=r.tasks.length,v=$('view-hw');
+  const when=r.at?new Date(r.at).toLocaleString('ru-RU',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'}):'';
+  v.innerHTML=`<div class="hw-head">
+      <p class="hw-kicker">Итог ученика${when?' · '+when:''}</p>
+      <h1 class="hw-title">${esc(r.name||'Без имени')}</h1>
+      <p class="hw-sub">${esc(r.title||'Задание')}</p>
+    </div>
+    <div class="hw-card hw-sum">
+      <div class="hw-nums"><span><b>${s.done}</b><small>${hwN(s.done,'решена','решены','решено')} из ${n}</small></span><span><b>${hwTime(s.sec).replace(/ \d+ с$/,'')}</b><small>время</small></span><span><b>${s.err}</b><small>${hwN(s.err,'ошибка','ошибки','ошибок')}</small></span><span><b>${s.hints+s.auto}</b><small>помощь</small></span></div>
+    </div>
+    <ol class="hw-run hw-res">${r.tasks.map((t,i)=>{const x=r.res[i];return `<li><div class="hw-open">
+      <span class="hw-pic">${hwTaskSvg(t)}</span>
+      <span class="hw-txt"><b>Задача ${i+1}. ${esc(hwTaskName(t))}</b><small>${esc(hwTaskThru(t))}</small>
+        <span class="hw-tags"><i class="${x.status===1?'ok':x.status===2?'seen':'no'}">${hwStatusText(x)}</i>${x.status?`<i>${hwModeText(x)}</i><i>${hwTime(x.sec)}</i><i${x.err?' class="bad"':''}>${x.err} ${hwN(x.err,'ошибка','ошибки','ошибок')}</i><i>${x.hints} ${hwN(x.hints,'подсказка','подсказки','подсказок')}</i>${x.auto?`<i class="bad">${x.auto} ${stepsWord(x.auto)} за ученика</i>`:''}${x.steps?`<i>всего ${x.steps} ${stepsWord(x.steps)}</i>`:''}`:''}</span></span>
+      <button class="hw-mini" data-see="${i}" aria-label="Разбор задачи ${i+1}">${hwIc('eye')}</button>
+    </div></li>`;}).join('')}</ol>
+    <p class="solve-note hw-foot">«Ошибка» — построение, которое тренажёр не принял: соединил точки разных граней, отметил пересечение скрещивающихся прямых и т. п. «Подсказка» — нажатая кнопка «Подсказка», «шаг за ученика» — «Сделать шаг за меня»; «помощь» — подсказки и шаги за ученика вместе. «По шагам» — ученик видел цель каждого шага, «сам» — строил без неё. Сайт ничего не хранит: итог — в самой ссылке.</p>
+    <div class="solve-row"><button class="btn" id="hw-new2">Составить своё задание</button><button class="btn ghost" id="hw-home">На главную</button></div>`;
+  v.querySelectorAll('[data-see]').forEach(b=>b.onclick=()=>{const t=r.tasks[+b.dataset.see],x=buildTask(t);if(x.error)return;x.title=hwTaskName(t);startWalk(x);});
+  $('hw-new2').onclick=()=>{location.hash='hw-new';};$('hw-home').onclick=()=>goLearn();
+}
+function hwRoute(h){
+  walk=null;
+  if(h==='#hw-new'){hwOff();hwBuilding=true;goSolve();return;}
+  if(h.startsWith('#hwr=')){const d=HW.decodeResult(h.slice(5),hwDefLabels);return d.error?hwShowError(d.error):hwResultPage(d.result);}
+  const m=h.match(/^#hw=([^&]*)(?:&t=(\d+))?$/),code=m?m[1]:'',d=m?HW.decodeSet(code,hwDefLabels):{error:'broken'};
+  if(d.error)return hwShowError(d.error);
+  const t=m[2]?+m[2]-1:-1;
+  if(t>=0&&t<d.set.tasks.length){
+    if(hwRun&&hwRun.code===code&&hwRun.i===t&&st){showView('train');renderAll();hwResume();return;}
+    return hwStartTask(code,d.set,t);
+  }
+  hwOff();hwSetPage(code,d.set);
+}
 function goSolve(){
-  lesson=null;$('lcard').hidden=true;
-  showView('solve');renderForm();
+  lesson=null;$('lcard').hidden=true;hwOff();
+  showView('solve');renderForm();hwBuildRender();
 }
 
 // ---------- views: Обучение / Практика / Разбор / Теория ----------
@@ -2354,13 +2660,16 @@ function goSolve(){
 const setTopH=()=>document.documentElement.style.setProperty('--toph',document.querySelector('.top').offsetHeight+'px');
 addEventListener('resize',setTopH);
 function showView(v){
-  $('view-learn').hidden=v!=='learn';$('view-train').hidden=v!=='train';$('view-theory').hidden=true;$('view-solve').hidden=v!=='solve';
-  const tab=v==='train'?(lesson?'learn':walk||ownTask?'solve':'train'):v;
+  $('view-learn').hidden=v!=='learn';$('view-train').hidden=v!=='train';$('view-theory').hidden=true;$('view-solve').hidden=v!=='solve';$('view-hw').hidden=v!=='hw';
+  const tab=v==='train'?(lesson?'learn':walk||ownTask?'solve':hwRun?'':'train'):v==='hw'?'':v;
   ['learn','train','solve'].forEach(t=>$('tab-'+t).setAttribute('aria-pressed',tab===t));
   // practice-only controls
   const practice=v==='train'&&!lesson&&!walk&&!ownTask;
   $('mode-seg').hidden=$('btn-menu').hidden=!practice;
-  $('btn-exit').hidden=!lesson;$('btn-answer').hidden=!!lesson||!!walk;
+  if(v==='train'&&hwRun&&!lesson)$('mode-seg').hidden=false;
+  document.body.classList.toggle('in-hw',v==='hw'||(v==='train'&&!!hwRun));
+  $('btn-exit').hidden=!lesson&&!hwRun;$('btn-answer').hidden=!!lesson||!!walk;
+  $('btn-exit').textContent=hwRun&&!lesson?'К списку задач':'Выйти к урокам';
   // a lesson takes the whole screen: no header, no tabs — only the drawing, the step and a way out
   document.body.classList.toggle('focus',v==='train'&&!!lesson);
   document.body.classList.toggle('in-train',v==='train');
@@ -2369,9 +2678,9 @@ function showView(v){
   window.scrollTo(0,0);
   if(v==='train')requestAnimationFrame(draw);
 }
-function goLearn(){$('lcard').hidden=true;lesson=null;walk=null;ownTask=null;history.replaceState(null,'','#learn');showView('learn');}
+function goLearn(){hwOff();$('lcard').hidden=true;lesson=null;walk=null;ownTask=null;history.replaceState(null,'','#learn');showView('learn');}
 function startDaily(){
-  redoOn=null;redoRun=false;
+  redoOn=null;redoRun=false;hwOff();
   $('lcard').hidden=true;lesson=null;walk=null;ownTask=null;customSolid=null;presetKey='';
   history.replaceState(null,'',location.pathname+location.search);
   const d=dailyTask();bankCur=null;solidKey=d.key;loadTask(d.given);dailyOn=dayKey();presetTitle='Задача дня';
@@ -2421,7 +2730,7 @@ $('onb-back').onclick=()=>onbI&&showOnb(onbI-1);
 $('onb-skip').onclick=()=>closeOnb(false);
 function goPractice(){
   $('lcard').hidden=true;
-  const wasLesson=!!lesson||!!walk||!!ownTask;lesson=null;walk=null;ownTask=null;
+  const wasLesson=!!lesson||!!walk||!!ownTask||!!hwRun;hwOff();lesson=null;walk=null;ownTask=null;
   history.replaceState(null,'',location.pathname+location.search);
   if(wasLesson||!st)newTask();
   showView('train');renderAll();
@@ -2429,6 +2738,7 @@ function goPractice(){
 function route(){
   const h=location.hash,m=h.match(/^#lesson-(\d+)$/);
   if(h==='#theory'){openRules();return;}
+  if(h.startsWith('#hw=')||h.startsWith('#hwr=')||h==='#hw-new'){hwRoute(h);return;}
   if(h==='#solve'){goSolve();return;}
   if(h==='#solve-try'){if(ownTask){showView('train');renderAll();}else goSolve();return;}
   if(h==='#solve-run'){if(walk){showView('train');renderAll();}else goSolve();return;}
@@ -2459,8 +2769,10 @@ if(document.fonts)document.fonts.ready.then(draw);
 newTask();
 // first visit: open the course; later visits keep whatever the link says
 if(!location.hash&&!lessonsDone().length&&store.get('sech-visited','')!=='1')history.replaceState(null,'','#learn');
-const firstVisit=!lessonsDone().length&&store.get('sech-visited','')!=='1'&&store.get('sech-onb','')!=='1';
-store.set('sech-visited','1');
+// a link with a teacher's task opens the task at once: the welcome and the questions wait for a usual visit
+const hwLink=/^#hw/.test(location.hash);
+const firstVisit=!hwLink&&!lessonsDone().length&&store.get('sech-visited','')!=='1'&&store.get('sech-onb','')!=='1';
+if(!hwLink)store.set('sech-visited','1');
 document.querySelectorAll('[data-arrow]').forEach(b=>b.insertAdjacentHTML('beforeend',ICON_ARROW));
 route();
 // the demo of the welcome screen: the real walkthrough of a task by the trace method, driven by the scroll

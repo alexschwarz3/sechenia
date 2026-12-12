@@ -12,8 +12,9 @@
 - `js/calc.js` — расчётные задачи с новыми числами и готовым разбором: углы и расстояния методом координат (`GEO`), задание 3 (`P3`, группы `P3G`), векторы. Шаг урока `{type:'number', calc:…, kinds:[…]}`.
 - `js/drills.js` — вопросы, собранные из решения задачи: «что дальше» (`next`), «найди ошибку» (`mistake`), «сколько сторон» (`count`), «какой приём» (`method`).
 - `js/app.js` — интерфейс: рисование на canvas (`drawNow`/`drawScene`, учебная проекция), движение камеры, разрез после решения, уроки, главная (цель дня, серия, задача дня, достижения — `addActivity`, `BADGES`), разбор по фото.
+- `js/homework.js` — задания учителя по ссылке: `#hw=` набор, `#hwr=` итог ученика (base64url + 4 знака проверки); интерфейс — блок «задания учителя» в `app.js`, вход — «Задание для класса» внизу «Разбора» (`#hw-new`).
 - `js/parse.js` — разбор текста условия; `js/ocr.js` — Tesseract; `js/ocr-paddle.js` — PaddleOCR (перечитывает рамку).
-- `tests/` — `node tests/lessons.test.js`, `node tests/parse.test.js`; стенд фото `tests/ocr-bench` (см. его README).
+- `tests/` — `node tests/lessons.test.js`, `node tests/parse.test.js`, `node tests/homework.test.js`; стенд фото `tests/ocr-bench` (см. его README).
 - `design/` — макеты, в git не идут.
 
 ## Правила
