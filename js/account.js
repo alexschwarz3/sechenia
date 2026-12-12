@@ -413,7 +413,25 @@ const SECH_ACC = (() => {
     renderHome(); renderSettings();
     if (location.hash.startsWith('#class')) route(location.hash);
   }
+  // главная, справа сверху рядом с серией: «Войти» (человек с плюсом) или кружок аккаунта
+  function renderHomeAcc() {
+    const top = document.querySelector('#view-learn .home-top'); if (!top) return;
+    let b = $('home-acc');
+    if (!b) {
+      const pill = $('streak-pill'), wrap = document.createElement('div'); wrap.className = 'home-top-r';
+      b = document.createElement('button'); b.id = 'home-acc'; b.type = 'button';
+      if (pill) { pill.replaceWith(wrap); wrap.append(b, pill); } else { wrap.append(b); top.append(wrap); }
+      b.onclick = (e) => {
+        if (!on()) { openLogin(); return; }
+        e.stopPropagation(); const sb = $('btn-settings'); if (sb) sb.click();
+        setTimeout(() => { const a = $('set-acc'); if (a) a.scrollIntoView({ block: 'start' }); }, 60);
+      };
+    }
+    if (on()) { b.className = 'home-acc in'; b.innerHTML = ic('user'); b.setAttribute('aria-label', 'Аккаунт: ' + whoAmI()); b.title = whoAmI(); b.hidden = false; }
+    else { b.className = 'home-acc'; b.innerHTML = ic('userAdd') + '<span>Войти</span>'; b.setAttribute('aria-label', 'Войти или создать аккаунт'); b.title = 'Войти или создать аккаунт'; b.hidden = !loginReady(); }
+  }
   function renderHome() {
+    renderHomeAcc();
     const box = $('cls-home'); if (!box) return;
     if (!on()) { box.hidden = true; return; }
     const m = me || J(lsGet('sech-acc-me', ''), null);

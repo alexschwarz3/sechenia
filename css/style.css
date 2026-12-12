@@ -2236,3 +2236,11 @@ a.acc-go[aria-disabled="true"]{opacity:.5;pointer-events:none}
 
 /* ===== v184 — регистрация: Google, Telegram и код на почту и на экране «Новый аккаунт» ===== */
 .acc-or-note{margin:-4px 0 0;text-align:center}
+
+/* ===== v185: вход на главной — справа сверху, рядом с серией ===== */
+.home-top-r{display:flex;align-items:center;gap:8px;flex:none}
+.home-acc{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:36px;min-width:36px;padding:0 14px 0 11px;border:none;border-radius:999px;background:var(--accent-soft);color:var(--accent);font:inherit;font-size:15px;font-weight:600;cursor:pointer}
+.home-acc .ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.home-acc.in{padding:0;width:36px;background:var(--panel);color:var(--ink)}
+.home-acc:active{transform:scale(.96)}
+@media (prefers-reduced-motion:reduce){.home-acc:active{transform:none}}
