@@ -67,6 +67,8 @@ const SECH_ACC = (() => {
   const fixCfg = () => { if (cfg && cfg.dev && lsGet('sech-dev-login', '') !== '1') cfg.mail = false; };
 
   function signedIn(o, keepDlg) {
+    // новый аккаунт (создан меньше минуты назад) — цель «регистрация» в Метрике, без данных о человеке
+    try { if (Date.now() - new Date(String(o.record.created).replace(' ', 'T')).getTime() < 60e3 && window.SECH_GOAL) SECH_GOAL('signup'); } catch (e) {}
     acc = { token: o.token, id: o.record.id, email: o.record.email || '', username: o.record.username || '', name: o.record.name || '' };
     if (dlg && dlg.open && !keepDlg) dlg.close();
     saveAcc(); lsSet(REV, '0');
@@ -498,7 +500,7 @@ const SECH_ACC = (() => {
     $('cls-new').onsubmit = async (e) => {
       e.preventDefault(); const name = $('cls-name').value.trim();
       if (!name) { $('cls-name').focus(); return; }
-      try { const c = await api('POST', '/api/sech/classes', { name }); await loadMe(); location.hash = 'class=' + c.id; }
+      try { const c = await api('POST', '/api/sech/classes', { name }); if (window.SECH_GOAL) SECH_GOAL('class_created'); await loadMe(); location.hash = 'class=' + c.id; }
       catch (err) { $('cls-new-msg').textContent = errText(err); }
     };
     v.querySelectorAll('[data-cls]').forEach((b) => (b.onclick = () => { location.hash = 'class=' + b.dataset.cls; }));

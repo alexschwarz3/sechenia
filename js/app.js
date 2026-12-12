@@ -425,9 +425,9 @@ $('btn-share').onclick=async()=>{
   try{
     const blob=shareBlob||(shareBlob=await shareImage());
     const file=new File([blob],'sechenie.png',{type:'image/png'});
-    if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],text:shareText()});return;}catch(e){if(e&&e.name==='AbortError')return;}}
+    if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],text:shareText()});window.SECH_GOAL&&SECH_GOAL('share');return;}catch(e){if(e&&e.name==='AbortError')return;}}
     const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=file.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
-    showToast({ic:'poly',t:'Картинка сохранена',s:'Отправь её другу — пусть тоже попробует'});
+    window.SECH_GOAL&&SECH_GOAL('share');showToast({ic:'poly',t:'Картинка сохранена',s:'Отправь её другу — пусть тоже попробует'});
   }catch(e){showToast({ic:'poly',t:'Не получилось сделать картинку',s:'Попробуй ещё раз'});}
   finally{b.disabled=false;}
 };
@@ -528,7 +528,7 @@ function recompute(){
   }
   if(isSolved(st)){
     expected=null;totalSteps=stepsDone;
-    if(!solved){solved=true;onSolvedNow();bankSolved();if(!revealed){solvedCount++;store.set('sech-solved',solvedCount);addActivity(dailyOn===dayKey()?'daily':ownTask?'own':'task');}if(ownTask&&ownTask.ownId)mineDone(ownTask.ownId);if(hwRun)hwSolvedNow();redoAfter(!revealed&&!bankHelp&&!taskErr);}
+    if(!solved){solved=true;onSolvedNow();bankSolved();if(!revealed){solvedCount++;store.set('sech-solved',solvedCount);addActivity(dailyOn===dayKey()?'daily':ownTask?'own':'task');window.SECH_GOAL&&SECH_GOAL('task_solved');if(ownTask)window.SECH_GOAL&&SECH_GOAL('photo_solved');}if(ownTask&&ownTask.ownId)mineDone(ownTask.ownId);if(hwRun)hwSolvedNow();redoAfter(!revealed&&!bankHelp&&!taskErr);}
   }else{
     expected=nextAction(st);
     autoExtendExpected();
@@ -1733,7 +1733,7 @@ function finishLesson(){
   if(lesson.def.exam)return finishExam();
   if(lesson.def.justifyRun)return finishJustify();
   // the try-out of the welcome: a short celebration, then the story goes on
-  if(lesson.intro){const tok=lesson;lesson.secDone=true;recompute();renderAll();haptic('done');
+  if(lesson.intro){window.SECH_GOAL&&SECH_GOAL('trial_done');const tok=lesson;lesson.secDone=true;recompute();renderAll();haptic('done');
     setTimeout(()=>{if(lesson!==tok)return;showCard({stamp:'Получилось',count:'Твоё первое сечение',title:'Это треугольник KLM',
       paras:['Плоскость прошла через три точки и разрезала куб — вот такой треугольник получился внутри.','На сайте так же, шаг за шагом, ты научишься строить любые сечения: от треугольника до шестиугольника.'],
       go:'Дальше',onGo:()=>{const f=tok.onDone;lesson=null;$('lcard').hidden=true;document.body.classList.remove('try-mode');f&&f();},alt:'',onAlt:null});
@@ -1754,7 +1754,7 @@ function finishLesson(){
   setTimeout(showLessonEnd,700);
 }
 function markDone(i){
-  const was=prog[i]&&prog[i].done;
+  const was=prog[i]&&prog[i].done;if(!was)window.SECH_GOAL&&SECH_GOAL('lesson_done');
   prog[i]=Object.assign(prog[i]||{},{done:1});
   if(LESSONS[i].review&&prog[i].box==null){prog[i].box=0;prog[i].due=Date.now()+REVIEW_DAYS[0]*DAY;}
   saveProg();

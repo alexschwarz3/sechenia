@@ -116,6 +116,7 @@ ${p.body}
 </div></footer>
 <script src="../seo/draw.js?v=${CFG.ASSET_V}" defer></script>
 <script src="../seo/seo.js?v=${CFG.ASSET_V}" defer></script>
+<script src="../js/metrika.js?v=${CFG.ASSET_V}" defer></script>
 </body>
 </html>
 `;

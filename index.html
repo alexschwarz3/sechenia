@@ -46,7 +46,7 @@
 <link rel="apple-touch-startup-image" href="icons/splash/dark-640x1136.png" media="(device-width: 320px) and (device-height: 568px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: dark)">
 <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
-<link rel="stylesheet" href="css/style.css?v=186">
+<link rel="stylesheet" href="css/style.css?v=187">
 </head>
 <body>
 <div class="onb" id="onb" hidden role="dialog" aria-modal="true" aria-labelledby="onb-title">
@@ -93,6 +93,9 @@
       <label class="set-row"><span><b>Вибрация</b><small>Лёгкий щелчок на верный шаг, двойной — на ошибку.</small></span><input type="checkbox" id="set-haptic"></label>
       <label class="set-row"><span><b>Клетка на чертеже</b></span><input type="checkbox" id="set-grid"></label>
       <label class="set-row"><span><b>Крупные подписи вершин</b></span><input type="checkbox" id="set-big"></label>
+    </section>
+    <section><h3>Статистика</h3>
+      <label class="set-row"><span><b>Яндекс Метрика</b><small>Обезличенная статистика посещений: какие разделы открывают, где бросают. Запись экрана выключена. <a href="privacy.html#metrika" target="_blank" rel="noopener">Подробнее</a></small></span><input type="checkbox" id="set-stats"></label>
     </section>
     <section><h3>Прогресс</h3>
       <button class="btn" id="set-reset">Сбросить прогресс курса</button>
@@ -493,24 +496,26 @@
 </main>
 
 <!-- аккаунт и синхронизация — до app.js: прогресс с сервера должен лечь в localStorage раньше, чем app.js его прочитает -->
-<script src="js/sync.js?v=186"></script>
-<script src="js/account.js?v=186"></script>
-<script src="js/lessons.js?v=186"></script>
-<script src="js/drills.js?v=186"></script>
-<script src="js/bank.js?v=186"></script>
-<script src="js/core.js?v=186"></script>
-<script src="js/calc.js?v=186"></script>
-<script src="js/justify.js?v=186"></script>
-<script src="js/look.js?v=186"></script>
-<script src="js/mathtext.js?v=186"></script>
-<script src="js/welcome3d.js?v=186"></script>
-<script src="js/welcome.js?v=186"></script>
-<script src="js/city.js?v=186"></script>
-<script src="js/parse.js?v=186"></script>
-<script src="js/homework.js?v=186"></script>
-<script src="js/ocr.js?v=186"></script>
-<script src="js/app.js?v=186"></script>
-<script src="js/pwa.js?v=186"></script>
+<!-- Яндекс Метрика — только после согласия (баннер внизу); до этого запросов к mc.yandex.ru нет -->
+<script src="js/metrika.js?v=187"></script>
+<script src="js/sync.js?v=187"></script>
+<script src="js/account.js?v=187"></script>
+<script src="js/lessons.js?v=187"></script>
+<script src="js/drills.js?v=187"></script>
+<script src="js/bank.js?v=187"></script>
+<script src="js/core.js?v=187"></script>
+<script src="js/calc.js?v=187"></script>
+<script src="js/justify.js?v=187"></script>
+<script src="js/look.js?v=187"></script>
+<script src="js/mathtext.js?v=187"></script>
+<script src="js/welcome3d.js?v=187"></script>
+<script src="js/welcome.js?v=187"></script>
+<script src="js/city.js?v=187"></script>
+<script src="js/parse.js?v=187"></script>
+<script src="js/homework.js?v=187"></script>
+<script src="js/ocr.js?v=187"></script>
+<script src="js/app.js?v=187"></script>
+<script src="js/pwa.js?v=187"></script>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 </body>
 </html>

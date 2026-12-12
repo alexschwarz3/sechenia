@@ -201,7 +201,7 @@ const WELCOME=(()=>{
     // the home page is drawn under the intro while the city grows — so the flight itself starts without a hitch
     const prepHome=()=>{if(homeReady)return;homeReady=true;if(window.SECH_HOME)window.SECH_HOME();};
     // the end: the camera flies out of the city — the city shrinks into its place on the home page, the home page comes up around it
-    const leave=()=>{if(left)return;left=true;try{localStorage.setItem('sech-intro','1');}catch(e){}
+    const leave=()=>{if(left)return;left=true;try{if(!localStorage.getItem('sech-intro')&&window.SECH_GOAL)SECH_GOAL('intro_done');localStorage.setItem('sech-intro','1');}catch(e){}
       const end=()=>{tone(false);el=null;const d=done;done=null;if(d)d();};
       prepHome();
       const hero=document.getElementById('hero-pic'),view=document.getElementById('view-learn'),head=document.querySelector('header.top');
@@ -245,7 +245,7 @@ const WELCOME=(()=>{
       if(p>=.995)leave();
     },true);
   }
-  function finish(){tone(false);try{localStorage.setItem('sech-intro','1');}catch(e){}
+  function finish(){tone(false);try{if(!localStorage.getItem('sech-intro')&&window.SECH_GOAL)SECH_GOAL('intro_done');localStorage.setItem('sech-intro','1');}catch(e){}
     const e=el;el=null;drop(e);if(done)done();done=null;}
   const should=()=>{try{return !localStorage.getItem('sech-intro');}catch(e){return false;}};
   return {show:cb=>{done=cb;cover();},should,story:cb=>{if(cb)done=cb;story();}};
