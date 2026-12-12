@@ -1,0 +1,3 @@
+# копия базы каждую ночь в 03:30 (Москва), проверка здоровья каждые 10 минут
+30 3 * * * root /usr/local/bin/sechenia-backup >> /var/log/sechenia-backup.log 2>&1
+*/10 * * * * root /usr/local/bin/sechenia-health

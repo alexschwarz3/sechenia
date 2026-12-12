@@ -1,0 +1,24 @@
+[Unit]
+Description=PocketBase (sechenia API)
+After=network.target
+
+[Service]
+Type=simple
+User=pocketbase
+Group=pocketbase
+WorkingDirectory=/opt/pocketbase
+EnvironmentFile=/opt/pocketbase/.env
+# слушает только localhost: снаружи доступ только через Caddy (HTTPS)
+ExecStart=/opt/pocketbase/pocketbase serve --http=127.0.0.1:8090 --dir=/opt/pocketbase/pb_data --hooksDir=/opt/pocketbase/pb_hooks --migrationsDir=/opt/pocketbase/pb_migrations --origins=https://alexschwarz3.github.io,https://sechenia.ru,https://www.sechenia.ru,http://127.0.0.1:8765,http://localhost:8765
+Restart=always
+RestartSec=3
+LimitNOFILE=4096
+# защита
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/opt/pocketbase/pb_data
+
+[Install]
+WantedBy=multi-user.target

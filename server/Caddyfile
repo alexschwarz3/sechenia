@@ -1,0 +1,30 @@
+# API тренажёра. Пока домена нет — временный адрес sslip.io (сертификат Let's Encrypt настоящий).
+# CORS задаёт сам PocketBase (--origins в pocketbase.service).
+# Когда будет api.sechenia.ru — добавить его в первую строку через запятую, sslip можно оставить.
+
+193-42-126-122.sslip.io {
+	encode zstd gzip
+	# админка PocketBase — только через SSH-туннель (ssh -L 8090:127.0.0.1:8090 ...)
+	@admin path /_/*
+	respond @admin 404
+	reverse_proxy 127.0.0.1:8090 {
+		header_up X-Real-IP {remote_host}
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		-Server
+	}
+	log {
+		output file /var/log/caddy/api.log {
+			roll_size 20MiB
+			roll_keep 5
+		}
+	}
+}
+
+# голый IP: просто отвечаем, что здесь ничего нет
+:80 {
+	respond "sechenia api" 200
+}
