@@ -1,6 +1,6 @@
 # API тренажёра. Пока домена нет — временный адрес sslip.io (сертификат Let's Encrypt настоящий).
 # CORS задаёт сам PocketBase (--origins в pocketbase.service).
-# Когда будет api.sechenia.ru — добавить его в первую строку через запятую, sslip можно оставить.
+# api.sechenia.ru добавляет сам sechenia-domain (server/domain.sh), когда домен начнёт указывать сюда. sslip остаётся.
 
 193-42-126-122.sslip.io {
 	encode zstd gzip

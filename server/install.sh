@@ -34,6 +34,7 @@ install -d -o caddy -g caddy /var/log/caddy
 install -m 755 "$HERE/backup.sh" /usr/local/bin/sechenia-backup
 install -m 755 "$HERE/health.sh" /usr/local/bin/sechenia-health
 install -m 755 "$HERE/secrets.sh" /usr/local/bin/sechenia-secrets
+install -m 755 "$HERE/domain.sh" /usr/local/bin/sechenia-domain
 install -m 644 "$HERE/sechenia.cron" /etc/cron.d/sechenia
 
 systemctl daemon-reload
@@ -42,4 +43,5 @@ systemctl restart pocketbase
 caddy validate --config /etc/caddy/Caddyfile >/dev/null
 chown -R caddy:caddy /var/log/caddy   # validate от root создаёт журнал от root — Caddy потом не может в него писать
 systemctl reload caddy 2>/dev/null || systemctl restart caddy
+/usr/local/bin/sechenia-domain || true   # api.sechenia.ru — если домен уже указывает сюда
 echo OK

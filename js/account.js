@@ -3,7 +3,9 @@
 // Сервер — server/ (PocketBase). Адрес сервера — одна строка API ниже.
 // Подключается до app.js: при запуске кладёт пришедший с сервера прогресс в localStorage, пока app.js его не прочитал.
 const SECH_ACC = (() => {
-  const API = 'https://193-42-126-122.sslip.io';
+  // адрес сервера: на sechenia.ru — свой домен, на github.io и localhost — временный sslip. Если основной не отвечает — запасной.
+  const API_DOMAIN = 'https://api.sechenia.ru', API_SSLIP = 'https://193-42-126-122.sslip.io';
+  let API = /(^|\.)sechenia\.ru$/.test(location.hostname) ? API_DOMAIN : API_SSLIP;
   const CONSENT_VER = '2026-12';
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -24,10 +26,14 @@ const SECH_ACC = (() => {
   const saveAcc = () => lsSet(ACC, acc ? JSON.stringify(acc) : null);
 
   async function api(method, path, body) {
-    const r = await fetch(API + path, {
+    const go = () => fetch(API + path, {
       method, headers: { 'Content-Type': 'application/json', ...(acc && acc.token ? { Authorization: acc.token } : {}) },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
+    let r;
+    try { r = await go(); }
+    catch (e) { if (API === API_SSLIP || !navigator.onLine) throw e; API = API_SSLIP; r = await go(); } // домен ещё не заработал
+
     const data = await r.json().catch(() => null);
     if (r.status === 401 && acc) { signOut(true); }
     if (!r.ok) { const e = new Error((data && data.message) || 'Сервер не ответил'); e.status = r.status; e.data = data; throw e; }
