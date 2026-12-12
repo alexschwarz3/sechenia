@@ -46,7 +46,7 @@
 <link rel="apple-touch-startup-image" href="icons/splash/dark-640x1136.png" media="(device-width: 320px) and (device-height: 568px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: dark)">
 <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
-<link rel="stylesheet" href="css/style.css?v=172">
+<link rel="stylesheet" href="css/style.css?v=176">
 </head>
 <body>
 <div class="onb" id="onb" hidden role="dialog" aria-modal="true" aria-labelledby="onb-title">
@@ -77,6 +77,7 @@
   <button class="btn icon-btn" id="btn-settings" aria-expanded="false" aria-controls="settings" aria-label="Настройки" title="Настройки"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.8 1.8M16.7 16.7l1.8 1.8M5.5 18.5l1.8-1.8M16.7 7.3l1.8-1.8"/><circle cx="12" cy="12" r="6.6"/></svg></button>
   <div class="menu settings" id="settings" hidden role="dialog" aria-label="Настройки">
     <div class="set-head"><h2>Настройки</h2><button class="btn ghost" id="set-close" aria-label="Закрыть"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <section id="set-acc" class="set-acc" hidden></section>
     <section><h3>Подсказки на чертеже</h3>
       <label class="set-row"><span><b>Точки пересечения кружками</b><small>Где прямые реально пересекаются, появляется кружок — нажми, и там будет точка. Удобнее, но думать приходится меньше.</small></span><input type="checkbox" id="set-autopts"></label>
       <label class="set-row"><span><b>Продлевать рёбра автоматически</b><small>Ребро само тянется пунктиром до прямой сечения из той же плоскости.</small></span><input type="checkbox" id="set-autoext"></label>
@@ -171,6 +172,9 @@
     <button class="home-tile" id="tile-photo"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="3"/><circle cx="12" cy="12.5" r="3.5"/><path d="M9 6l1.5-2h3L15 6"/></svg><b>Разбор по фото</b><span>Сфоткай свою задачу</span></button>
     <button class="home-tile" id="tile-daily"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.8l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></svg><b>Задача дня</b><span id="daily-sub"></span></button>
   </div>
+
+  <!-- класс: задания учителя и вход в «Мои классы» (рисует js/account.js, только после входа) -->
+  <div class="cls-home" id="cls-home" hidden></div>
 
   <div class="goal-card" id="goal-card">
     <div class="goal-row">
@@ -352,6 +356,7 @@
       <label class="hw-field"><span>Ссылка для учеников</span><input id="hw-url" readonly></label>
       <div class="solve-row"><button class="btn primary" id="hw-copy">Скопировать ссылку</button><button class="btn" id="hw-share" hidden>Поделиться</button><button class="btn ghost" id="hw-try">Открыть как ученик</button></div>
       <p class="solve-note">Ученик решит задачи и пришлёт итог ссылкой или картинкой. Открой ссылку итога — увидишь, кто и как решал. Сайт ничего не хранит: всё задание — в самой ссылке.</p>
+      <div id="hw-class"></div>
     </div>
     <div class="solve-row"><button class="btn primary" id="hw-make" data-arrow>Получить ссылку</button><button class="btn ghost" id="hw-quit">Выйти из конструктора</button></div>
     <h2 class="hw-add-h" id="hw-add-h">Добавить задачу</h2>
@@ -430,6 +435,8 @@
 
 <!-- задание по ссылке: экран ученика (#hw=…) и итог для учителя (#hwr=…); содержимое рисует app.js -->
 <section id="view-hw" class="hw" hidden></section>
+<!-- класс: #class — мои классы, #class=ID — таблица учителя, #join=КОД — вступление; рисует js/account.js -->
+<section id="view-class" class="hw cls" hidden></section>
 
 <section id="view-theory" class="theory rules" hidden role="dialog" aria-modal="true" aria-labelledby="rules-title">
   <div class="rules-head"><h1 id="rules-title">Правила</h1><button class="btn" id="rules-close">Закрыть</button></div>
@@ -480,22 +487,25 @@
 </section>
 </main>
 
-<script src="js/lessons.js?v=172"></script>
-<script src="js/drills.js?v=172"></script>
-<script src="js/bank.js?v=172"></script>
-<script src="js/core.js?v=172"></script>
-<script src="js/calc.js?v=172"></script>
-<script src="js/justify.js?v=172"></script>
-<script src="js/look.js?v=172"></script>
-<script src="js/mathtext.js?v=172"></script>
-<script src="js/welcome3d.js?v=172"></script>
-<script src="js/welcome.js?v=172"></script>
-<script src="js/city.js?v=172"></script>
-<script src="js/parse.js?v=172"></script>
-<script src="js/homework.js?v=172"></script>
-<script src="js/ocr.js?v=172"></script>
-<script src="js/app.js?v=172"></script>
-<script src="js/pwa.js?v=172"></script>
+<!-- аккаунт и синхронизация — до app.js: прогресс с сервера должен лечь в localStorage раньше, чем app.js его прочитает -->
+<script src="js/sync.js?v=176"></script>
+<script src="js/account.js?v=176"></script>
+<script src="js/lessons.js?v=176"></script>
+<script src="js/drills.js?v=176"></script>
+<script src="js/bank.js?v=176"></script>
+<script src="js/core.js?v=176"></script>
+<script src="js/calc.js?v=176"></script>
+<script src="js/justify.js?v=176"></script>
+<script src="js/look.js?v=176"></script>
+<script src="js/mathtext.js?v=176"></script>
+<script src="js/welcome3d.js?v=176"></script>
+<script src="js/welcome.js?v=176"></script>
+<script src="js/city.js?v=176"></script>
+<script src="js/parse.js?v=176"></script>
+<script src="js/homework.js?v=176"></script>
+<script src="js/ocr.js?v=176"></script>
+<script src="js/app.js?v=176"></script>
+<script src="js/pwa.js?v=176"></script>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 </body>
 </html>

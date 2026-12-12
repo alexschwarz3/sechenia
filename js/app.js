@@ -2619,6 +2619,7 @@ function hwLinkRender(){
   if(!d.tasks.length){$('hw-link').hidden=true;return hwBuildRender();}
   $('hw-url').value=hwUrl('hw',HW.encodeSet({title:d.title||'Задание',tasks:d.tasks,opts:hwOptsOf(d)},hwDefLabels));
   $('hw-share').hidden=!navigator.share;
+  hwEmit('link',{code:$('hw-url').value.split('#hw=')[1]});
 }
 // a task from the form joins the set — only if the solver can build it step by step
 function hwAddFromForm(){
@@ -2684,7 +2685,10 @@ function hwNote(kind){
 function hwSolvedNow(){
   const c=hwCur();if(!c||c.status||!hwRun.on)return;
   hwTick();hwRun.t0=null;c.status=revealed?2:1;c.steps=stepsDone;c.mode=c.guide||mode==='guide'?'guide':'free';hwSave();
+  hwEmit('done',{code:hwRun.code,i:hwRun.i,res:{...c},st});
 }
+// аккаунт (js/account.js): задание класса — итоги уходят учителю на сервер сами
+function hwEmit(type,d){try{dispatchEvent(new CustomEvent('sech:hw',{detail:{type,...d}}));}catch(e){}}
 function hwOff(){if(hwRun){hwPause();const fixed=hwRun.set.opts.mode!=='any';hwRun.on=false;hwRun=null;if(fixed)mode=store.get('sech-mode','guide');}}
 function hwStartTask(code,set,i){
   hwOff();
@@ -2703,6 +2707,7 @@ function hwStartTask(code,set,i){
   // one history entry for all the tasks: «back» always returns to the page of the set
   const h=`#hw=${code}&t=${i+1}`;if(location.hash!==h)history[location.hash.startsWith(`#hw=${code}&t=`)?'replaceState':'pushState'](null,'',h);
   showView('train');renderAll();
+  hwEmit('start',{code,i});
 }
 function hwNextTask(){
   const r=hwRun;if(!r)return;
@@ -2791,6 +2796,7 @@ function hwSetPage(code,set){
     const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=file.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
     $('hw-status').textContent='Картинка сохранена — отправь её учителю.';
   };
+  hwEmit('page',{code,set});
 }
 // the result as a picture: a sheet of squared paper, easy to send in any chat
 async function hwCardImage(r){
@@ -3048,8 +3054,8 @@ $('menu-sandbox').onclick=sbxGo;
 const setTopH=()=>document.documentElement.style.setProperty('--toph',document.querySelector('.top').offsetHeight+'px');
 addEventListener('resize',setTopH);
 function showView(v){
-  $('view-learn').hidden=v!=='learn';$('view-train').hidden=v!=='train';$('view-theory').hidden=true;$('view-solve').hidden=v!=='solve';$('view-hw').hidden=v!=='hw';
-  const tab=v==='train'?(lesson?'learn':walk||ownTask?'solve':hwRun?'':'train'):v==='hw'?'':v;
+  $('view-learn').hidden=v!=='learn';$('view-train').hidden=v!=='train';$('view-class').hidden=v!=='class';$('view-theory').hidden=true;$('view-solve').hidden=v!=='solve';$('view-hw').hidden=v!=='hw';
+  const tab=v==='train'?(lesson?'learn':walk||ownTask?'solve':hwRun?'':'train'):v==='hw'||v==='class'?'':v;
   ['learn','train','solve'].forEach(t=>$('tab-'+t).setAttribute('aria-pressed',tab===t));
   // practice-only controls
   const practice=v==='train'&&!lesson&&!walk&&!ownTask;
@@ -3129,6 +3135,7 @@ function route(){
   const h=location.hash,m=h.match(/^#lesson-(\d+)$/);
   if(h==='#theory'){openRules();return;}
   if(h.startsWith('#hw=')||h.startsWith('#hwr=')||h==='#hw-new'){hwRoute(h);return;}
+  if(/^#(class|join)/.test(h)&&typeof SECH_ACC!=='undefined'){hwOff();showView('class');SECH_ACC.route(h);return;}
   if(h==='#solve'){goSolve();return;}
   if(h==='#solve-try'){if(ownTask){showView('train');renderAll();}else goSolve();return;}
   if(h==='#solve-run'){if(walk){showView('train');renderAll();}else goSolve();return;}

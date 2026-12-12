@@ -14,9 +14,12 @@
 - `js/drills.js` — вопросы, собранные из решения задачи: «что дальше» (`next`), «найди ошибку» (`mistake`), «сколько сторон» (`count`), «какой приём» (`method`).
 - `js/app.js` — интерфейс: рисование на canvas (`drawNow`/`drawScene`, учебная проекция), движение камеры, разрез после решения, уроки, главная (цель дня, серия, задача дня, достижения — `addActivity`, `BADGES`), разбор по фото.
 - `js/homework.js` — задания учителя по ссылке: `#hw=` набор, `#hwr=` итог ученика (base64url + 4 знака проверки); интерфейс — блок «задания учителя» в `app.js`, вход — «Задание для класса» внизу «Разбора» (`#hw-new`).
+- `js/sync.js` + `js/account.js` — аккаунт (вход по коду на почту, Яндекс, VK), синхронизация прогресса и класс учителя (`#class`, `#class=ID`, `#join=КОД`). Подключены до app.js. Какие ключи localStorage синхронизируются и как сливаются — `SYNC.KEYS` (новый ключ прогресса — добавить туда и в `tests/sync.test.js`). Адрес сервера — `API` в account.js. Связь с app.js — событие `sech:hw` (`hwEmit`) и `SECH_ACC.route`.
+- `server/` — сервер (Beget VPS, PocketBase за Caddy): схема, маршруты `/api/sech/*`, установка `bash server/deploy.sh`, ключи — `sudo sechenia-secrets` на сервере. Подробно — `server/README.md`. Секреты только на сервере.
+- `privacy.html` — политика обработки персональных данных (152-ФЗ).
 - `js/parse.js` — разбор текста условия; `js/ocr.js` — Tesseract; `js/ocr-paddle.js` — PaddleOCR (перечитывает рамку).
 - `sw.js` + `js/pwa.js` + `manifest.webmanifest` + `icons/` — сайт как приложение (экран «Домой», без интернета, заставки `icons/splash/`). Страница берётся из сети (без сети — из кэша), файлы с `?v=N` — из кэша; список файлов sw.js сам читает из `index.html`, при выкладке его не трогать. `pwa.js` замечает новую `?v=` и перезагружает сайт сам: сразу, если ничего не нажато или открыта главная, иначе — при переходе на главную. Иконки и заставки: `python icons/make-icons.py`.
-- `tests/` — `node tests/lessons.test.js`, `node tests/parse.test.js`, `node tests/homework.test.js`; стенд фото `tests/ocr-bench` (см. его README).
+- `tests/` — `node tests/lessons.test.js`, `node tests/parse.test.js`, `node tests/homework.test.js`, `node tests/sync.test.js`; стенд фото `tests/ocr-bench` (см. его README).
 - `design/` — макеты, в git не идут.
 
 ## Правила
