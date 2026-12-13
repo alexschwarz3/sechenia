@@ -1,5 +1,12 @@
 # API тренажёра: api.sechenia.ru. Адрес sslip.io оставлен для старых версий сайта и запасного пути.
 # CORS задаёт сам PocketBase (--origins в pocketbase.service).
+# Только HTTP/1.1 и HTTP/2: HTTP/3 (QUIC, UDP 443) на части мобильных сетей и iOS ломает соединение, а ufw UDP 443 и так не открывает.
+{
+	servers {
+		protocols h1 h2
+	}
+}
+
 # api.sechenia.ru добавляет сам sechenia-domain (server/domain.sh), когда домен начнёт указывать сюда. sslip остаётся.
 
 api.sechenia.ru, 193-42-126-122.sslip.io {

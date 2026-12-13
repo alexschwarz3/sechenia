@@ -4,7 +4,9 @@
 // Подключается до app.js: при запуске кладёт пришедший с сервера прогресс в localStorage, пока app.js его не прочитал.
 const SECH_ACC = (() => {
   // адрес сервера: на sechenia.ru — свой домен, на github.io и localhost — временный sslip. Если основной не отвечает — запасной.
-  const API_DOMAIN = 'https://api.sechenia.ru', API_SSLIP = 'https://193-42-126-122.sslip.io';
+  // проверка «сервер недоступен»: localStorage['sech-dev-noapi']='1' — оба адреса ведут в никуда
+  const NOAPI = (() => { try { return localStorage.getItem('sech-dev-noapi') === '1'; } catch (e) { return false; } })();
+  const API_DOMAIN = NOAPI ? 'https://127.0.0.1:9' : 'https://api.sechenia.ru', API_SSLIP = NOAPI ? 'https://127.0.0.1:10' : 'https://193-42-126-122.sslip.io';
   let API = /(^|\.)sechenia\.ru$/.test(location.hostname) ? API_DOMAIN : API_SSLIP;
   const CONSENT_VER = '2026-12';
   const $ = (id) => document.getElementById(id);
@@ -33,19 +35,30 @@ const SECH_ACC = (() => {
   // ---------- вход ----------
   const ACC = 'sech-acc', REV = 'sech-sync-rev', LAST = 'sech-sync-at', HWQ = 'sech-hw-queue', HWSRV = 'sech-hw-srv';
   let acc = J(lsGet(ACC, ''), null); // {token, id, email, name}
-  let cfg = J(sessionStorage.getItem('sech-acc-cfg') || '', null);
+  let cfg = NOAPI ? null : J(sessionStorage.getItem('sech-acc-cfg') || '', null);
   let me = null; // {teach:[], learn:[]} — классы
   const on = () => !!(acc && acc.token);
   const saveAcc = () => lsSet(ACC, acc ? JSON.stringify(acc) : null);
 
-  async function api(method, path, body) {
-    const go = () => fetch(API + path, {
+  // запрос с ограничением по времени: сервер не ответил за ms — считаем, что связи нет (не висим по 30 секунд)
+  function fetchT(url, opt, ms) {
+    const c = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const t = c ? setTimeout(() => c.abort(), ms) : 0;
+    return fetch(url, Object.assign({}, opt, c ? { signal: c.signal } : {})).finally(() => clearTimeout(t));
+  }
+  // что упало, коротко и без личных данных: d — домен, s — запасной sslip; timeout / net / http500 …
+  const failKind = (e) => (e && e.name === 'AbortError' ? 'timeout' : 'net');
+  async function api(method, path, body, ms) {
+    const go = (base) => fetchT(base + path, {
       method, headers: { 'Content-Type': 'application/json', ...(acc && acc.token ? { Authorization: acc.token } : {}) },
       body: body === undefined ? undefined : JSON.stringify(body),
-    });
+    }, ms || 15000);
     let r;
-    try { r = await go(); }
-    catch (e) { if (API === API_SSLIP || !navigator.onLine) throw e; API = API_SSLIP; r = await go(); } // домен ещё не заработал
+    try { r = await go(API); }
+    catch (e) { // основной адрес недоступен — пробуем запасной
+      if (API === API_SSLIP) throw e;
+      try { r = await go(API_SSLIP); API = API_SSLIP; } catch (e2) { throw e2; }
+    }
 
     const data = await r.json().catch(() => null);
     if (r.status === 401 && acc) { signOut(true); }
@@ -55,15 +68,32 @@ const SECH_ACC = (() => {
   const netErr = (e) => !e || !e.status; // нет сети / сервер недоступен
   const errText = (e) => (netErr(e) ? 'Нет связи с сервером. Проверь интернет и попробуй ещё раз.' : e.message);
 
-  async function loadCfg() {
-    if (cfg) { fixCfg(); return cfg; }
-    try { cfg = await api('GET', '/api/sech/config'); sessionStorage.setItem('sech-acc-cfg', JSON.stringify(cfg)); } catch (e) { cfg = null; }
-    fixCfg();
-    return cfg;
+  // что умеет сервер. Каждый адрес пробуем отдельно, с коротким таймаутом; если не вышло — запоминаем код причины
+  // (показываем мелко в окне входа, чтобы по скриншоту понять, что мешает: сеть, таймаут, ответ сервера)
+  let cfgErr = '', cfgBusy = null;
+  async function loadCfg(force) {
+    if (cfg && !force) { fixCfg(); return cfg; }
+    if (cfgBusy) return cfgBusy;
+    cfgBusy = (async () => {
+      const bases = API === API_SSLIP ? [API_SSLIP] : [API, API_SSLIP], fails = [];
+      for (const base of bases) {
+        try {
+          const r = await fetchT(base + '/api/sech/config', {}, 7000);
+          if (!r.ok) { fails.push((base === API_SSLIP ? 's' : 'd') + ':http' + r.status); continue; }
+          cfg = await r.json(); API = base; cfgErr = '';
+          sessionStorage.setItem('sech-acc-cfg', JSON.stringify(cfg)); sessionStorage.removeItem('sech-acc-diag');
+          fixCfg(); return cfg;
+        } catch (e) { fails.push((base === API_SSLIP ? 's' : 'd') + ':' + failKind(e)); }
+      }
+      cfgErr = fails.join(' ') + (navigator.onLine ? '' : ' off') + ' v' + (((document.querySelector('script[src*="account.js"]') || {}).src || '').split('v=')[1] || '?');
+      try { sessionStorage.setItem('sech-acc-diag', cfgErr); } catch (e) {}
+      return null;
+    })();
+    try { return await cfgBusy; } finally { cfgBusy = null; }
   }
-  // логин и пароль работают всегда — кнопка «Войти» есть, как только сервер ответил.
+  // кнопка «Войти» видна всегда. Если сервер входа недоступен — окно скажет об этом и предложит «Повторить».
   // Код на почту: пока на сервере нет SMTP (dev), кнопку не показываем — для проверки localStorage['sech-dev-login']='1'
-  const loginReady = () => !!cfg;
+  const loginReady = () => true;
   const fixCfg = () => { if (cfg && cfg.dev && lsGet('sech-dev-login', '') !== '1') cfg.mail = false; };
 
   function signedIn(o, keepDlg) {
@@ -136,6 +166,7 @@ const SECH_ACC = (() => {
     clearTimeout(toastT); toastT = setTimeout(() => { el.classList.remove('show'); setTimeout(() => (el.hidden = true), 300); }, 2800);
   }
   const IC = {
+    cloudOff: '<path d="M7 18.5h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.6 9.1 4.75 4.75 0 0 0 7 18.5z"/><path d="M4 4l16 16"/>',
     cloud: '<path d="M7 18.5h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.6 9.1 4.75 4.75 0 0 0 7 18.5z"/><path d="M9.5 13.5l2 2 3.5-3.5"/>',
     user: '<circle cx="12" cy="8.5" r="3.6"/><path d="M4.8 20c.8-3.8 3.6-5.6 7.2-5.6s6.4 1.8 7.2 5.6"/>',
     // регистрация: человек и плюс — «новый аккаунт», отличается от «Вход»
@@ -166,6 +197,11 @@ const SECH_ACC = (() => {
       dlg.addEventListener('close', () => { clearTimeout(tgTimer); tgCode = ''; });
     }
     dlg.dataset.reason = reason || '';
+    if (!cfg) { // конфиг ещё не загрузился (плохая сеть) — пробуем сейчас, в окне видно ожидание
+      go('wait'); if (!dlg.open) dlg.showModal();
+      loadCfg(true).then((c) => { if (!dlg.open || step !== 'wait') return; if (c) { go(at || 'main'); renderAll(); } else go('neterr'); });
+      return;
+    }
     go(at || 'main');
     if (!dlg.open) dlg.showModal();
   }
@@ -184,7 +220,10 @@ const SECH_ACC = (() => {
     const others = [c.mail && `<button class="btn" data-go="mail" value="">${ic('mail')}Код на почту</button>`, c.tg && `<button class="btn" data-go="tg" value="">${tgIc}Telegram</button>`,
       c.google && `<button class="btn" data-go="google" value="">${gIc}Google</button>`].filter(Boolean);
     let h = '';
-    if (step === 'main') h = box(ic('user'), 'Вход', esc(why), `
+    if (step === 'wait') h = box(ic('user'), 'Вход', '', '<p class="acc-wait" aria-live="polite">Подключаемся к серверу входа…</p>', msg);
+    else if (step === 'neterr') h = box(ic('cloudOff'), 'Сервер входа недоступен', 'Не получается связаться с сервером входа. Попробуй другой интернет (Wi-Fi или мобильный) и нажми «Повторить». Прогресс на этом устройстве никуда не пропадёт.',
+      `<button class="btn primary acc-go" id="acc-retry" value="">Повторить</button><p class="acc-diag">Код: ${esc(cfgErr || '—')}</p>`, msg);
+    else if (step === 'main') h = box(ic('user'), 'Вход', esc(why), `
       ${field('acc-login', 'Логин или почта', 'autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="80"')}
       ${pwField('acc-pass', 'Пароль', '', 'current-password')}
       <button class="btn primary acc-go" id="acc-pwgo" value="">Войти</button>
@@ -231,6 +270,7 @@ const SECH_ACC = (() => {
     const run = async (fn) => { if (busyDlg) return; busyDlg = true; try { await fn(); } catch (err) { say(err.status === 429 ? (err.message || 'Слишком много попыток. Подожди пару минут.') : errText(err)); } finally { busyDlg = false; } };
     const okMail = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e);
     const actions = {
+      neterr: () => { go('wait'); loadCfg(true).then((c) => { if (!dlg.open) return; if (c) { go('main'); renderAll(); } else go('neterr'); }); },
       main: () => run(async () => {
         const login = val('acc-login').toLowerCase(), pw = $('acc-pass').value;
         if (!login || !pw) { say('Впиши логин (или почту) и пароль.'); return; }
@@ -363,7 +403,7 @@ const SECH_ACC = (() => {
   function renderSettings() {
     const box = $('set-acc'); if (!box) return;
     if (!on()) {
-      box.hidden = !loginReady();
+      box.hidden = false;
       box.innerHTML = `<h3>Аккаунт</h3><div class="acc-card"><p>Войди — и прогресс будет на всех устройствах, а ещё можно вступить в класс. Без входа всё работает как прежде.</p><button class="btn primary" id="acc-signin">Войти</button></div>`;
       $('acc-signin').onclick = () => { closeSettings(); openLogin(); };
       return;
@@ -692,7 +732,8 @@ const SECH_ACC = (() => {
     }
     if (joinAfter && on()) { const c = joinAfter; joinAfter = ''; location.hash = 'join=' + c; }
   }
-  addEventListener('online', () => { state = 'idle'; sync(); flushQueue(); });
+  addEventListener('online', () => { state = 'idle'; if (!cfg) loadCfg(true).then((c) => c && renderAll()); sync(); flushQueue(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && !cfg) loadCfg(true).then((c) => c && renderAll()); });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden || !on()) return;
     if (Date.now() - (+lsGet(LAST, '0')) > 60000) sync();
