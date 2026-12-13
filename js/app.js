@@ -1896,7 +1896,7 @@ function renderLearn(){
   // greeting, streak
   const h=new Date().getHours(),q=today(),left=Math.max(0,goal-q.n),sk=streakNow();
   $('home-hi').textContent=h<5?'Доброй ночи!':h<12?'Доброе утро!':h<18?'Добрый день!':'Добрый вечер!';
-  $('home-sub').textContent=fresh?'Начнём с первого урока — 5 минут':q.met?'Цель на сегодня выполнена. Так держать!':`До цели дня: ${left} ${left===1?'задание':left<5?'задания':'заданий'}`;
+  $('home-sub').textContent=fresh?'Начнём с первого урока':q.met?'Цель на сегодня выполнена. Так держать!':`До цели дня: ${left} ${left===1?'задание':left<5?'задания':'заданий'}`;
   $('streak-n').textContent=sk;$('streak-pill').hidden=!sk;$('streak-pill').classList.toggle('on',!!q.met);
   $('streak-pill').title=sk?`Серия: ${sk} ${daysWord(sk)} подряд`:'Выполни цель дня — начнётся серия';
   $('streak-pill').onclick=()=>$('goal-card').scrollIntoView({behavior:'smooth',block:'center'});
@@ -1918,20 +1918,25 @@ function renderLearn(){
    const nb=built.filter(Boolean).length,seen=+store.get('sech-city-n','0');
    if(nb>seen){const last=built.lastIndexOf(true);setTimeout(()=>city.grow(last),450);}
    store.set('sech-city-n',nb);
+   $('town-count').textContent='Мой город · '+nb+' из '+LEVELS.length;
+   $('town-tip').textContent=nb===LEVELS.length?'Город построен':frac?'Тема пройдена на '+Math.round(frac*100)+'%':'За каждую тему — дом';
    hp.setAttribute('aria-label',`Город: построено ${nb} из ${LEVELS.length} зданий`);}
   if(fresh){
-    $('cont-kicker').textContent='Курс с нуля, бесплатно';
+    $('cont-kicker').textContent='Бесплатный курс · '+LEVELS.length+' тем';
     $('cont-title').textContent='Сечения многогранников';
   }else if(nl){
     const ids=LESSONS.map((l,i)=>i).filter(i=>LESSONS[i].level===nl.level),k=ids.indexOf(next);
     $('cont-kicker').textContent=`${lv.title}, урок ${k+1} из ${ids.length}`;
     $('cont-title').textContent=nl.title;
   }else{$('cont-kicker').textContent=`Все ${total} уроков пройдены`;$('cont-title').textContent='Курс пройден!';}
+  $('path-count').textContent=done.length+' из '+total+' уроков';
+  $('lesson-note').textContent=nl?(fresh?'1. '+nl.title:nl.sub)+' · '+lessonMinutes(nl)+' мин':'Закрепи знания на задачах из практики';
+  $('open-studio').onclick=()=>$('tile-sandbox').click();
   $('cont-bar').style.width=pct+'%';
-  $('learn-cta').textContent=fresh?'Начать с нуля':next<0?'К практике':'Продолжить урок';
+  $('learn-cta').textContent=fresh?'Начать урок':next<0?'К практике':'Продолжить урок';
   $('learn-cta').onclick=()=>fresh?startLesson(0):next<0?goPractice():startLesson(next);
   $('learn-test').hidden=!fresh;
-  $('learn-test').textContent='Уже знаешь основы? Пройди входной тест';
+  $('learn-test').textContent='Входной тест';
   $('learn-test').onclick=startPlacement;
   // quick entries
   $('tile-photo').onclick=()=>{location.hash='solve';};
@@ -1942,6 +1947,8 @@ function renderLearn(){
   // the goal: ring, text, week
   const fr=q.met?1:Math.min(1,q.n/goal);
   $('goal-solid').innerHTML=SOLIDLOOK.svg('cube',fr,54);$('goal-card').classList.toggle('met',!!q.met);
+  $('today-link').querySelector('span').textContent=Math.min(q.n,goal)+' / '+goal;
+  $('today-link').onclick=()=>$('goal-card').scrollIntoView({block:'center'});
   $('goal-title').textContent=q.met?'Цель дня выполнена':`Цель дня: ${Math.min(q.n,goal)} из ${goal}`;
   const si=streakInfo(),restToday=isRest(new Date())&&!q.met;
   $('goal-note').textContent=restToday?'Сегодня выходной — серия не сгорит':sk?`Серия: ${sk} ${daysWord(sk)} подряд`:'Выполни цель — начнётся серия дней';
@@ -2007,11 +2014,11 @@ function renderLearn(){
         <span class="topic-title">${esc(lv.title)}</span><span class="topic-sub">${esc(lv.sub)}</span>
         <span class="topic-bar"><i style="width:${Math.round(100*doneN/ids.length)}%"></i></span></span>
       <span class="topic-chev" aria-hidden="true"></span></summary>
-      <div class="topic-body"><div class="topic-learn"><p class="eyebrow">Чему научишься</p><ul>${lv.learn.map(t=>`<li>${esc(t)}</li>`).join('')}</ul></div>
+      <div class="topic-body"><details class="topic-learn"><summary>Чему научишься</summary><ul>${lv.learn.map(t=>`<li>${esc(t)}</li>`).join('')}</ul></details>
       <ol class="lesson-list">`;
     for(const i of ids){
       const l=LESSONS[i],q=prog[i]||{},isNext=i===next;
-      const status=q.done?'<span class="chip-s ok">пройден</span>':q.tested?'<span class="chip-s">зачтён по тесту</span>':isNext?'<span class="chip-s next">дальше</span>':'';
+      const status=q.done?'<span class="chip-s ok">пройден</span>':q.tested?'<span class="chip-s">зачтён по тесту</span>':isNext?'<svg class="ic next-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>':'';
       html+=`<li><button class="lesson-row${q.done||q.tested?' is-done':''}${isNext?' is-next':''}" data-lesson="${i}">
         <span class="lr-num">${q.done||q.tested?ICON_CHECK:i+1}</span>
         <span class="lr-main"><b>${esc(l.title)}</b><small>${esc(l.sub)}</small></span>${status}</button></li>`;

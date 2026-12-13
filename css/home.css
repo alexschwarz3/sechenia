@@ -1,0 +1,109 @@
+/* Только главная. Цвета, шрифты и город наследуются от основной темы. */
+#view-learn{--sub:color-mix(in srgb,var(--ink) 70%,var(--muted));gap:18px!important}
+#view-learn .home-top,.home-top>div:first-child,.path-head,.city-caption,.city-caption>span:first-child,.course-buttons{display:flex;align-items:center;gap:8px}
+#view-learn .home-top,.path-head,.city-caption{justify-content:space-between}
+#view-learn .home-top{margin:0;max-width:none}
+#view-learn .home-top>div:first-child{flex-wrap:wrap;justify-content:space-between;flex:1}
+#home-hi{font-size:clamp(23px,5.9vw,32px)!important;letter-spacing:-.04em!important}
+#home-sub{font-size:14px;color:var(--sub);margin:0}
+#home-sub:has(+.season-pill:not([hidden])){display:none}
+#view-learn .season-pill{margin:0;font-size:12px;color:var(--sub)}
+#view-learn .cont-card{max-width:none;box-shadow:none!important;border-radius:22px!important}
+#hero-pic{height:clamp(164px,22svh,216px)}
+.city-caption{padding:10px 16px 0;font-size:12px;color:#fffd}
+.city-caption b{color:#fff;font-weight:600}
+.city-caption .ic{width:16px;height:16px}
+#view-learn .cont-body{padding:14px 16px 16px}
+#cont-kicker{display:none}
+#cont-title{font-size:clamp(19px,5.4vw,27px)!important;font-weight:700;letter-spacing:-.035em!important;margin:0!important}
+#lesson-note{font-size:14px;color:#fffd;margin:6px 0 15px;line-height:1.35}
+.course-buttons{gap:10px}
+#learn-cta,#learn-test{font:600 15px var(--f-body)!important;margin:0!important;padding:0 10px!important;min-height:47px!important;border-radius:14px!important;flex:1;min-width:0;width:auto!important;cursor:pointer}
+#learn-test{border:1px solid #fff6!important;opacity:1;background:none}
+#view-learn .home-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;max-width:none;width:100%;margin:0}
+#view-learn .home-tiles .home-tile{position:relative;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:8px;margin:0;padding:6px 0!important;min-width:0;min-height:70px;background:transparent!important;border-radius:12px!important}
+#view-learn .home-tile+.home-tile:before{content:"";position:absolute;left:0;top:15%;bottom:15%;border-left:1px solid var(--border)}
+#view-learn .home-tile span:not(:has(b)){display:none}
+#view-learn .home-tile b{font-size:clamp(12px,3.35vw,15px)!important;margin:0;font-weight:600;letter-spacing:-.025em;color:var(--ink)}
+#view-learn .home-tile .ic{width:26px;height:26px;margin:0;stroke-width:1.65}
+#view-learn #tile-daily.is-done b{color:var(--given)}
+#view-learn .hc-side1:not(:has(> :not([hidden]))){display:none}
+#view-learn .hc-main2,#view-learn .forms,#view-learn .hc-side2{display:flex;flex-direction:column;gap:12px;min-width:0}
+#view-learn .sec-title{font-size:22px!important;letter-spacing:-.035em!important;margin:2px 0!important}
+#path-count,#view-learn .sec-title small{font-size:13px;font-weight:500;letter-spacing:0;color:var(--sub)}
+#view-learn .cont-bar{margin:0;width:100%;height:4px;background:var(--chip)}
+#view-learn .cont-bar i{background:var(--accent)}
+#learn-list .topic-head{display:flex;align-items:center;gap:12px!important;padding:14px!important}
+#learn-list .topic-main{flex:1}
+#learn-list .topic-kicker{font-size:12px!important;color:var(--sub)}
+#learn-list .topic-title{font-size:18px!important;letter-spacing:-.02em}
+#learn-list .topic-bar,#learn-list .topic[open] .topic-sub{display:none}
+#learn-list .topic-body{display:flex;flex-direction:column;gap:4px!important;padding:8px!important}
+#learn-list .topic-learn{order:2;font-size:14px;padding:8px;color:var(--sub);margin:0}
+.topic-learn summary{cursor:pointer;font-weight:500}
+#learn-list .lesson-row{padding:12px 9px!important;border-radius:13px!important}
+#learn-list .lr-main small,#view-learn .goal-txt span,#view-learn .badge small,#view-learn .alb small{color:var(--sub)!important}
+.next-icon{flex:none;color:var(--accent);width:18px;height:18px}
+#open-studio{align-self:flex-start;min-height:42px}
+#view-learn .alb{min-width:134px}
+@media(hover:hover){
+ #view-learn .home-tiles .home-tile:hover,#learn-list .lesson-row:not(.is-next):hover{background:var(--chip)!important}
+ #learn-test:hover{background:#ffffff16}
+}
+@media(max-width:1099px){
+ #view-learn{padding:4px 16px 92px!important;gap:15px!important}
+ #view-learn .hc-main2{gap:10px}
+ #view-learn .hc{max-width:none}
+ #view-learn .goal-card{max-width:none;width:100%}
+}
+@media(max-width:430px){
+ #home-sub{display:none}
+ #view-learn .home-top>div:first-child{gap:5px}
+ #view-learn .season-pill{font-size:11px}
+ #view-learn .cont-body{padding:12px 14px 14px}
+ .city-caption{padding-inline:14px}
+ #lesson-note{font-size:13px}
+}
+@media(max-width:365px){
+ #view-learn{padding-inline:12px!important}
+ #view-learn .season-pill{display:none}
+ #learn-cta,#learn-test{font-size:14px!important;padding-inline:4px!important}
+ .city-caption{font-size:11px}
+}
+@media(min-width:1100px){
+ #view-learn:not([hidden]){display:grid!important;grid-template-columns:minmax(0,1.5fr) minmax(330px,1fr)!important;grid-template-rows:auto auto auto;gap:20px 26px!important;align-items:start}
+ #view-learn .home-top{grid-area:1/1/2/3}
+ .course-column,.activity-column{display:flex;flex-direction:column;min-width:0;gap:22px}
+ #view-learn .hc-side2 .badge{height:auto;min-height:132px;padding:12px 6px!important}
+ #today-link{display:none}
+ #view-learn .forms{grid-column:1/-1}
+ #view-learn .forms .album{display:grid;grid-template-columns:repeat(auto-fit,minmax(138px,1fr));mask-image:none;overflow:visible}
+ #view-learn .forms .alb{width:auto}
+ #view-learn .hc-main1 #hero-pic{height:235px}
+ #view-learn .cont-body{padding:16px 22px 22px}
+ .city-caption{padding:14px 22px 0;font-size:14px}
+ #view-learn .home-tiles .home-tile{background:var(--panel)!important;padding:14px 4px!important}
+ #view-learn .home-tiles{gap:8px}
+ #view-learn .home-tile+.home-tile:before{display:none}
+ #view-learn .home-top>div:first-child{justify-content:flex-start;gap:20px}
+}
+
+
+@media(max-width:1099px){
+ .course-column,.activity-column{display:contents}
+ #view-learn .hc-main2{order:2}
+ #view-learn :is(.goal-stack,.hc-side2,.forms){order:3;display:flex;flex-direction:column;gap:12px}
+ #today-link{display:flex;align-items:center;gap:6px;min-height:42px;border:0;background:transparent;color:var(--ink);font:600 14px var(--f-body);white-space:nowrap;cursor:pointer}
+ #today-link svg{color:var(--accent);width:21px;height:21px}
+ #view-learn .home-top>div:first-child{flex-direction:column;align-items:start}
+ #view-learn .season-pill{font-size:13px!important}
+}
+
+#view-learn .home-top{flex-wrap:wrap}
+#view-learn #cls-home{margin:0;gap:10px}
+@media(max-width:1099px){
+ #view-learn .hc-side1{order:1}
+ #view-learn .home-top>div:first-child{min-width:140px}
+ #view-learn #home-acc{padding:0 10px;font-size:14px}
+}
+@media(max-width:365px){#home-acc span{display:none}}

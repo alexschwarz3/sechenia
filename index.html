@@ -46,7 +46,8 @@
 <link rel="apple-touch-startup-image" href="icons/splash/dark-640x1136.png" media="(device-width: 320px) and (device-height: 568px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: dark)">
 <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
-<link rel="stylesheet" href="css/style.css?v=188">
+<link rel="stylesheet" href="css/style.css?v=189">
+<link rel="stylesheet" href="css/home.css?v=189">
 </head>
 <body>
 <div class="onb" id="onb" hidden role="dialog" aria-modal="true" aria-labelledby="onb-title">
@@ -136,21 +137,38 @@
 <section id="view-learn" class="learn" hidden>
   <div class="home-top">
     <div><p class="home-hi" id="home-hi">Привет!</p><p class="home-sub" id="home-sub"></p></div>
+    <button id="today-link" type="button" aria-label="Перейти к цели дня"><svg viewBox="0 0 24 24" class="ic" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg><span></span></button>
     <button class="streak-pill" id="streak-pill" aria-label="Серия дней"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21c-4 0-6.5-2.6-6.5-6 0-3.6 3-5.5 3.5-9 2 1.3 3 3 3 4.8 1-.6 1.6-1.6 1.8-2.8 2 1.6 4.7 4 4.7 7 0 3.4-2.5 6-6.5 6z"/></svg><b id="streak-n">0</b></button>
   </div>
 
+  <div class="course-column">
   <div class="hc hc-main1">
   <div class="cont-card">
     <div class="cont-pic city" id="hero-pic" role="img"></div>
+    <div class="city-caption"><span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V10l5-3v14m0-14V3h8v18m0-11h5v11M2 21h20M12 7v2m0 4v2"/></svg><b id="town-count"></b></span><span id="town-tip"></span></div>
     <div class="cont-body">
       <p class="cont-kicker" id="cont-kicker"></p>
       <h1 class="cont-title" id="cont-title"></h1>
-      <div class="cont-bar" aria-hidden="true"><i id="cont-bar"></i></div>
+      <p id="lesson-note"></p><div class="course-buttons">
       <button class="btn primary cont-go" id="learn-cta">Начать с нуля</button>
-      <button class="textbtn cont-test" id="learn-test">Уже знаешь основы? Пройди входной тест</button>
+      <button class="textbtn cont-test" id="learn-test">Уже знаешь основы? Пройди входной тест</button></div>
     </div>
   </div>
 
+  </div>
+  <div class="hc hc-main2">
+<div class="path-head">  <h2 class="sec-title">Твой путь</h2><span id="path-count"></span></div>
+      <div class="cont-bar" aria-hidden="true"><i id="cont-bar"></i></div>
+  <div class="topics" id="learn-list"></div>
+  <button class="btn ghost more-btn" id="topics-all" hidden></button>
+
+  </div>
+  </div>
+  <div class="activity-column">
+  <div class="home-tiles">
+    <button class="home-tile" id="tile-daily"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.8l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></svg><b>Задача дня</b><span id="daily-sub"></span></button>
+  <button class="home-tile sbx-tile" id="tile-sandbox"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5l8-4.5 8 4.5v7L12 20l-8-4.5z"/><path d="M6.5 13.2l6.8-5.6 4.4 6.6z" class="sbx-ic-cut"/><circle cx="6.5" cy="13.2" r="1.6"/><circle cx="13.3" cy="7.6" r="1.6"/><circle cx="17.7" cy="14.2" r="1.6"/></svg><span><b>Песочница</b><span>Тяни точки — собирай формы сечений в альбом</span></span></button>
+    <button class="home-tile" id="tile-photo"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="3"/><circle cx="12" cy="12.5" r="3.5"/><path d="M9 6l1.5-2h3L15 6"/></svg><b>Разбор по фото</b><span>Сфоткай свою задачу</span></button>
   </div>
   <div class="hc hc-side1">
   <div class="exam-card" id="exam-card" hidden>
@@ -171,14 +189,11 @@
     <button class="btn primary" id="review-go">Повторить</button>
   </div>
 
-  <div class="home-tiles">
-    <button class="home-tile" id="tile-photo"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="3"/><circle cx="12" cy="12.5" r="3.5"/><path d="M9 6l1.5-2h3L15 6"/></svg><b>Разбор по фото</b><span>Сфоткай свою задачу</span></button>
-    <button class="home-tile" id="tile-daily"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.8l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></svg><b>Задача дня</b><span id="daily-sub"></span></button>
-  </div>
-
   <!-- класс: задания учителя и вход в «Мои классы» (рисует js/account.js, только после входа) -->
   <div class="cls-home" id="cls-home" hidden></div>
 
+  </div>
+  <div class="hc goal-stack">
   <div class="goal-card" id="goal-card">
     <div class="goal-row">
       <span class="goal-solid" id="goal-solid" aria-hidden="true"></span>
@@ -197,22 +212,17 @@
   </div>
 
   </div>
-  <div class="hc hc-main2">
-  <h2 class="sec-title">Твой путь</h2>
-  <div class="topics" id="learn-list"></div>
-  <button class="btn ghost more-btn" id="topics-all" hidden></button>
-
-  </div>
   <div class="hc hc-side2">
   <h2 class="sec-title">Достижения <small id="badges-count"></small></h2>
   <div class="badges" id="badges"></div>
   <button class="btn ghost more-btn" id="badges-all" hidden></button>
 
+  </div>
+  </div>
+  <div class="hc forms">
   <h2 class="sec-title">Альбом сечений <small id="album-count"></small></h2>
   <div class="album" id="album"></div>
-  <!-- песочница: вход с главной, под альбомом форм -->
-  <button class="home-tile sbx-tile" id="tile-sandbox"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5l8-4.5 8 4.5v7L12 20l-8-4.5z"/><path d="M6.5 13.2l6.8-5.6 4.4 6.6z" class="sbx-ic-cut"/><circle cx="6.5" cy="13.2" r="1.6"/><circle cx="13.3" cy="7.6" r="1.6"/><circle cx="17.7" cy="14.2" r="1.6"/></svg><span><b>Песочница</b><span>Тяни точки — собирай формы сечений в альбом</span></span></button>
-
+  <button id="open-studio" class="textbtn" type="button">Собрать формы в песочнице</button>
   <div class="after">
     <div><h2 class="sec-title">После курса</h2><p>Больше 6000 задач на 15 фигурах — от одной параллельной до внутреннего проектирования. Пройденные темы сами возвращаются на повторение.</p></div>
     <button class="btn" id="learn-practice">Открыть практику</button>
@@ -497,25 +507,25 @@
 
 <!-- аккаунт и синхронизация — до app.js: прогресс с сервера должен лечь в localStorage раньше, чем app.js его прочитает -->
 <!-- Яндекс Метрика — только после согласия (баннер внизу); до этого запросов к mc.yandex.ru нет -->
-<script src="js/metrika.js?v=188"></script>
-<script src="js/sync.js?v=188"></script>
-<script src="js/account.js?v=188"></script>
-<script src="js/lessons.js?v=188"></script>
-<script src="js/drills.js?v=188"></script>
-<script src="js/bank.js?v=188"></script>
-<script src="js/core.js?v=188"></script>
-<script src="js/calc.js?v=188"></script>
-<script src="js/justify.js?v=188"></script>
-<script src="js/look.js?v=188"></script>
-<script src="js/mathtext.js?v=188"></script>
-<script src="js/welcome3d.js?v=188"></script>
-<script src="js/welcome.js?v=188"></script>
-<script src="js/city.js?v=188"></script>
-<script src="js/parse.js?v=188"></script>
-<script src="js/homework.js?v=188"></script>
-<script src="js/ocr.js?v=188"></script>
-<script src="js/app.js?v=188"></script>
-<script src="js/pwa.js?v=188"></script>
+<script src="js/metrika.js?v=189"></script>
+<script src="js/sync.js?v=189"></script>
+<script src="js/account.js?v=189"></script>
+<script src="js/lessons.js?v=189"></script>
+<script src="js/drills.js?v=189"></script>
+<script src="js/bank.js?v=189"></script>
+<script src="js/core.js?v=189"></script>
+<script src="js/calc.js?v=189"></script>
+<script src="js/justify.js?v=189"></script>
+<script src="js/look.js?v=189"></script>
+<script src="js/mathtext.js?v=189"></script>
+<script src="js/welcome3d.js?v=189"></script>
+<script src="js/welcome.js?v=189"></script>
+<script src="js/city.js?v=189"></script>
+<script src="js/parse.js?v=189"></script>
+<script src="js/homework.js?v=189"></script>
+<script src="js/ocr.js?v=189"></script>
+<script src="js/app.js?v=189"></script>
+<script src="js/pwa.js?v=189"></script>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 </body>
 </html>
