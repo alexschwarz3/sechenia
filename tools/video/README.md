@@ -39,3 +39,9 @@ node make.js 01 --speed 1.05    # темп речи
   например `design/videos/src/bumaga.mp4`). Видео с iPhone (HDR) сначала перевести в обычное:
   `ffmpeg -i IMG.mov -an -vf "zscale=tin=arib-std-b67:min=bt2020nc:pin=bt2020:t=linear:npl=203,format=gbrpf32le,zscale=p=bt709,tonemap=mobius:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p,scale=1080:1920,fps=30" -c:v libx264 -crf 17 bumaga.mp4`
 - `hooks: [{ text: [верх, низ], t, dur, band }]` — крупные надписи-крючки (можно несколько).
+
+## Готовая озвучка (Fish Audio и т. п.)
+`voiceFiles: ['design/videos/src/voice06/p1.mp3', ...]` в сценарии — файлы озвучки по порядку (лимит Fish — 500 символов,
+поэтому частями). У фраз сценария `say` — тот же текст, что в озвучке. `align.py` (faster-whisper, локально) находит
+время каждого слова и режет озвучку по фразам; дальше всё как с Silero. Фраза под своим видео в начале — `intro.say`
+(видео чуть замедлится, если фраза длиннее). Поставить: `.venv/Scripts/python -m pip install faster-whisper`.

@@ -26,7 +26,28 @@ const ff = (args, opts = {}) => execFileSync(ffmpeg, ['-hide_banner', '-loglevel
 const wavDur = f => { const b = fs.readFileSync(f); const i = b.indexOf('data'); return b.readUInt32LE(i + 4) / (b.readUInt32LE(28)); };
 
 // ---------- 1. голос ----------
+// готовая озвучка (scene.voiceFiles, например из Fish Audio): Whisper режет её по фразам
+function alignVoice() {
+  const vdir = path.join(work, 'voice-ext');
+  fs.mkdirSync(vdir, { recursive: true });
+  const files = scene.voiceFiles.map(f => path.isAbsolute(f) ? f : path.join(MAIN, f));
+  const lines = [...(scene.intro && scene.intro.say ? [{ id: 'intro', text: scene.intro.say }] : []),
+    ...scene.lines.filter(l => l.say).map(l => ({ id: l.id, text: l.say }))];
+  const hash = crypto.createHash('md5').update(JSON.stringify([lines, files.map(f => fs.statSync(f).size)])).digest('hex');
+  const hf = path.join(vdir, 'hash');
+  if (!fs.existsSync(hf) || fs.readFileSync(hf, 'utf8') !== hash) {
+    fs.writeFileSync(path.join(vdir, 'lines.json'), JSON.stringify(lines));
+    const py = path.join(HERE, '.venv', 'Scripts', 'python.exe');
+    execFileSync(fs.existsSync(py) ? py : 'python', [path.join(HERE, 'align.py'), path.join(vdir, 'lines.json'), vdir, ...files],
+      { stdio: 'inherit', env: { ...process.env, PYTHONIOENCODING: 'utf-8' } });
+    fs.writeFileSync(hf, hash);
+  }
+  const d = {};
+  for (const l of lines) { const f = path.join(vdir, l.id + '.wav'); d[l.id] = { file: f, dur: wavDur(f) }; }
+  return d;
+}
 function voice() {
+  if (scene.voiceFiles) return alignVoice();
   const vdir = path.join(work, 'voice-' + VOICE);
   fs.mkdirSync(vdir, { recursive: true });
   const lines = scene.lines.filter(l => l.say).map(l => ({ id: l.id, text: l.say }));
@@ -58,7 +79,7 @@ function makePlan(vd) {
     // без голоса фраза длится l.dur, надпись висит почти всё это время
     const dur = v ? Math.max(v.dur + (l.gap ?? 0.25), l.min || 0) : l.dur;
     const vdur = v ? v.dur : dur - 0.2;
-    plan.push({ id: l.id, start, dur, vdur, act: l.act, sub: l.sub, file: v && v.file });
+    plan.push({ id: l.id, start, dur, vdur, act: l.act, sub: l.sub ?? (l.say && l.say.replace(/<[^>]+>|\[[^\]]*\]|\+/g, '').replace(/\s+/g, ' ').trim()), file: v && v.file });
     t = start + dur;
   }
   return { plan, total: t + (scene.tail ?? 0.5) };
@@ -74,7 +95,12 @@ function chunks(text) {
     if (w === '—' || w === '-') { cur.push(w); continue; }
     cur.push(w);
     const len = cur.join(' ').length, end = /[.,!?:]$/.test(w);
-    if (cur.length >= 4 || len >= 17 || (end && cur.length >= 2) || (/[.!?]$/.test(w))) flush();
+    if (cur.length >= 4 || len >= 17 || (end && cur.length >= 2) || (/[.!?]$/.test(w))) {
+      // не обрывать на предлоге/союзе и тире: «Каждый шаг — с» → перенести их в следующую надпись
+      const tail = [];
+      while (!end && cur.length > 1 && /^(—|-|[а-яё]{1,2}|за|до|по|на|из|от|без|для|про|при)$/i.test(cur[cur.length - 1])) tail.unshift(cur.pop());
+      flush(); cur = tail;
+    }
   }
   flush();
   // одиночное короткое слово в конце — прилепить к предыдущему
@@ -184,20 +210,24 @@ function concatList(seq, total) {
   ff(['-f', 'concat', '-safe', '0', '-i', 'outro.txt', '-vf', 'fps=30,scale=1080:1920:flags=lanczos,setsar=1', '-c:v', 'libx264', '-crf', '17', '-preset', 'medium', '-pix_fmt', 'yuv420p', 'outro.mp4'], { cwd: work });
 
   // вставка в начале (своё видео, например тетрадь): своё время, свои надписи
-  let INTRO = 0;
+  let INTRO = 0, introVoice = [];
   if (scene.intro) {
     const src = path.isAbsolute(scene.intro.file) ? scene.intro.file : path.join(MAIN, scene.intro.file);
-    INTRO = scene.intro.dur;
-    fs.writeFileSync(path.join(work, 'intro.ass'), ass([], scene.intro.hooks || []));
-    ff(['-i', src, '-t', String(INTRO), '-an', '-vf', 'fps=30,scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,ass=intro.ass:fontsdir=fonts', '-c:v', 'libx264', '-crf', '17', '-preset', 'medium', '-pix_fmt', 'yuv420p', 'intro.mp4'], { cwd: work });
+    // голос на вставке: если фраза длиннее видео, видео чуть замедляется
+    const iv = vd.intro, IV0 = 0.15;
+    INTRO = iv ? Math.max(scene.intro.dur, IV0 + iv.dur + 0.3) : scene.intro.dur;
+    const k = INTRO / scene.intro.dur;
+    introVoice = iv ? [{ id: 'intro', start: IV0, vdur: iv.dur, file: iv.file, sub: scene.intro.sub || scene.intro.say.replace(/\[[^\]]*\]\s*/g, '') }] : [];
+    fs.writeFileSync(path.join(work, 'intro.ass'), ass(introVoice, scene.intro.hooks || []));
+    ff(['-i', src, '-an', '-vf', `setpts=PTS*${k.toFixed(4)},trim=duration=${INTRO.toFixed(3)},fps=30,scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,ass=intro.ass:fontsdir=fonts`, '-c:v', 'libx264', '-crf', '17', '-preset', 'medium', '-pix_fmt', 'yuv420p', 'intro.mp4'], { cwd: work });
   }
   const full = INTRO + total + OUTRO;
 
   // звук: фразы по своим местам (без голоса — тишина, музыку добавят при публикации)
-  const voiced = plan.filter(p => p.file);
+  const voiced = [...introVoice.map(p => ({ ...p, at: p.start })), ...plan.filter(p => p.file).map(p => ({ ...p, at: INTRO + p.start }))];
   if (voiced.length) {
     const inputs = [], filt = [];
-    voiced.forEach((p, i) => { inputs.push('-i', p.file); const ms = Math.round((INTRO + p.start) * 1000); filt.push(`[${i}:a]adelay=${ms}|${ms}[a${i}]`); });
+    voiced.forEach((p, i) => { inputs.push('-i', p.file); const ms = Math.round(p.at * 1000); filt.push(`[${i}:a]adelay=${ms}|${ms}[a${i}]`); });
     filt.push(`${voiced.map((_, i) => `[a${i}]`).join('')}amix=inputs=${voiced.length}:normalize=0,apad,atrim=0:${full.toFixed(3)},loudnorm=I=-14:TP=-1.5:LRA=11[out]`);
     ff([...inputs, '-filter_complex', filt.join(';'), '-map', '[out]', '-ar', '48000', '-ac', '2', path.join(work, 'voice.wav')]);
   } else {
