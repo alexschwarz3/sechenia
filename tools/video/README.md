@@ -31,3 +31,11 @@ node make.js 01 --speed 1.05    # темп речи
 - `tts.py` — озвучка фраз (Silero v4, локально). `record.js` — запись кадров (без знакомства и без баннера
   статистики: в localStorage ставится «Только необходимые»). `make.js` — всё вместе и сборка ffmpeg.
 - `outro.html` — заставка в конце.
+
+## Ролик без голоса и своё видео в начале
+- Фраза без `say`, но с `dur` — только надпись на `dur` секунд (целиком, не по словам). Если голоса нет совсем,
+  звук — тишина (музыку добавляют при публикации).
+- `intro: { file, dur, hooks }` — своё видео перед записью сайта (путь от корня главного репозитория,
+  например `design/videos/src/bumaga.mp4`). Видео с iPhone (HDR) сначала перевести в обычное:
+  `ffmpeg -i IMG.mov -an -vf "zscale=tin=arib-std-b67:min=bt2020nc:pin=bt2020:t=linear:npl=203,format=gbrpf32le,zscale=p=bt709,tonemap=mobius:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p,scale=1080:1920,fps=30" -c:v libx264 -crf 17 bumaga.mp4`
+- `hooks: [{ text: [верх, низ], t, dur, band }]` — крупные надписи-крючки (можно несколько).

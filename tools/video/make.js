@@ -29,7 +29,8 @@ const wavDur = f => { const b = fs.readFileSync(f); const i = b.indexOf('data');
 function voice() {
   const vdir = path.join(work, 'voice-' + VOICE);
   fs.mkdirSync(vdir, { recursive: true });
-  const lines = scene.lines.map(l => ({ id: l.id, text: l.say }));
+  const lines = scene.lines.filter(l => l.say).map(l => ({ id: l.id, text: l.say }));
+  if (!lines.length) return {}; // ролик без голоса: только надписи
   const hash = crypto.createHash('md5').update(JSON.stringify(lines)).digest('hex');
   const hf = path.join(vdir, 'hash');
   if (!fs.existsSync(hf) || fs.readFileSync(hf, 'utf8') !== hash) {
@@ -39,7 +40,7 @@ function voice() {
     fs.writeFileSync(hf, hash);
   }
   const d = {};
-  for (const l of scene.lines) {
+  for (const l of scene.lines.filter(l => l.say)) {
     const f = path.join(vdir, `${l.id}.s${SPEED}.wav`);
     if (!fs.existsSync(f) || fs.statSync(f).mtimeMs < fs.statSync(path.join(vdir, l.id + '.wav')).mtimeMs)
       ff(['-i', path.join(vdir, l.id + '.wav'), '-af', `atempo=${SPEED}`, '-ar', '48000', '-ac', '1', '-c:a', 'pcm_s16le', f]);
@@ -53,9 +54,11 @@ function makePlan(vd) {
   let t = scene.lead ?? 0.3;
   const plan = [];
   for (const l of scene.lines) {
-    const start = t + (l.pre || 0), vdur = vd[l.id].dur;
-    const dur = Math.max(vdur + (l.gap ?? 0.25), l.min || 0);
-    plan.push({ id: l.id, start, dur, vdur, act: l.act, sub: l.sub, file: vd[l.id].file });
+    const v = vd[l.id], start = t + (l.pre || 0);
+    // без голоса фраза длится l.dur, надпись висит почти всё это время
+    const dur = v ? Math.max(v.dur + (l.gap ?? 0.25), l.min || 0) : l.dur;
+    const vdur = v ? v.dur : dur - 0.2;
+    plan.push({ id: l.id, start, dur, vdur, act: l.act, sub: l.sub, file: v && v.file });
     t = start + dur;
   }
   return { plan, total: t + (scene.tail ?? 0.5) };
@@ -78,7 +81,7 @@ function chunks(text) {
   if (out.length > 1 && out[out.length - 1].split(' ').length === 1 && out[out.length - 1].length < 8 && out[out.length - 2].split(' ').length < 4) out.splice(-2, 2, out[out.length - 2] + ' ' + out[out.length - 1]);
   return out;
 }
-function ass(plan, hookDur) {
+function ass(plan, hooks) {
   const Y = scene.subY || 1150;
   const head = `[Script Info]
 ScriptType: v4.00+
@@ -97,15 +100,17 @@ Style: Hook,Segoe UI Black,92,&H00FFFFFF,&H00FFFFFF,&H003A6BF2,&H00000000,0,0,0,
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 `;
   const ev = [];
-  if (scene.hook) {
-    const [a, b] = scene.hook;
+  for (const h of hooks) {
+    const [a, b] = h.text, t0 = h.t || 0, t1 = t0 + h.dur;
     // тёмная полоса под крючком, чтобы он не смешивался с текстом страницы
-    ev.push(`Dialogue: 0,${ts(0)},${ts(hookDur)},HookTop,,0,0,0,,{\\an7\\pos(0,175)\\p1\\bord0\\shad0\\1c&H101010&\\1a&H22&\\fad(120,250)}m 0 0 l 1080 0 l 1080 440 l 0 440{\\p0}`);
-    ev.push(`Dialogue: 2,${ts(0)},${ts(hookDur)},HookTop,,0,0,0,,{\\an5\\pos(540,330)\\fad(120,250)\\fscx80\\fscy80\\t(0,160,\\fscx100\\fscy100)}${a}`);
-    ev.push(`Dialogue: 2,${ts(0.15)},${ts(hookDur)},Hook,,0,0,0,,{\\an5\\pos(540,470)\\fad(120,250)\\fscx70\\fscy70\\t(0,200,\\fscx106\\fscy106)\\t(200,320,\\fscx100\\fscy100)}${b}`);
+    if (h.band !== false) ev.push(`Dialogue: 0,${ts(t0)},${ts(t1)},HookTop,,0,0,0,,{\\an7\\pos(0,175)\\p1\\bord0\\shad0\\1c&H101010&\\1a&H22&\\fad(120,250)}m 0 0 l 1080 0 l 1080 440 l 0 440{\\p0}`);
+    ev.push(`Dialogue: 2,${ts(t0)},${ts(t1)},HookTop,,0,0,0,,{\\an5\\pos(540,330)\\fad(120,250)\\fscx80\\fscy80\\t(0,160,\\fscx100\\fscy100)}${a}`);
+    ev.push(`Dialogue: 2,${ts(t0 + 0.15)},${ts(t1)},Hook,,0,0,0,,{\\an5\\pos(540,470)\\fad(120,250)\\fscx70\\fscy70\\t(0,200,\\fscx106\\fscy106)\\t(200,320,\\fscx100\\fscy100)}${b}`);
   }
   for (const s of plan) {
-    const cs = chunks(s.sub), w = cs.map(c => c.length + (/[.,!?—]$/.test(c) ? 5 : 0) + 3);
+    if (!s.sub) continue;
+    // без голоса надпись целиком: её читают, а не слушают
+    const cs = s.file ? chunks(s.sub) : [s.sub], w = cs.map(c => c.length + (/[.,!?—]$/.test(c) ? 5 : 0) + 3);
     const sum = w.reduce((a, b) => a + b, 0);
     let t = s.start;
     cs.forEach((c, i) => {
@@ -168,8 +173,8 @@ function concatList(seq, total) {
   const outro = await recordOutro(OUTRO);
   fs.writeFileSync(path.join(work, 'main.txt'), concatList(main, total));
   fs.writeFileSync(path.join(work, 'outro.txt'), concatList(outro, OUTRO));
-  const hookDur = scene.hookDur || 2.8;
-  fs.writeFileSync(path.join(work, 'subs.ass'), ass(plan, hookDur));
+  const hooks = scene.hooks || (scene.hook ? [{ text: scene.hook, t: 0, dur: scene.hookDur || 2.8 }] : []);
+  fs.writeFileSync(path.join(work, 'subs.ass'), ass(plan, hooks));
   // шрифт для субтитров: системный Segoe UI Black
   fs.mkdirSync(path.join(work, 'fonts'), { recursive: true });
   for (const f of ['seguibl.ttf']) { const s = path.join(process.env.WINDIR || 'C:/Windows', 'Fonts', f); if (fs.existsSync(s)) fs.copyFileSync(s, path.join(work, 'fonts', f)); }
@@ -178,14 +183,28 @@ function concatList(seq, total) {
   ff(['-f', 'concat', '-safe', '0', '-i', 'main.txt', '-vf', 'fps=30,scale=1080:1920:flags=lanczos,setsar=1,ass=subs.ass:fontsdir=fonts', '-c:v', 'libx264', '-crf', '17', '-preset', 'medium', '-pix_fmt', 'yuv420p', 'main.mp4'], { cwd: work });
   ff(['-f', 'concat', '-safe', '0', '-i', 'outro.txt', '-vf', 'fps=30,scale=1080:1920:flags=lanczos,setsar=1', '-c:v', 'libx264', '-crf', '17', '-preset', 'medium', '-pix_fmt', 'yuv420p', 'outro.mp4'], { cwd: work });
 
-  // звук: фразы по своим местам
-  const inputs = [], filt = [];
-  plan.forEach((p, i) => { inputs.push('-i', p.file); const ms = Math.round(p.start * 1000); filt.push(`[${i}:a]adelay=${ms}|${ms}[a${i}]`); });
-  const full = total + OUTRO;
-  filt.push(`${plan.map((_, i) => `[a${i}]`).join('')}amix=inputs=${plan.length}:normalize=0,apad,atrim=0:${full.toFixed(3)},loudnorm=I=-14:TP=-1.5:LRA=11[out]`);
-  ff([...inputs, '-filter_complex', filt.join(';'), '-map', '[out]', '-ar', '48000', '-ac', '2', path.join(work, 'voice.wav')]);
+  // вставка в начале (своё видео, например тетрадь): своё время, свои надписи
+  let INTRO = 0;
+  if (scene.intro) {
+    const src = path.isAbsolute(scene.intro.file) ? scene.intro.file : path.join(MAIN, scene.intro.file);
+    INTRO = scene.intro.dur;
+    fs.writeFileSync(path.join(work, 'intro.ass'), ass([], scene.intro.hooks || []));
+    ff(['-i', src, '-t', String(INTRO), '-an', '-vf', 'fps=30,scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,ass=intro.ass:fontsdir=fonts', '-c:v', 'libx264', '-crf', '17', '-preset', 'medium', '-pix_fmt', 'yuv420p', 'intro.mp4'], { cwd: work });
+  }
+  const full = INTRO + total + OUTRO;
 
-  fs.writeFileSync(path.join(work, 'parts.txt'), "file 'main.mp4'\nfile 'outro.mp4'\n");
+  // звук: фразы по своим местам (без голоса — тишина, музыку добавят при публикации)
+  const voiced = plan.filter(p => p.file);
+  if (voiced.length) {
+    const inputs = [], filt = [];
+    voiced.forEach((p, i) => { inputs.push('-i', p.file); const ms = Math.round((INTRO + p.start) * 1000); filt.push(`[${i}:a]adelay=${ms}|${ms}[a${i}]`); });
+    filt.push(`${voiced.map((_, i) => `[a${i}]`).join('')}amix=inputs=${voiced.length}:normalize=0,apad,atrim=0:${full.toFixed(3)},loudnorm=I=-14:TP=-1.5:LRA=11[out]`);
+    ff([...inputs, '-filter_complex', filt.join(';'), '-map', '[out]', '-ar', '48000', '-ac', '2', path.join(work, 'voice.wav')]);
+  } else {
+    ff(['-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo', '-t', full.toFixed(3), path.join(work, 'voice.wav')]);
+  }
+
+  fs.writeFileSync(path.join(work, 'parts.txt'), (INTRO ? "file 'intro.mp4'\n" : '') + "file 'main.mp4'\nfile 'outro.mp4'\n");
   fs.mkdirSync(OUT_DIR, { recursive: true });
   const dst = path.join(OUT_DIR, scene.file);
   ff(['-f', 'concat', '-safe', '0', '-i', 'parts.txt', '-i', 'voice.wav', '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-shortest', '-movflags', '+faststart', dst], { cwd: work });
