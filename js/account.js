@@ -721,6 +721,8 @@ const SECH_ACC = (() => {
     recordActs();
     const msg = sessionStorage.getItem('sech-acc-msg');
     if (msg) { sessionStorage.removeItem('sech-acc-msg'); setTimeout(() => toast(msg, 'Прогресс на всех устройствах одинаковый'), 600); }
+    // кнопка «Войти» и блок в настройках — сразу, не дожидаясь сервера (на медленной сети ответ идёт секундами)
+    try { renderAll(); } catch (e) {}
     await loadCfg();
     await oauthReturn();
     renderAll();
