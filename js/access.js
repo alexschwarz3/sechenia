@@ -104,7 +104,7 @@ const SECH_PAY = (() => {
       <span class="acc-badge pay-badge">${LOCK}</span>
       <h2 id="pay-h">${esc(h)}</h2><p class="acc-sub">${esc(sub)}</p>
       <ul class="pay-incl">${INCL.map((t) => `<li>${CHECK}<span>${esc(t)}</span></li>`).join('')}</ul>
-      <div class="pay-plans">${plans.map(([id, t, p, n]) => `<button type="button" class="pay-plan${id === 'exam' ? ' best' : ''}" data-plan="${id}"><b>${t}</b><span class="pay-price">${p}</span><small>${n}</small></button>`).join('')}</div>
+      <div class="pay-plans">${plans.map(([id, t, p, n]) => `<button type="button" class="pay-plan" data-plan="${id}">${id === 'exam' ? '<span class="pay-tag">Выгоднее</span>' : ''}<b>${t}</b><span class="pay-price">${p}</span><small>${n}</small></button>`).join('')}</div>
       <p class="acc-legal-note">Платёж один раз, без автосписаний — карта не сохраняется. Оплата картой или через СБП, принимает ЮKassa. <a href="oferta/" target="_blank" rel="noopener">Оферта</a> · <a href="tarify/" target="_blank" rel="noopener">Тарифы</a></p>
       <div class="pay-mail" hidden><label class="hw-field"><span>Почта для чека</span><input type="email" id="pay-email" autocomplete="email" inputmode="email" placeholder="name@mail.ru"></label></div>
       <p class="acc-msg" id="pay-msg" role="alert"></p>
@@ -116,20 +116,22 @@ const SECH_PAY = (() => {
     goal('paywall_shown');
   }
   async function buy(plan) {
-    const say = (t) => { const m = $('pay-msg'); if (m) m.textContent = t; };
+    // ход оплаты — спокойным серым, ошибки — красным; нажатый тариф подсвечивается
+    const say = (t, info) => { const m = $('pay-msg'); if (m) { m.textContent = t; m.classList.toggle('is-info', !!info); } };
+    const pick = (on) => dlg.querySelectorAll('[data-plan]').forEach((b) => b.classList.toggle('is-picked', on && b.dataset.plan === plan));
     if (!signed()) { dlg.close(); SECH_ACC.openLogin('Полный доступ привязывается к аккаунту и работает на всех твоих устройствах.'); lsSet('sech-pay-after', plan); return; }
-    if (busy) return; busy = true; say('Готовим оплату…');
+    if (busy) return; busy = true; pick(true); say('Готовим оплату…', true);
     goal('checkout_start');
     const mail = $('pay-email');
     try {
       const r = await SECH_ACC.api('POST', '/api/sech/pay', { plan, email: mail && mail.value.trim() || undefined });
       if (!r.url) throw new Error('Платёжный сервис не ответил. Попробуй ещё раз через минуту.');
       lsSet('sech-pay-wait', JSON.stringify({ id: r.id, plan, at: Date.now() }));
-      say('Переходим к оплате…');
+      say('Переходим к оплате…', true);
       location.href = r.url; // busy не сбрасываем: второе нажатие, пока открывается ЮKassa, создало бы второй платёж
       setTimeout(() => { busy = false; }, 15000);
     } catch (e) {
-      busy = false;
+      busy = false; pick(false);
       if (/почту/i.test(e.message || '')) { const w = dlg.querySelector('.pay-mail'); if (w) { w.hidden = false; $('pay-email').focus(); } }
       say(e.status ? e.message : 'Нет связи с сервером. Проверь интернет и попробуй ещё раз.');
     }
