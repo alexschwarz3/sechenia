@@ -98,9 +98,9 @@ function head(p){
 }
 const LOGO=`<svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="22" fill="#1c1c1e"/><g transform="translate(10 9) scale(.8)"><polygon points="50,14 17.1,33 17.1,71 50,90 82.9,71 82.9,33" fill="none" stroke="#fff" stroke-width="7" stroke-linejoin="round"/><path d="M50 52L50 14M50 52L17.1 71M50 52L82.9 71" stroke="#fff" stroke-width="7" stroke-linecap="round"/><polygon points="50,31.1 31.9,62.45 68.1,62.45" fill="#f26b3a" stroke="#f26b3a" stroke-width="4" stroke-linejoin="round"/></g></svg>`;
 const NAV=[['postroenie-secheniy','Все сечения'],['sechenie-kuba','Куб'],['sechenie-piramidy','Пирамида'],['sechenie-prizmy','Призма'],['zadanie-14-ege','ЕГЭ 14']];
-// подвал с документами — на всех страницах (в приложении и privacy.html — та же строка руками)
-const FOOT_LEGAL=`<p class="foot-links foot-legal"><a href="../tarify/">Тарифы</a> · <a href="../oferta/">Оферта</a> · <a href="../kontakty/">Контакты</a> · <a href="../privacy.html">Политика конфиденциальности</a></p>
-<p class="foot-inn">Самозанятый ${CFG.SELLER.short}, ИНН ${CFG.SELLER.inn}</p>`;
+// подвал с документами — на всех страницах (в приложении и privacy.html — та же строка руками).
+// ФИО и ИНН — только на /kontakty/ и в оферте, в подвал их не ставить (просьба пользователя)
+const FOOT_LEGAL=`<p class="foot-links foot-legal"><a href="../tarify/">Тарифы</a> · <a href="../oferta/">Оферта</a> · <a href="../kontakty/">Контакты</a> · <a href="../privacy.html">Политика конфиденциальности</a></p>`;
 function page(p){
   const crumbs=p.crumbs.map(([s,t])=>`<a href="../${s}/">${esc(t)}</a>`).join('<span aria-hidden="true">›</span>');
   return `${head(p)}

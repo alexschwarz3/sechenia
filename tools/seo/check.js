@@ -33,14 +33,14 @@ for(const s of LEGAL){
   const f=path.join(ROOT,s,'index.html');if(!fs.existsSync(f)){err(s,'нет страницы');continue;}
   const h=fs.readFileSync(f,'utf8');
   if(!h.includes(CFG.BASE+s+'/'))err(s,'canonical');
-  if(!h.includes(CFG.SELLER.inn))err(s,'нет ИНН');
+  if(s!=='tarify'&&!h.includes(CFG.SELLER.inn))err(s,'нет ИНН');
   if(/КОНТАКТ_EMAIL/.test(h))err(s,'почта — заглушка КОНТАКТ_EMAIL: задать EMAIL в tools/seo/config.js и пересобрать');
   for(const m of h.matchAll(/href="(\.\.\/[^"#?]*)/g)){const p=path.join(ROOT,s,m[1]);if(!(m[1].endsWith('/')?fs.existsSync(path.join(p,'index.html')):fs.existsSync(p)))err(s,'битая ссылка '+m[1]);}
 }
 if(new Date()>new Date(CFG.EXAM_YEAR+'-06-30T23:59:59+03:00'))err('config','EXAM_YEAR '+CFG.EXAM_YEAR+' прошёл: поднять год тарифа «До экзамена» и пересобрать');
 // подвал с документами в приложении и политике
 for(const f of ['index.html','privacy.html']){const h=fs.readFileSync(path.join(ROOT,f),'utf8');
-  for(const l of ['tarify/','oferta/','kontakty/',CFG.SELLER.inn])if(!h.includes(l))err(f,'в подвале нет '+l);}
+  for(const l of ['tarify/','oferta/','kontakty/'])if(!h.includes(l))err(f,'в подвале нет '+l);}
 // sitemap
 const sm=fs.readFileSync(path.join(ROOT,'sitemap.xml'),'utf8');
 if(!/^<\?xml version="1.0" encoding="UTF-8"\?>\n<urlset xmlns="http:\/\/www.sitemaps.org\/schemas\/sitemap\/0.9">/.test(sm))err('sitemap','шапка');
