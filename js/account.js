@@ -184,8 +184,9 @@ const SECH_ACC = (() => {
   // Экраны: main (пароль + другие способы) · reg · mail (почта → code) · reset (забыл пароль → code → newpw) · tg · google · link (привязать почту)
   let dlg = null, step = 'main', email = '', otpId = '', busyDlg = false, joinAfter = '', mode = '', tgCode = '', tgLink = '', tgTimer = 0;
   const X_BTN = '<button type="button" class="acc-x" aria-label="Закрыть"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
-  const CONSENT = (why) => `<label class="acc-consent"><input type="checkbox" id="acc-consent"><span>Согласен(на) на обработку персональных данных по <a href="privacy.html" target="_blank" rel="noopener">политике</a>. Если мне нет 14 лет — родители согласны.${why ? ' <i>' + why + '</i>' : ''}</span></label>`;
-  const consentOk = () => !$('acc-consent') || $('acc-consent').checked;
+  // согласие без галочки: строка мелким текстом под кнопкой; нажатие кнопки = согласие (сервер всё равно записывает дату и версию)
+  const CONSENT = (btn) => `<p class="acc-legal-note">${btn ? `Нажимая «${btn}», ты` : 'Входя впервые, ты'} соглашаешься с <a href="privacy.html" target="_blank" rel="noopener">политикой обработки персональных данных</a>. Если тебе нет 14 лет — нужно согласие родителей.</p>`;
+  const consentOk = () => true;
   const NEED_CONSENT = 'Отметь согласие на обработку данных — без него аккаунт не создать.';
   const tgIc = '<svg class="ic acc-tg" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 4.5L3.5 11l5.2 1.9M20.5 4.5l-3 15-8.8-6.6M20.5 4.5L8.7 12.9v5.6l3-3.3"/></svg>';
   const gIc = '<b class="acc-g" aria-hidden="true">G</b>';
@@ -228,20 +229,20 @@ const SECH_ACC = (() => {
       ${pwField('acc-pass', 'Пароль', '', 'current-password')}
       <button class="btn primary acc-go" id="acc-pwgo" value="">Войти</button>
       <div class="acc-row"><button class="textbtn" data-go="reg" value="">Создать аккаунт</button>${c.mail ? '<button class="textbtn" data-go="reset" value="">Забыл пароль</button>' : ''}</div>
-      ${others.length ? `<p class="acc-or"><span>или</span></p><div class="acc-oauth">${others.join('')}</div>` : ''}`, msg);
+      ${others.length ? `<p class="acc-or"><span>или</span></p><div class="acc-oauth">${others.join('')}</div>${CONSENT('')}` : ''}`, msg);
     else if (step === 'reg') h = box(ic('userAdd'), 'Новый аккаунт', 'Без почты и телефона: только логин и пароль.', `
       ${field('acc-login', 'Логин', 'autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="30" placeholder="например, petya.ivanov"', 'Латинские буквы, цифры, точка, _ и -. От 3 знаков.')}
       ${pwField('acc-pass', 'Пароль', 'От 8 знаков. Не 12345678 и не совпадает с логином.', 'new-password')}
       ${c.mail ? field('acc-email', 'Почта — по желанию', 'type="email" autocomplete="email" inputmode="email" placeholder="name@mail.ru"', 'Нужна, чтобы восстановить пароль. Без почты забытый пароль не вернуть — придётся заводить новый аккаунт.') : '<p class="acc-warn">Запиши пароль: восстановить его без почты нельзя.</p>'}
-      ${CONSENT()}
       <button class="btn primary acc-go" id="acc-reg" value="">Создать аккаунт</button>
+      ${CONSENT('Создать аккаунт')}
       <div class="acc-row"><button class="textbtn" data-go="main" value="">У меня уже есть аккаунт</button></div>
       ${others.length ? `<p class="acc-or"><span>или без пароля</span></p><div class="acc-oauth">${others.join('')}</div><p class="acc-hint acc-or-note">Первый вход любым из этих способов сам создаёт аккаунт.</p>` : ''}`, msg);
     else if (step === 'mail' || step === 'reset' || step === 'link') h = box(ic('mail'), step === 'reset' ? 'Забыл пароль' : step === 'link' ? 'Привязать почту' : 'Код на почту',
       step === 'reset' ? 'Пришлём код на почту, привязанную к аккаунту. Войдёшь по коду — и сразу задашь новый пароль.' : step === 'link' ? 'Пришлём код — после этого входить можно будет и по почте, а пароль — восстановить.' : 'Без пароля: пришлём код, входишь по нему.', `
       ${field('acc-email', 'Почта', `type="email" autocomplete="email" inputmode="email" placeholder="name@mail.ru" value="${esc(email)}"`)}
-      ${step === 'mail' ? CONSENT('Нужно, если аккаунта с этой почтой ещё нет.') : ''}
       <button class="btn primary acc-go" id="acc-send" value="">Получить код</button>
+      ${step === 'mail' ? CONSENT('Получить код') : ''}
       ${step !== 'link' ? '<div class="acc-row"><button class="textbtn" data-go="main" value="">Назад</button></div>' : ''}`, msg);
     else if (step === 'code') h = box(ic('mail'), 'Код из письма', `Отправили на <b>${esc(email)}</b>. Письмо может прийти через минуту — загляни и в «Спам».`, `
       <label class="hw-field"><span>Код</span><input id="acc-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*" placeholder="000000" class="acc-code"></label>
@@ -253,13 +254,13 @@ const SECH_ACC = (() => {
       ${pwField('acc-pass', 'Пароль', 'От 8 знаков.', 'new-password')}
       <button class="btn primary acc-go" id="acc-setpw" value="">Сохранить пароль</button>`, msg);
     else if (step === 'tg') h = box(tgIc, mode === 'link' ? 'Привязать Telegram' : 'Вход через Telegram', 'Откроется бот. Нажми в нём «Старт» и вернись сюда — вход случится сам.', `
-      ${mode === 'link' ? '' : CONSENT('Нужно, если входишь через Telegram впервые.')}
       <a class="btn primary acc-go" id="acc-tgopen" href="${esc(tgLink || '#')}" target="_blank" rel="noopener" ${tgLink ? '' : 'aria-disabled="true"'}>${tgIc}Открыть Telegram</a>
       <p class="acc-wait" id="acc-wait" aria-live="polite">${tgLink ? 'Ждём, когда нажмёшь «Старт»…' : 'Готовим ссылку…'}</p>
+      ${mode === 'link' ? '' : CONSENT('Открыть Telegram')}
       ${mode === 'link' ? '' : '<div class="acc-row"><button class="textbtn" data-go="main" value="">Другой способ</button></div>'}`, msg);
     else if (step === 'google') h = box(gIc, mode === 'link' ? 'Привязать Google' : 'Вход через Google', 'Откроется страница Google, потом вернёшься сюда. Из России Google иногда не открывается — тогда войди другим способом.', `
-      ${mode === 'link' ? '' : CONSENT('Нужно, если входишь через Google впервые.')}
       <button class="btn primary acc-go" id="acc-ggo" value="">${gIc}Продолжить с Google</button>
+      ${mode === 'link' ? '' : CONSENT('Продолжить с Google')}
       ${mode === 'link' ? '' : '<div class="acc-row"><button class="textbtn" data-go="main" value="">Другой способ</button></div>'}`, msg);
     dlg.innerHTML = h;
     wireDlg();
@@ -283,7 +284,6 @@ const SECH_ACC = (() => {
         if (!/^[a-z0-9][a-z0-9_.-]{2,29}$/.test(login)) { say('Логин: от 3 до 30 латинских букв или цифр (можно . _ -).'); $('acc-login').focus(); return; }
         if (pw.length < 8) { say('Пароль — не короче 8 знаков.'); $('acc-pass').focus(); return; }
         if (mail && !okMail(mail)) { say('Проверь почту — в ней ошибка. Или оставь поле пустым.'); return; }
-        if (!consentOk()) { say(NEED_CONSENT); return; }
         say('Создаём…');
         const r = await api('POST', '/api/sech/register', { username: login, password: pw, consent: true });
         signedIn(r, true);
@@ -355,7 +355,7 @@ const SECH_ACC = (() => {
       if (!dlg.open || tgCode !== code || step !== 'tg') return;
       if (Date.now() - t0 > 600e3) { go('tg', 'Ссылка устарела. Нажми «Другой способ» и начни заново.'); return; }
       try {
-        const r = await api('POST', '/api/sech/tg/check', { code, consent: consentOk() && !!$('acc-consent') });
+        const r = await api('POST', '/api/sech/tg/check', { code, consent: true });
         if (r.wait) { tgTimer = setTimeout(poll, document.hidden ? 4000 : 2000); return; }
         if (r.need) { const mm = $('acc-msg'); if (mm) mm.textContent = 'Аккаунта с этим Telegram ещё нет. ' + NEED_CONSENT; tgTimer = setTimeout(poll, 2000); return; }
         tgCode = '';
@@ -404,7 +404,7 @@ const SECH_ACC = (() => {
     const box = $('set-acc'); if (!box) return;
     if (!on()) {
       box.hidden = false;
-      box.innerHTML = `<h3>Аккаунт</h3><div class="acc-card"><p>Войди — и прогресс будет на всех устройствах, а ещё можно вступить в класс. Без входа всё работает как прежде.</p><button class="btn primary" id="acc-signin">Войти</button></div>`;
+      box.innerHTML = `<h3>Аккаунт</h3><div class="acc-card"><p><b class="acc-local">Прогресс хранится только на этом устройстве.</b> Войди — и он будет на всех устройствах, а ещё можно вступить в класс. Без входа всё работает как прежде.</p><button class="btn primary" id="acc-signin">Войти</button></div>`;
       $('acc-signin').onclick = () => { closeSettings(); openLogin(); };
       return;
     }
@@ -482,10 +482,42 @@ const SECH_ACC = (() => {
     if (on()) { b.className = 'home-acc in'; b.innerHTML = ic('user'); b.setAttribute('aria-label', 'Аккаунт: ' + whoAmI()); b.title = whoAmI(); b.hidden = false; }
     else { b.className = 'home-acc'; b.innerHTML = ic('userAdd') + '<span>Войти</span>'; b.setAttribute('aria-label', 'Войти или создать аккаунт'); b.title = 'Войти или создать аккаунт'; b.hidden = !loginReady(); }
   }
+  // Мягкое напоминание гостю: «сохрани прогресс». Только когда есть что терять (пройден урок, решено 3 задачи
+  // или серия из 2 дней), не в знакомстве и не в задаче — карточка стоит на главной. «Не сейчас» — пауза 3 дня,
+  // после трёх «Не сейчас» больше не показываем. После входа не показываем никогда.
+  const NUDGE = 'sech-nudge';
+  function nudgeWorth() {
+    const prog = J(lsGet('sech-prog2', ''), {}), days = J(lsGet('sech-days', ''), {});
+    const lessons = Object.values(prog).filter((x) => x && (x.done || x.tested)).length;
+    const met = Object.values(days).filter((x) => x && x.met).length;
+    return lessons >= 1 || (+lsGet('sech-solved', '0') || 0) >= 3 || met >= 2;
+  }
+  function nudgeOk() {
+    if (on() || !lsGet('sech-intro', '')) return false; // вошёл или ещё не прошёл знакомство
+    const n = J(lsGet(NUDGE, ''), { no: 0, until: 0 });
+    return n.no < 3 && Date.now() > (n.until || 0) && nudgeWorth();
+  }
+  function renderNudge(box) {
+    if (!nudgeOk()) { box.hidden = true; box.innerHTML = ''; return; }
+    box.hidden = false;
+    box.innerHTML = `<div class="acc-nudge" role="region" aria-label="Сохранить прогресс">
+      <span class="acc-nudge-ic">${ic('cloud')}</span>
+      <div class="acc-nudge-t"><b>Сохрани прогресс</b><small>Войди — и уроки, серия и достижения будут на любом устройстве. Сейчас всё хранится только на этом.</small>
+      <div class="acc-nudge-b"><button class="btn primary" id="nudge-go" type="button">Войти</button><button class="btn ghost" id="nudge-no" type="button">Не сейчас</button></div></div></div>`;
+    $('nudge-go').onclick = () => { if (window.SECH_GOAL) SECH_GOAL('signup_prompt'); openLogin('Прогресс будет на любом твоём устройстве и не пропадёт, если сменишь телефон.'); };
+    $('nudge-no').onclick = () => {
+      const n = J(lsGet(NUDGE, ''), { no: 0, until: 0 });
+      lsSet(NUDGE, JSON.stringify({ no: (n.no || 0) + 1, until: Date.now() + 3 * 864e5 }));
+      const card = box.querySelector('.acc-nudge'); if (card) card.classList.add('gone');
+      setTimeout(() => { box.hidden = true; box.innerHTML = ''; }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 220);
+    };
+  }
+  // главная показывается заново (возврат из урока) — напоминание тоже пересчитываем
+  addEventListener('hashchange', () => { if (location.hash === '#learn' && !on()) setTimeout(() => { const b = $('cls-home'); if (b) renderNudge(b); }, 50); });
   function renderHome() {
     renderHomeAcc();
     const box = $('cls-home'); if (!box) return;
-    if (!on()) { box.hidden = true; return; }
+    if (!on()) { renderNudge(box); return; }
     const m = me || J(lsGet('sech-acc-me', ''), null);
     const work = (m && m.work) || [];
     const open = work.filter((a) => a.res.filter((x) => x.status).length < a.n);

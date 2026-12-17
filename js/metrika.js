@@ -5,7 +5,7 @@
 // Подключается и на главной (до app.js), и на SEO-страницах — сам рисует баннер, свои стили, обе темы.
 (function () {
   const ID = 115049243, KEY = 'sech-stats';
-  const GOALS = ['intro_done', 'trial_done', 'lesson_done', 'task_solved', 'photo_solved', 'signup', 'class_created', 'homework_link', 'share'];
+  const GOALS = ['intro_done', 'trial_done', 'lesson_done', 'task_solved', 'photo_solved', 'signup', 'class_created', 'homework_link', 'share', 'signup_prompt'];
   const get = () => { try { return localStorage.getItem(KEY); } catch (e) { return null; } };
   const set = (v) => { try { localStorage.setItem(KEY, v); } catch (e) {} };
   let loaded = false, lastUrl = '';
