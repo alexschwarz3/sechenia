@@ -118,6 +118,28 @@ const SECH_ACC = (() => {
     if (expired) toast('Вход устарел', 'Войди заново — прогресс на этом устройстве сохранён');
   }
 
+  // Выход: прогресс аккаунта уже на сервере — с устройства его стираем, чтобы после выхода было чистое гостевое
+  // состояние (без серии, уроков, доступа). Остаются настройки устройства: тема, звук, Метрика, «знакомство видел».
+  const KEEP_ON_OUT = ['sech-onb', 'sech-intro', 'sech-tour-done', 'sech-visited']; // «уже был на сайте, знакомство видел»
+  const WIPE_EXTRA = ['sech-progress', 'sech-access', 'sech-usage', 'sech-city-n', 'sech-guess-n', 'sech-pay-after', 'sech-pay-wait', 'sech-sync-meta', 'sech-sync-inbox', 'sech-acc-me'];
+  function wipeProgress() {
+    const keys = Object.keys(SYNC.KEYS).filter((k) => !KEEP_ON_OUT.includes(k)).concat(WIPE_EXTRA);
+    for (const k of keys) { try { localStorage.removeItem(k); } catch (e) {} }
+    try { localStorage.removeItem('sech-sync-meta'); sessionStorage.removeItem('sech-acc-cfg'); } catch (e) {} // отметки об удалении, которые наделал removeItem
+  }
+  async function logOut(msg, sub) {
+    if (acc) {
+      // перед стиранием — последняя отправка на сервер; если не вышло, спрашиваем
+      const t0 = Date.now();
+      try { await Promise.race([sync(), new Promise((r) => setTimeout(r, 6000))]); } catch (e) {}
+      while (busy && Date.now() - t0 < 6000) await new Promise((r) => setTimeout(r, 200)); // синхронизация уже шла — ждём её
+      if (state !== 'ok' && !confirm('Нет связи с сервером — последние изменения могут не сохраниться в аккаунте. Всё равно выйти?')) return;
+    }
+    signOut(); wipeProgress();
+    sessionStorage.setItem('sech-acc-out', JSON.stringify([msg, sub]));
+    location.reload();
+  }
+
   // ---------- синхронизация ----------
   let busy = false, again = false, timer = 0, state = 'idle', lastErr = '';
   async function sync(opt) {
@@ -427,17 +449,17 @@ const SECH_ACC = (() => {
         ${c.google || mt.google ? row('google', 'Google', mt.google, mt.google ? 'Привязан' : 'Не привязан', mt.google ? '' : 'Привязать') : ''}
       </ul>` : ''}
       <div class="acc-card acc-foot"><button class="textbtn acc-del" id="acc-del">Удалить аккаунт</button>
-      <div class="set-confirm" id="acc-del-confirm" hidden><p>Удалятся аккаунт, прогресс на сервере, твои классы и итоги заданий. На этом устройстве прогресс останется. Отменить нельзя.</p><div class="row"><button class="btn" id="acc-del-no">Оставить</button><button class="btn danger" id="acc-del-yes">Удалить навсегда</button></div></div>
+      <div class="set-confirm" id="acc-del-confirm" hidden><p>Удалятся аккаунт, прогресс на сервере и на этом устройстве, твои классы и итоги заданий. Отменить нельзя.</p><div class="row"><button class="btn" id="acc-del-no">Оставить</button><button class="btn danger" id="acc-del-yes">Удалить навсегда</button></div></div>
       <p class="acc-legal"><a href="privacy.html" target="_blank" rel="noopener">Политика обработки персональных данных</a></p></div>`;
     renderStatus();
     if (typeof SECH_PAY !== 'undefined') SECH_PAY.slot($('acc-pay'));
     $('acc-now').onclick = () => sync();
     $('acc-cls').onclick = () => { closeSettings(); location.hash = 'class'; };
-    $('acc-out').onclick = () => { signOut(); toast('Ты вышел', 'Прогресс на этом устройстве остался'); };
+    $('acc-out').onclick = () => logOut('Ты вышел', 'Прогресс сохранён в аккаунте — войди, и он вернётся');
     $('acc-del').onclick = () => { $('acc-del-confirm').hidden = false; };
     $('acc-del-no').onclick = () => { $('acc-del-confirm').hidden = true; };
     $('acc-del-yes').onclick = async () => {
-      try { await api('DELETE', '/api/sech/me'); signOut(); toast('Аккаунт удалён', 'Данные стёрты с сервера'); }
+      try { await api('DELETE', '/api/sech/me'); acc = null; logOut('Аккаунт удалён', 'Данные стёрты с сервера и с этого устройства'); }
       catch (e) { $('acc-del-confirm').querySelector('p').textContent = errText(e); }
     };
     box.querySelectorAll('[data-link]').forEach((b) => (b.onclick = () => {
@@ -754,6 +776,8 @@ const SECH_ACC = (() => {
   function renderAll() { renderSettings(); renderHome(); resetNote(); const v = V(); if (v && !v.hidden) route(location.hash); try { dispatchEvent(new Event('sech:acc')); } catch (e) {} }
   async function start() {
     recordActs();
+    const out = sessionStorage.getItem('sech-acc-out');
+    if (out) { sessionStorage.removeItem('sech-acc-out'); try { const [a, b] = JSON.parse(out); setTimeout(() => toast(a, b), 600); } catch (e) {} }
     const msg = sessionStorage.getItem('sech-acc-msg');
     if (msg) { sessionStorage.removeItem('sech-acc-msg'); setTimeout(() => toast(msg, 'Прогресс на всех устройствах одинаковый'), 600); }
     // кнопка «Войти» и блок в настройках — сразу, не дожидаясь сервера (на медленной сети ответ идёт секундами)
@@ -764,7 +788,7 @@ const SECH_ACC = (() => {
     if (on()) {
       // токен живёт 90 дней — продлеваем раз в неделю
       if (Date.now() - (+lsGet('sech-acc-refresh', '0')) > 7 * 864e5 && navigator.onLine)
-        api('POST', '/api/collections/users/auth-refresh').then((r) => { acc.token = r.token; saveAcc(); lsSet('sech-acc-refresh', String(Date.now())); }).catch(() => {});
+        api('POST', '/api/collections/users/auth-refresh').then((r) => { if (!r || !r.token || !acc) return; acc.token = r.token; saveAcc(); lsSet('sech-acc-refresh', String(Date.now())); }).catch(() => {});
       sync(); loadMe(); flushQueue();
     }
     if (joinAfter && on()) { const c = joinAfter; joinAfter = ''; location.hash = 'join=' + c; }
