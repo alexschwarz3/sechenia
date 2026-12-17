@@ -46,8 +46,8 @@
 <link rel="apple-touch-startup-image" href="icons/splash/dark-640x1136.png" media="(device-width: 320px) and (device-height: 568px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: dark)">
 <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
-<link rel="stylesheet" href="css/style.css?v=195">
-<link rel="stylesheet" href="css/home.css?v=195">
+<link rel="stylesheet" href="css/style.css?v=196">
+<link rel="stylesheet" href="css/home.css?v=196">
 </head>
 <body>
 <div class="onb" id="onb" hidden role="dialog" aria-modal="true" aria-labelledby="onb-title">
@@ -101,6 +101,10 @@
     <section><h3>Прогресс</h3>
       <button class="btn" id="set-reset">Сбросить прогресс курса</button>
       <div class="set-confirm" id="set-reset-confirm" hidden><p>Пройденные уроки, повторения и результаты тестов удалятся с этого устройства. Отменить нельзя.</p><div class="row"><button class="btn" id="set-reset-no">Оставить</button><button class="btn danger" id="set-reset-yes">Сбросить</button></div></div>
+    </section>
+    <section class="set-docs"><h3>О сервисе</h3>
+      <p class="app-foot"><a href="tarify/">Тарифы</a> · <a href="oferta/">Оферта</a> · <a href="kontakty/">Контакты</a> · <a href="privacy.html">Политика конфиденциальности</a></p>
+      <p class="app-foot">Самозанятый Афиногенов А. А., ИНН 771990644502</p>
     </section>
   </div>
   <div class="menu" id="menu" hidden>
@@ -228,6 +232,7 @@
     <button class="btn" id="learn-practice">Открыть практику</button>
   </div>
 </div>
+<footer class="app-foot"><p><a href="tarify/">Тарифы</a> · <a href="oferta/">Оферта</a> · <a href="kontakty/">Контакты</a> · <a href="privacy.html">Политика конфиденциальности</a></p><p>Самозанятый Афиногенов А. А., ИНН 771990644502</p></footer>
 </section>
 
 <section id="view-train" class="trainer">
@@ -507,25 +512,25 @@
 
 <!-- аккаунт и синхронизация — до app.js: прогресс с сервера должен лечь в localStorage раньше, чем app.js его прочитает -->
 <!-- Яндекс Метрика — только после согласия (баннер внизу); до этого запросов к mc.yandex.ru нет -->
-<script src="js/metrika.js?v=195"></script>
-<script src="js/sync.js?v=195"></script>
-<script src="js/account.js?v=195"></script>
-<script src="js/lessons.js?v=195"></script>
-<script src="js/drills.js?v=195"></script>
-<script src="js/bank.js?v=195"></script>
-<script src="js/core.js?v=195"></script>
-<script src="js/calc.js?v=195"></script>
-<script src="js/justify.js?v=195"></script>
-<script src="js/look.js?v=195"></script>
-<script src="js/mathtext.js?v=195"></script>
-<script src="js/welcome3d.js?v=195"></script>
-<script src="js/welcome.js?v=195"></script>
-<script src="js/city.js?v=195"></script>
-<script src="js/parse.js?v=195"></script>
-<script src="js/homework.js?v=195"></script>
-<script src="js/ocr.js?v=195"></script>
-<script src="js/app.js?v=195"></script>
-<script src="js/pwa.js?v=195"></script>
+<script src="js/metrika.js?v=196"></script>
+<script src="js/sync.js?v=196"></script>
+<script src="js/account.js?v=196"></script>
+<script src="js/lessons.js?v=196"></script>
+<script src="js/drills.js?v=196"></script>
+<script src="js/bank.js?v=196"></script>
+<script src="js/core.js?v=196"></script>
+<script src="js/calc.js?v=196"></script>
+<script src="js/justify.js?v=196"></script>
+<script src="js/look.js?v=196"></script>
+<script src="js/mathtext.js?v=196"></script>
+<script src="js/welcome3d.js?v=196"></script>
+<script src="js/welcome.js?v=196"></script>
+<script src="js/city.js?v=196"></script>
+<script src="js/parse.js?v=196"></script>
+<script src="js/homework.js?v=196"></script>
+<script src="js/ocr.js?v=196"></script>
+<script src="js/app.js?v=196"></script>
+<script src="js/pwa.js?v=196"></script>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 </body>
 </html>

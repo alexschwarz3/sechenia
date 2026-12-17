@@ -27,13 +27,26 @@ for(const s of slugs){
   const words=h.replace(/<script[\s\S]*?<\/script>/g,'').replace(/<svg[\s\S]*?<\/svg>/g,'').replace(/<[^>]+>/g,' ').split(/\s+/).filter(Boolean).length;
   if(words<250)err(s,'мало текста '+words);
 }
+// тарифы, оферта, контакты: есть, ссылки целы, реквизиты на месте, почта не заглушка
+const LEGAL=['tarify','oferta','kontakty'];
+for(const s of LEGAL){
+  const f=path.join(ROOT,s,'index.html');if(!fs.existsSync(f)){err(s,'нет страницы');continue;}
+  const h=fs.readFileSync(f,'utf8');
+  if(!h.includes(CFG.BASE+s+'/'))err(s,'canonical');
+  if(!h.includes(CFG.SELLER.inn))err(s,'нет ИНН');
+  if(/КОНТАКТ_EMAIL/.test(h))err(s,'почта — заглушка КОНТАКТ_EMAIL: задать EMAIL в tools/seo/config.js и пересобрать');
+  for(const m of h.matchAll(/href="(\.\.\/[^"#?]*)/g)){const p=path.join(ROOT,s,m[1]);if(!(m[1].endsWith('/')?fs.existsSync(path.join(p,'index.html')):fs.existsSync(p)))err(s,'битая ссылка '+m[1]);}
+}
+// подвал с документами в приложении и политике
+for(const f of ['index.html','privacy.html']){const h=fs.readFileSync(path.join(ROOT,f),'utf8');
+  for(const l of ['tarify/','oferta/','kontakty/',CFG.SELLER.inn])if(!h.includes(l))err(f,'в подвале нет '+l);}
 // sitemap
 const sm=fs.readFileSync(path.join(ROOT,'sitemap.xml'),'utf8');
 if(!/^<\?xml version="1.0" encoding="UTF-8"\?>\n<urlset xmlns="http:\/\/www.sitemaps.org\/schemas\/sitemap\/0.9">/.test(sm))err('sitemap','шапка');
 const locs=[...sm.matchAll(/<url><loc>([^<]+)<\/loc><lastmod>\d{4}-\d\d-\d\d<\/lastmod><\/url>/g)].map(m=>m[1]);
 if(locs.length!==(sm.match(/<url>/g)||[]).length)err('sitemap','формат url');
-if(locs.length!==slugs.length+1)err('sitemap','число адресов '+locs.length);
-for(const s of slugs)if(!locs.includes(CFG.BASE+s+'/'))err('sitemap','нет '+s);
+if(locs.length!==slugs.length+1+LEGAL.length)err('sitemap','число адресов '+locs.length);
+for(const s of [...slugs,...LEGAL])if(!locs.includes(CFG.BASE+s+'/'))err('sitemap','нет '+s);
 if(!/Sitemap: /.test(fs.readFileSync(path.join(ROOT,'robots.txt'),'utf8')))err('robots','нет Sitemap');
 console.log(bad?`ошибок: ${bad}`:`все ${slugs.length} страниц в порядке`);
 process.exit(bad?1:0);
