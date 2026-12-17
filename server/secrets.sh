@@ -10,9 +10,12 @@ F=/opt/pocketbase/.env
 touch $F; chmod 600 $F; chown pocketbase:pocketbase $F
 get(){ grep -E "^$1=" $F | head -1 | cut -d= -f2- || true; }
 put(){ local k=$1 v=$2; grep -vE "^$k=" $F > $F.tmp || true; [ -n "$v" ] && echo "$k=$v" >> $F.tmp; mv $F.tmp $F; chmod 600 $F; chown pocketbase:pocketbase $F; }
+# ключ, вставленный несколько раз подряд (правая кнопка нажата дважды) — оставить одну копию
+once(){ local v=$1 n=${#1} d; for d in 8 7 6 5 4 3 2; do [ $((n % d)) -eq 0 ] || continue; local p=${v:0:$((n / d))} r=""; for _ in $(seq $d); do r+=$p; done
+  if [ "$r" = "$v" ] && [ ${#p} -ge 8 ]; then echo "  (ключ вставился $d раза — оставлена одна копия)" >&2; printf "%s" "$p"; return; fi; done; printf "%s" "$v"; }
 ask(){ local k=$1 q=$2 secret=${3:-}; local cur; cur=$(get $k); local show=$cur; [ -n "$secret" ] && [ -n "$cur" ] && show="(задан)"
   if [ -n "$secret" ]; then read -r -s -p "$q [$show]: " v; echo; else read -r -p "$q [$show]: " v; fi
-  v=$(printf "%s" "$v" | tr -d "[:space:]\"'"); [ "$v" = "-" ] && put $k "" && return; [ -n "$v" ] && put $k "$v"; return 0; }
+  v=$(printf "%s" "$v" | tr -d "[:space:]\"'"); v=$(once "$v"); [ "$v" = "-" ] && put $k "" && return; [ -n "$v" ] && put $k "$v"; return 0; }
 echo "Пустой ответ — оставить как есть, «-» — стереть. Пароли при вводе не видны — это нормально."
 echo
 if want mail; then
