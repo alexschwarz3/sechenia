@@ -31,6 +31,7 @@ onBootstrap((e) => {
     { label: "POST /api/sech/register", maxRequests: 5, duration: 600, audience: "" },
     { label: "POST /api/sech/email", maxRequests: 5, duration: 300, audience: "" },
     { label: "POST /api/sech/tg/start", maxRequests: 10, duration: 300, audience: "" },
+    { label: "POST /api/sech/pay", maxRequests: 10, duration: 600, audience: "" },
     { label: "*:auth", maxRequests: 20, duration: 60, audience: "" },
     { label: "POST /api/sech/join", maxRequests: 10, duration: 60, audience: "" },
     { label: "/api/sech/", maxRequests: 240, duration: 60, audience: "" },
@@ -134,7 +135,7 @@ routerAdd("GET", "/api/sech/config", (e) => {
   const users = $app.findCollectionByNameOrId("users");
   const has = (n) => users.oauth2.enabled && users.oauth2.providers.some((p) => p.name === n);
   return e.json(200, { mail: $app.settings().smtp.enabled || $os.getenv("DEV_MAIL") === "1", dev: $os.getenv("DEV_MAIL") === "1",
-    password: true, google: has("google"), tg: $app.store().get("tgBot") || "" });
+    password: true, google: has("google"), tg: $app.store().get("tgBot") || "", payments: require(`${__hooks}/lib/sech.js`).payMode() });
 });
 
 // ---------- аккаунт ----------
@@ -459,3 +460,79 @@ routerAdd("POST", "/api/sech/tg/check", (e) => {
   $app.delete(r);
   return $apis.recordAuthResponse(e, u, "telegram");
 });
+
+// ---------- оплата через ЮKassa: полный доступ ----------
+// что открыто человеку: срок полного доступа, лимиты бесплатной части, включена ли оплата
+routerAdd("GET", "/api/sech/access", (e) => {
+  const S = require(`${__hooks}/lib/sech.js`);
+  const u = e.auth && e.auth.collection().name === "users" ? $app.findRecordById("users", e.auth.id) : null;
+  const out = S.accessOut(u);
+  const day = String(e.request.url.query().get("day") || "");
+  if (u && /^\d{4}-\d{2}-\d{2}$/.test(day)) out.today = { task: S.usageHit(u.id, day, "task", true), photo: S.usageHit(u.id, day, "photo", true) };
+  return e.json(200, out);
+});
+
+// создать платёж: только вошедшим; ЮKassa вернёт адрес страницы оплаты
+routerAdd("POST", "/api/sech/pay", (e) => {
+  const S = require(`${__hooks}/lib/sech.js`);
+  if (S.payMode() === "off") throw new BadRequestError("Оплата пока не работает.");
+  const body = e.requestInfo().body || {};
+  const plan = S.PLANS[String(body.plan || "")];
+  if (!plan) throw new BadRequestError("Нет такого тарифа.");
+  const u = $app.findRecordById("users", e.auth.id);
+  const email = String(body.email || u.email() || "").trim().toLowerCase();
+  const receipt = ($os.getenv("YK_RECEIPT") || "") === "1";
+  if (receipt && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) throw new BadRequestError("Укажи почту — на неё придёт чек.");
+  const row = new Record($app.findCollectionByNameOrId("payments"));
+  row.set("user", u.id); row.set("plan", body.plan); row.set("amount", plan.amount); row.set("status", "pending"); row.set("test", S.payMode() === "test");
+  $app.save(row);
+  const site = ($os.getenv("SITE_URL") || "https://sechenia.ru/").replace(/\/?$/, "/");
+  const req = {
+    amount: { value: plan.amount.toFixed(2), currency: "RUB" }, capture: true,
+    confirmation: { type: "redirect", return_url: site + "#paid=" + row.id },
+    description: plan.receipt, metadata: { pay: row.id, plan: body.plan },
+  };
+  if (receipt) req.receipt = { customer: { email: email }, items: [{ description: plan.receipt, quantity: "1.00", amount: { value: plan.amount.toFixed(2), currency: "RUB" }, vat_code: 1, payment_mode: "full_payment", payment_subject: "service" }] };
+  let p;
+  try { p = S.yk("POST", "/payments", req, row.id); }
+  catch (err) { row.set("status", "canceled"); $app.save(row); throw err; }
+  row.set("yk_id", p.id); $app.save(row);
+  return e.json(200, { id: row.id, url: p.confirmation && p.confirmation.confirmation_url });
+}, $apis.requireAuth("users"));
+
+// после возврата с оплаты сайт спрашивает, чем кончилось (сервер сам перепроверяет у ЮKassa)
+routerAdd("POST", "/api/sech/pay/check", (e) => {
+  const S = require(`${__hooks}/lib/sech.js`);
+  const body = e.requestInfo().body || {};
+  let row;
+  try { row = $app.findRecordById("payments", String(body.id || "")); } catch (err) { throw new NotFoundError("Платёж не найден."); }
+  if (row.getString("user") !== e.auth.id) throw new NotFoundError("Платёж не найден.");
+  if (row.getString("yk_id") && row.getString("status") === "pending") row = S.applyPayment(row);
+  const u = $app.findRecordById("users", e.auth.id);
+  return e.json(200, { status: row.getString("status"), plan: row.getString("plan"), amount: row.getFloat("amount"), access: S.accessOut(u) });
+}, $apis.requireAuth("users"));
+
+// уведомления ЮKassa: телу не верим — берём id и спрашиваем платёж у ЮKassa сами
+routerAdd("POST", "/api/sech/yk/hook", (e) => {
+  const S = require(`${__hooks}/lib/sech.js`);
+  const body = e.requestInfo().body || {};
+  const id = body && body.object && String(body.object.id || "");
+  if (!id || !/^[A-Za-z0-9-]{10,64}$/.test(id)) return e.json(200, {});
+  const row = $app.findRecordsByFilter("payments", "yk_id = {:i}", "", 1, 0, { i: id })[0];
+  if (!row) return e.json(200, {}); // чужой или неизвестный платёж
+  S.applyPayment(row);
+  return e.json(200, {});
+});
+
+// дневные лимиты бесплатной части: задача в практике (5) и разбор по фото (1); с полным доступом — без счёта
+routerAdd("POST", "/api/sech/usage", (e) => {
+  const S = require(`${__hooks}/lib/sech.js`);
+  const body = e.requestInfo().body || {};
+  const u = $app.findRecordById("users", e.auth.id), acc = S.accessOut(u);
+  if (acc.full || acc.payments === "off") return e.json(200, { ok: true, full: acc.full });
+  const kind = String(body.kind || ""), day = String(body.day || "");
+  const before = S.usageHit(u.id, day, kind, true);
+  if (before >= S.LIMITS[kind]) return e.json(200, { ok: false, n: before, limit: S.LIMITS[kind] });
+  const n = S.usageHit(u.id, day, kind, false);
+  return e.json(200, { ok: true, n: n, limit: S.LIMITS[kind] });
+}, $apis.requireAuth("users"));

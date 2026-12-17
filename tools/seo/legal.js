@@ -48,8 +48,16 @@ ${rows.map(([t,a,b])=>`<tr><td>${t}</td><td>${a}</td><td>${b}</td></tr>`).join('
 <p><b>Без автосписаний.</b> Карта не сохраняется, деньги списываются только один раз. Когда срок закончится, аккаунт и прогресс останутся, а платные темы снова закроются — пока сами не продлите.</p>
 <p>Срок «До экзамена» — до 30 июня ${CFG.EXAM_YEAR} года, когда бы вы ни оплатили: это конец ${CFG.EXAM_YEAR-1}/${CFG.EXAM_YEAR} учебного года. Чем ближе лето, тем короче срок — если до экзамена осталось меньше двух месяцев, выгоднее «Месяц».</p>
 <p>Вернуть деньги можно по правилам <a href="../oferta/#refund">оферты</a>: если доступом не пользовались — полностью в течение 7 дней, иначе — за неиспользованные дни.</p>
-<div class="row"><button class="btn" type="button" disabled aria-disabled="true">Оплата скоро</button><a class="btn ghost" href="../">Заниматься бесплатно</a></div>
-<p class="note">Оплата заработает в ближайшее время. Пока все бесплатные возможности открыты без ограничений по сроку.</p>
+<div class="row" id="pay-row"><button class="btn" type="button" disabled aria-disabled="true">Оплата скоро</button><a class="btn ghost" href="../">Заниматься бесплатно</a></div>
+<p class="note" id="pay-note">Оплата заработает в ближайшее время. Пока все бесплатные возможности открыты без ограничений по сроку.</p>
+<script>
+// кнопки «Купить» появляются, только когда сервер включил оплату (иначе — «Оплата скоро»); покупка — на главной: ../#buy=month|exam
+(function(){var api=/(^|\.)sechenia\.ru$/.test(location.hostname)?'https://api.sechenia.ru':'https://45-90-35-203.sslip.io';try{api=localStorage.getItem('sech-dev-api')||api}catch(e){}
+fetch(api+'/api/sech/config').then(function(r){return r.json()}).then(function(c){var dev=false;try{dev=localStorage.getItem('sech-dev-pay')==='1'}catch(e){}
+if(!(c.payments==='on'||(c.payments==='test'&&dev)))return;
+document.getElementById('pay-row').innerHTML='<a class="btn" href="../#buy=month">Купить «Месяц» — 249 ₽</a><a class="btn" href="../#buy=exam">Купить «До экзамена» — 590 ₽</a>';
+document.getElementById('pay-note').textContent='Нужен вход в аккаунт — доступ привязывается к нему. Платёж один раз, без автосписаний.';}).catch(function(){});})();
+</script>
 </section>
 <section><h2>Вопросы</h2>
 <p><b>Нужно ли платить, чтобы попробовать?</b> Нет. Бесплатных тем и пяти задач в день хватит, чтобы понять, подходит ли тренажёр.</p>

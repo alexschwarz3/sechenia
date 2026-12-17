@@ -2299,3 +2299,28 @@ a.logo:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
 .plus-t small{font-size:13px;color:var(--muted);line-height:1.35}
 .plus-go{flex:none;color:var(--muted);width:18px;height:18px}
 @media (prefers-reduced-motion:reduce){.plus-card:active{transform:none}}
+
+/* ===== v199 — полный доступ: экран тарифов (как окно входа), замки на уроках закрытых тем, строка в настройках ===== */
+.pay-badge .pay-lock,.pay-badge .ic{width:26px;height:26px;fill:none;stroke:var(--accent);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.pay-incl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.pay-incl li{display:flex;gap:8px;align-items:flex-start;font-size:14px}
+.pay-incl .ic{flex:none;width:18px;height:18px;margin-top:1px;fill:none;stroke:var(--given);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.pay-plans{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pay-plan{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;border:0;border-radius:16px;padding:12px;background:var(--bg);color:inherit;font:inherit;cursor:pointer;box-shadow:inset 0 0 0 1.5px var(--rule)}
+.pay-plan b{font-weight:600;font-size:15px}
+.pay-plan .pay-price{font-size:24px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.pay-plan small{color:var(--muted);font-size:12px;line-height:1.3}
+.pay-plan.best{box-shadow:inset 0 0 0 2px var(--accent)}
+.pay-plan:hover,.pay-plan:focus-visible{box-shadow:inset 0 0 0 2px var(--accent);outline:none}
+.pay-plan:active{transform:scale(.98)}
+.pay-guest{margin:0;font-size:13px;color:var(--muted)}
+.pay-mail .hw-field input{background:var(--bg)}
+.lesson-row.is-locked{opacity:.72}
+.lesson-row .pay-lock{flex:none;width:18px;height:18px;margin-left:auto;fill:none;stroke:var(--muted);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.pay-slot{display:flex;gap:10px;align-items:center;justify-content:space-between;background:var(--panel);border-radius:14px;padding:10px 12px}
+.pay-slot span{display:flex;flex-direction:column;min-width:0}
+.pay-slot b{font-weight:600;font-size:14px}
+.pay-slot small{color:var(--muted);font-size:12px}
+.pay-slot .btn{flex:none;min-height:34px!important;padding:6px 12px!important;font-size:13px!important}
+@media (max-width:360px){.pay-plans{grid-template-columns:1fr}}
+@media (prefers-reduced-motion: reduce){.pay-plan:active{transform:none}}

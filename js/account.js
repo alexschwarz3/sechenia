@@ -6,7 +6,10 @@ const SECH_ACC = (() => {
   // адрес сервера: на sechenia.ru — свой домен, на github.io и localhost — временный sslip. Если основной не отвечает — запасной.
   // проверка «сервер недоступен»: localStorage['sech-dev-noapi']='1' — оба адреса ведут в никуда
   const NOAPI = (() => { try { return localStorage.getItem('sech-dev-noapi') === '1'; } catch (e) { return false; } })();
-  const API_DOMAIN = NOAPI ? 'https://127.0.0.1:9' : 'https://api.sechenia.ru', API_SSLIP = NOAPI ? 'https://127.0.0.1:10' : 'https://45-90-35-203.sslip.io';
+  // проверка на тестовом сервере: localStorage['sech-dev-api']='https://…' — все запросы туда
+  const DEVAPI = (() => { try { return localStorage.getItem('sech-dev-api') || ''; } catch (e) { return ''; } })();
+  const API_DOMAIN = DEVAPI || (NOAPI ? 'https://127.0.0.1:9' : 'https://api.sechenia.ru');
+  const API_SSLIP = DEVAPI || (NOAPI ? 'https://127.0.0.1:10' : 'https://45-90-35-203.sslip.io');
   let API = /(^|\.)sechenia\.ru$/.test(location.hostname) ? API_DOMAIN : API_SSLIP;
   const CONSENT_VER = '2026-12';
   const $ = (id) => document.getElementById(id);
@@ -405,7 +408,8 @@ const SECH_ACC = (() => {
     const box = $('set-acc'); if (!box) return;
     if (!on()) {
       box.hidden = false;
-      box.innerHTML = `<h3>Аккаунт</h3><div class="acc-card"><p><b class="acc-local">Прогресс хранится только на этом устройстве.</b> Войди — и он будет на всех устройствах, а ещё можно вступить в класс. Без входа всё работает как прежде.</p><button class="btn primary" id="acc-signin">Войти</button></div>`;
+      box.innerHTML = `<h3>Аккаунт</h3><div class="acc-card"><p><b class="acc-local">Прогресс хранится только на этом устройстве.</b> Войди — и он будет на всех устройствах, а ещё можно вступить в класс. Без входа всё работает как прежде.</p><button class="btn primary" id="acc-signin">Войти</button><div id="acc-pay" hidden></div></div>`;
+      if (typeof SECH_PAY !== 'undefined') SECH_PAY.slot($('acc-pay'));
       $('acc-signin').onclick = () => { closeSettings(); openLogin(); };
       return;
     }
@@ -414,6 +418,7 @@ const SECH_ACC = (() => {
     box.hidden = false;
     box.innerHTML = `<h3>Аккаунт</h3><div class="acc-card">
       <div class="acc-me">${ic('user')}<span><b>${esc(whoAmI())}</b><small id="acc-sync" aria-live="polite"></small></span></div>
+      <div id="acc-pay" hidden></div>
       <div class="acc-btns"><button class="btn" id="acc-now">Синхронизировать</button><button class="btn" id="acc-cls">${ic('class')}Класс</button><button class="btn ghost" id="acc-out">Выйти</button></div></div>
       ${mt ? `<h3>Способы входа</h3><ul class="acc-card acc-methods">
         ${row('pw', 'Логин и пароль', mt.password, mt.password ? (mt.username ? 'Логин: ' + mt.username : 'Логин — твоя почта') : 'Не задан', mt.password ? 'Сменить' : 'Задать')}
@@ -425,6 +430,7 @@ const SECH_ACC = (() => {
       <div class="set-confirm" id="acc-del-confirm" hidden><p>Удалятся аккаунт, прогресс на сервере, твои классы и итоги заданий. На этом устройстве прогресс останется. Отменить нельзя.</p><div class="row"><button class="btn" id="acc-del-no">Оставить</button><button class="btn danger" id="acc-del-yes">Удалить навсегда</button></div></div>
       <p class="acc-legal"><a href="privacy.html" target="_blank" rel="noopener">Политика обработки персональных данных</a></p></div>`;
     renderStatus();
+    if (typeof SECH_PAY !== 'undefined') SECH_PAY.slot($('acc-pay'));
     $('acc-now').onclick = () => sync();
     $('acc-cls').onclick = () => { closeSettings(); location.hash = 'class'; };
     $('acc-out').onclick = () => { signOut(); toast('Ты вышел', 'Прогресс на этом устройстве остался'); };
@@ -745,7 +751,7 @@ const SECH_ACC = (() => {
   }
 
   // ---------- всё вместе ----------
-  function renderAll() { renderSettings(); renderHome(); resetNote(); const v = V(); if (v && !v.hidden) route(location.hash);  }
+  function renderAll() { renderSettings(); renderHome(); resetNote(); const v = V(); if (v && !v.hidden) route(location.hash); try { dispatchEvent(new Event('sech:acc')); } catch (e) {} }
   async function start() {
     recordActs();
     const msg = sessionStorage.getItem('sech-acc-msg');
@@ -774,5 +780,5 @@ const SECH_ACC = (() => {
   document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('#btn-settings')) setTimeout(() => { renderSettings(); resetNote(); }, 0); }, true);
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 
-  return { route, openLogin, sync, api, get on() { return on(); }, synced };
+  return { route, openLogin, sync, api, get on() { return on(); }, get cfg() { return cfg; }, synced };
 })();

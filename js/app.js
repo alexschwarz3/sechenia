@@ -265,6 +265,7 @@ function redoAfter(clean){
   redoSet([{id:now.toString(36),key,solid:solidKey,given:st.given,box:0,due:now+DAY,at:now},...a]);
 }
 function startRedo(){
+  if(typeof SECH_PAY!=='undefined'&&!SECH_PAY.feature('redo'))return;
   const t=dueRedo()[0];if(!t)return goLearn();
   $('lcard').hidden=true;lesson=null;walk=null;ownTask=null;customSolid=null;presetKey='';dailyOn=null;bankCur=null;
   history.replaceState(null,'',location.pathname+location.search);
@@ -574,6 +575,8 @@ function targetMet(a){
   return false;
 }
 function build(fn,byMe){
+  // практика: задача считается начатой с первого шага (5 в день без полного доступа). Уроки, задача дня, свои задачи, задания учителя, песочница — без счёта
+  if(typeof SECH_PAY!=='undefined'&&st&&!st.paidSeen&&!lesson&&!walk&&!ownTask&&!hwRun&&!sbx&&!redoRun&&dailyOn!==dayKey()){if(!SECH_PAY.task())return false;st.paidSeen=1;}
   const snap=snapshot(),before=expected;
   const res=fn();
   if(!res.ok){setFeedback('err',res.msg);renderAll();return false;}
@@ -1800,6 +1803,7 @@ function finishQuiz(){
     alt:'К урокам',onAlt:goLearn});},600);
 }
 function startLesson(i,withIntro=true){
+  if(typeof SECH_PAY!=='undefined'&&!SECH_PAY.lesson(i,!!(prog[i]&&prog[i].done)))return; // полный доступ (js/access.js)
   const base=LESSONS[i],def=base.quiz?{...base,steps:buildQuiz(base)}:{...base,steps:base.steps.slice()};
   beginRun({i,def,step:0,finished:false,secDone:false,results:[]},def.given,'#lesson-'+(i+1));
   if(withIntro)showCard({
@@ -2029,6 +2033,7 @@ function renderLearn(){
   {const n=$('learn-list').querySelectorAll('.topic.more').length,b=$('topics-all'),all=$('learn-list').classList.contains('all');
    b.hidden=!n;b.textContent=all?'Свернуть':`Все темы (${LEVELS.length})`;b.onclick=()=>{$('learn-list').classList.toggle('all');renderLearn();};}
   $('learn-list').querySelectorAll('[data-lesson]').forEach(b=>b.onclick=()=>startLesson(+b.dataset.lesson));
+  if(typeof SECH_PAY!=='undefined')SECH_PAY.decorate($('learn-list'),i=>!!(prog[i]&&prog[i].done));
 }
 
 // ---------- «Разбор»: своя задача, решение по шагам ----------
@@ -2543,6 +2548,7 @@ if(matchMedia('(pointer:fine)').matches){$('solve-photo-btn').textContent='Вы�
 $('solve-photo').onchange=$('solve-gallery').onchange=async e=>{
   const file=e.target.files&&e.target.files[0];e.target.value='';
   if(!file)return;
+  if(typeof SECH_PAY!=='undefined'&&!SECH_PAY.photo())return; // 1 разбор по фото в день без полного доступа
   const img=$('solve-img');img.src=URL.createObjectURL(file);
   try{await img.decode();}catch(err){setSolveStatus('Не получилось открыть фото.',true);return;}
   crop={...CROP_ALL};drawCropBox();$('crop-go').hidden=true;
@@ -3226,6 +3232,7 @@ const examClock=()=>{const s=Math.max(0,Math.round((Date.now()-(lesson&&lesson.e
 function ratioWords(v){for(let q=1;q<=60;q++){const p=v*q;if(Math.abs(p-Math.round(p))<1e-6)return `${Math.round(p)} : ${q}`;}return String(Math.round(v*1000)/1000).replace('.',',');}
 // задача практики решена: обоснуй каждый шаг своего построения
 function startJustify(){
+  if(typeof SECH_PAY!=='undefined'&&!SECH_PAY.feature('justify'))return;
   if(!st||!isSolved(st)||lesson||typeof JUSTIFY==='undefined')return;
   const saved=cloneState(st);saved.fitRad=st.fitRad;
   const def={title:'Обоснование построения',solid:solidKey,given:st.given,justifyRun:true,steps:[{type:'justify'}]};
@@ -3243,6 +3250,7 @@ function finishJustify(){
 }
 // режим ЕГЭ: а) построй и обоснуй, б) отношение, в котором сечение делит ребро. Таймер, без подсказок
 function startExam(){
+  if(typeof SECH_PAY!=='undefined'&&!SECH_PAY.feature('exam'))return;
   const e=typeof JUSTIFY!=='undefined'&&JUSTIFY.exam();if(!e)return goPractice();
   const nm=e.given.map(g=>g.name).join('');
   const def={title:'Задание 14 · режим ЕГЭ',solid:e.solid,given:e.given,exam:true,steps:[

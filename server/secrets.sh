@@ -2,7 +2,7 @@
 # Ввод ключей на сервере (их видит только сервер): почта для кодов, бот Telegram, Google.
 # Запуск с компьютера:  ssh -t -i ~/.ssh/sechenia_vps sech@45.90.35.203 sudo sechenia-secrets
 # Пустой ответ — оставить как было, «-» — стереть. Ключи пишутся в /opt/pocketbase/.env (права 600), потом сервер перезапускается.
-# Только один раздел: sudo sechenia-secrets mail | tg | google
+# Только один раздел: sudo sechenia-secrets mail | tg | google | yookassa
 set -euo pipefail
 ONLY=${1:-}
 want(){ [ -z "$ONLY" ] || [ "$ONLY" = "$1" ]; }
@@ -32,6 +32,15 @@ echo "== 3. Google =="
 ask GOOGLE_ID "Client ID (…apps.googleusercontent.com)"
 ask GOOGLE_SECRET "Client secret (GOCSPX-…)" secret
 fi
+if want yookassa; then
+echo
+echo "== 4. ЮKassa (оплата) =="
+echo "Сначала — ключи ТЕСТОВОГО магазина, потом боевые. Режим: off — оплаты нет; test — видна только для проверки; on — всем."
+ask YK_SHOP_ID "shopId (число из раздела «Интеграция — Ключи API»)"
+ask YK_SECRET "Секретный ключ (test_… или live_…)" secret
+ask YK_RECEIPT "Передавать чек в платёж? 1 — да (если ЮKassa просит данные для чека), 0 — нет (чек формирует «Мой налог»)"
+ask PAYMENTS "Режим оплаты: off / test / on"
+fi
 # настоящая почта и бот — проверочные режимы выключаются
 [ -n "$(get SMTP_USER)" ] && [ -n "$(get SMTP_PASS)" ] && put DEV_MAIL ""
 [ -n "$(get TG_TOKEN)" ] && put TG_TEST_BOT ""
@@ -40,6 +49,6 @@ T=$(get TG_TOKEN); if [ -n "$T" ] && ! [[ "$T" =~ ^[0-9]{6,12}:[A-Za-z0-9_-]{30,
 systemctl restart pocketbase
 sleep 4
 echo
-echo "Что работает (mail — почта, tg — имя бота, google):"
+echo "Что работает (mail — почта, tg — имя бота, google, payments — оплата):"
 curl -s http://127.0.0.1:8090/api/sech/config; echo
 journalctl -u pocketbase --since "-20s" --no-pager | grep -iE "telegram" | tail -2 || true

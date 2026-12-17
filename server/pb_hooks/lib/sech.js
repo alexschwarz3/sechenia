@@ -8,7 +8,7 @@ const all = (col, filter, sort, params) => $app.findRecordsByFilter(col, filter,
 const iso = (r, f) => { const s = r.getString(f); return s ? s.replace(" ", "T") : ""; };
 
 function me(u) {
-  return { id: u.id, email: u.email(), name: u.getString("name"), consent_at: iso(u, "consent_at"), methods: methods(u),
+  return { id: u.id, email: u.email(), name: u.getString("name"), consent_at: iso(u, "consent_at"), methods: methods(u), access: accessOut(u),
     teach: all("classes", "teacher = {:u}", "created", { u: u.id }).map((c) => classOut(c)),
     learn: myClasses(u.id) };
 }
@@ -261,3 +261,98 @@ module.exports.tgSecret = tgSecret;
 module.exports.tgSend = tgSend;
 module.exports.tgRow = tgRow;
 module.exports.methods = methods;
+
+// ---------- оплата через ЮKassa ----------
+// Настройки (.env): PAYMENTS=off|test|on, YK_SHOP_ID, YK_SECRET, YK_RECEIPT=1 (передавать чек в платёж), YK_API (для проверки — свой адрес).
+// test — оплата видна только тем, у кого на сайте включён флаг проверки; on — всем.
+const PLANS = {
+  month: { amount: 249, title: "Месяц", receipt: "Доступ к тренажёру «Сечения», 30 дней" },
+  exam: { amount: 590, title: "До экзамена", receipt: "Доступ к тренажёру «Сечения» до 30 июня 2027 года" },
+};
+const EXAM_END = Date.parse("2027-06-30T20:59:59Z"); // 23:59:59 по Москве
+const LIMITS = { task: 5, photo: 1 };
+const payMode = () => {
+  const m = ($os.getenv("PAYMENTS") || "off").trim();
+  if (!($os.getenv("YK_SHOP_ID") || "").trim() || !($os.getenv("YK_SECRET") || "").trim()) return "off";
+  return m === "on" || m === "test" ? m : "off";
+};
+const ykBase = () => ($os.getenv("YK_API") || "https://api.yookassa.ru/v3").trim().replace(/\/$/, "");
+function b64(str) { // ASCII → base64 (в goja нет btoa)
+  const A = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  let out = "", i = 0;
+  while (i < str.length) {
+    const a = str.charCodeAt(i++), b = str.charCodeAt(i++), c = str.charCodeAt(i++);
+    const n = (a << 16) | ((b || 0) << 8) | (c || 0);
+    out += A[(n >> 18) & 63] + A[(n >> 12) & 63] + (isNaN(b) ? "=" : A[(n >> 6) & 63]) + (isNaN(c) ? "=" : A[n & 63]);
+  }
+  return out;
+}
+function yk(method, path, body, key) {
+  const auth = "Basic " + b64(($os.getenv("YK_SHOP_ID") || "").trim() + ":" + ($os.getenv("YK_SECRET") || "").trim());
+  const h = { Authorization: auth, "Content-Type": "application/json" };
+  if (key) h["Idempotence-Key"] = key;
+  const r = $http.send({ url: ykBase() + path, method: method, headers: h, body: body ? JSON.stringify(body) : "", timeout: 20 });
+  if (r.statusCode < 200 || r.statusCode >= 300) {
+    console.log("yookassa", method, path, r.statusCode, String((r.json && (r.json.description || r.json.code)) || "").slice(0, 200));
+    throw new BadRequestError("Платёжный сервис не ответил. Попробуй ещё раз через минуту.");
+  }
+  return r.json;
+}
+const untilOf = (u) => { const s = u.getString("access_until"); return s ? Date.parse(s.replace(" ", "T")) : 0; };
+// новый срок по оферте (п. 3.2): «Месяц» — +30 дней к оставшемуся сроку; «До экзамена» — до 30.06.2027,
+// а неиспользованные дни уже оплаченного доступа добавляются после этой даты
+function newUntil(plan, cur, now) {
+  const left = Math.max(0, cur - now);
+  if (plan === "month") return Math.max(cur, now) + 30 * 864e5;
+  return Math.max(EXAM_END, now) + left;
+}
+function accessOut(u) {
+  const until = u ? untilOf(u) : 0;
+  return { payments: payMode(), full: until > Date.now(), until: until ? new Date(until).toISOString() : "", plan: u ? u.getString("access_plan") : "",
+    limits: LIMITS, plans: Object.keys(PLANS).map((k) => ({ id: k, title: PLANS[k].title, amount: PLANS[k].amount })), exam_end: new Date(EXAM_END).toISOString() };
+}
+// выдать доступ по платежу: только если ЮKassa сама подтвердила (повторный GET), один раз
+function applyPayment(row) {
+  if (row.getBool("applied")) return row;
+  const p = yk("GET", "/payments/" + encodeURIComponent(row.getString("yk_id")));
+  const plan = PLANS[row.getString("plan")];
+  if (!p || p.id !== row.getString("yk_id")) return row;
+  if (p.status === "canceled") { row.set("status", "canceled"); $app.save(row); return row; }
+  if (p.status !== "succeeded" || p.paid !== true) return row;
+  if (!plan || !p.amount || Math.abs(parseFloat(p.amount.value) - plan.amount) > 0.001 || p.amount.currency !== "RUB" || !p.metadata || p.metadata.pay !== row.id) {
+    console.log("yookassa: платёж не совпал с заказом", row.id);
+    return row;
+  }
+  $app.runInTransaction((tx) => {
+    const r = tx.findRecordById("payments", row.id);
+    if (r.getBool("applied")) return;
+    const uid = r.getString("user");
+    r.set("status", "succeeded"); r.set("applied", true); r.set("paid_at", new Date().toISOString());
+    if (uid) {
+      const u = tx.findRecordById("users", uid), now = Date.now(), cur = untilOf(u), nu = newUntil(r.getString("plan"), cur, now);
+      r.set("until_before", cur ? new Date(cur).toISOString() : ""); r.set("until_after", new Date(nu).toISOString());
+      u.set("access_until", new Date(nu).toISOString()); u.set("access_plan", r.getString("plan"));
+      tx.save(u);
+    }
+    tx.save(r);
+  });
+  return $app.findRecordById("payments", row.id);
+}
+// дневные счётчики бесплатной части (день — по часам человека, сайт присылает дату)
+function usageHit(uid, day, kind, dry) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !LIMITS[kind]) throw new BadRequestError("bad usage");
+  let r = one("usage", "user = {:u} && day = {:d} && kind = {:k}", { u: uid, d: day, k: kind });
+  const n = r ? r.getInt("n") : 0;
+  if (dry || n >= LIMITS[kind]) return n;
+  if (!r) { r = new Record($app.findCollectionByNameOrId("usage")); r.set("user", uid); r.set("day", day); r.set("kind", kind); }
+  r.set("n", n + 1); $app.save(r);
+  return n + 1;
+}
+module.exports.PLANS = PLANS;
+module.exports.payMode = payMode;
+module.exports.yk = yk;
+module.exports.accessOut = accessOut;
+module.exports.applyPayment = applyPayment;
+module.exports.usageHit = usageHit;
+module.exports.newUntil = newUntil;
+module.exports.LIMITS = LIMITS;
