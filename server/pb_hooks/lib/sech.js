@@ -323,9 +323,11 @@ function applyPayment(row) {
     console.log("yookassa: платёж не совпал с заказом", row.id);
     return row;
   }
+  let fresh = false;
   $app.runInTransaction((tx) => {
     const r = tx.findRecordById("payments", row.id);
     if (r.getBool("applied")) return;
+    fresh = true;
     const uid = r.getString("user");
     r.set("status", "succeeded"); r.set("applied", true); r.set("paid_at", new Date().toISOString());
     if (uid) {
@@ -336,7 +338,28 @@ function applyPayment(row) {
     }
     tx.save(r);
   });
-  return $app.findRecordById("payments", row.id);
+  const done = $app.findRecordById("payments", row.id);
+  if (fresh) receiptHint(done, p);
+  return done;
+}
+// ЮKassa не делает чеки самозанятым (с 29.12.2025) — чек вручную в «Мой налог».
+// После каждой оплаты бот присылает владельцу (OWNER_TG — id чата в Telegram) всё, что нужно для чека.
+function receiptHint(r, p) {
+  const chat = ($os.getenv("OWNER_TG") || "").trim();
+  if (!chat) return;
+  try {
+    const plan = PLANS[r.getString("plan")] || {};
+    let mail = "";
+    const uid = r.getString("user");
+    if (uid) { try { mail = $app.findRecordById("users", uid).getString("email"); } catch (e) {} }
+    const t = new Date(Date.now() + 3 * 3600e3).toISOString(); // Москва, UTC+3
+    const when = t.slice(8, 10) + "." + t.slice(5, 7) + "." + t.slice(0, 4) + " " + t.slice(11, 16);
+    const test = (p && p.test) ? "ТЕСТОВЫЙ платёж — чек не нужен.\n\n" : "";
+    tgSend(chat, test + "Оплата " + plan.amount + " ₽ — «" + plan.title + "»\n" + when + " по Москве\n\n" +
+      "Чек в «Мой налог» → «Новая продажа»:\n" +
+      "• Услуга: " + plan.receipt + "\n• Сумма: " + plan.amount + " ₽\n• Покупатель: физическое лицо\n" +
+      "• Отправить чек: " + (mail || "почты нет — чек просто сохрани") + "\n\nПлатёж ЮKassa: " + r.getString("yk_id"));
+  } catch (e) { console.log("receiptHint", e); }
 }
 // дневные счётчики бесплатной части (день — по часам человека, сайт присылает дату)
 function usageHit(uid, day, kind, dry) {
