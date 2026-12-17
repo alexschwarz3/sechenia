@@ -343,9 +343,15 @@ function applyPayment(row) {
   return done;
 }
 // ЮKassa не делает чеки самозанятым (с 29.12.2025) — чек вручную в «Мой налог».
-// После каждой оплаты бот присылает владельцу (OWNER_TG — id чата в Telegram) всё, что нужно для чека.
+// После каждой оплаты бот присылает владельцу всё, что нужно для чека: в Telegram, привязанный
+// к аккаунту владельца на сайте (OWNER_USER — id аккаунта), или прямо в чат OWNER_TG.
+function ownerChat() {
+  const id = ($os.getenv("OWNER_USER") || "").trim();
+  if (id) { try { const t = $app.findRecordById("users", id).getString("tg_id"); if (t) return t; } catch (e) {} }
+  return ($os.getenv("OWNER_TG") || "").trim();
+}
 function receiptHint(r, p) {
-  const chat = ($os.getenv("OWNER_TG") || "").trim();
+  const chat = ownerChat();
   if (!chat) return;
   try {
     const plan = PLANS[r.getString("plan")] || {};
