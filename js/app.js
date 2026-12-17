@@ -1057,6 +1057,24 @@ function drawScene(){
   const poly=(pts,fill,stroke,lw)=>{ctx.beginPath();pts.forEach((p,i)=>{const q=P(p);i?ctx.lineTo(...q):ctx.moveTo(...q);});ctx.closePath();if(fill){ctx.fillStyle=fill;ctx.fill();}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=lw;ctx.stroke();}};
   const faceVis=S.faces.map(f=>{const n=rot(f.n);return n[0]*OB+n[1]*OB+n[2]>0;});
   const edgeVis=S.edges.map(e=>e.faces.some(fi=>faceVis[fi]));
+  // Видимость точки внутри или на поверхности выпуклого тела (полупространства n·x ≤ d):
+  // луч от точки к зрителю проходит сквозь тело — точка закрыта. Точка на видимой грани видна.
+  const VD=[OB,OB,1];
+  const covered=(hs,p)=>{const q=rot(p);let t0=1e-6,t1=Infinity;
+    for(const h of hs){const n=rot(h.n),a=n[0]*VD[0]+n[1]*VD[1]+n[2]*VD[2],b=h.d-(n[0]*q[0]+n[1]*q[1]+n[2]*q[2]);
+      if(Math.abs(a)<1e-12){if(b<-1e-7)return false;continue;}
+      if(a>0)t1=Math.min(t1,b/a);else t0=Math.max(t0,b/a);if(t1-t0<=1e-4)return false;}
+    return t1-t0>1e-4;};
+  const solidHS=S.faces.map(f=>({n:f.n,d:f.d}));
+  // a section side: solid where it is seen, dashed where the solid covers it (как невидимые рёбра)
+  const secSeg=(a,b,seen,proj,lw)=>{const A=proj(a),B=proj(b);ctx.beginPath();ctx.moveTo(...A);ctx.lineTo(...B);
+    if(seen){ctx.setLineDash([]);ctx.lineWidth=lw;ctx.stroke();}
+    else{const ga=ctx.globalAlpha;ctx.setLineDash([6,5]);ctx.lineWidth=Math.max(1.4,lw*0.62);ctx.globalAlpha=ga*0.8;ctx.stroke();ctx.globalAlpha=ga;ctx.setLineDash([]);}};
+  // a side split into runs by visibility (after the cut a piece may cover only part of a side)
+  const secSide=(a,b,hs,proj,lw)=>{const N=24;let k0=0,v0=!covered(hs,add(a,mul(sub(b,a),0.5/N)));
+    for(let k=1;k<=N;k++){const v=k<N?!covered(hs,add(a,mul(sub(b,a),(k+0.5)/N))):!v0;
+      if(v!==v0||k===N){secSeg(add(a,mul(sub(b,a),k0/N)),add(a,mul(sub(b,a),k/N)),v0,proj,lw);k0=k;v0=v;}}};
+  const sideSeen=(a,b)=>!covered(solidHS,mul(add(a,b),0.5));
   if(sbx&&scenePass!==3){sbProj=P;sbVis=faceVis;} // песочница тянет точки по тому, что видно на экране
   ctx.lineCap='round';
   // a soft shadow under the solid: it stands on something
@@ -1095,21 +1113,42 @@ function drawScene(){
     const halves=[1,-1].map(sg=>{const off=mul(n,sg===up?sg*delta:0),mv=p=>add(p,off);
       const parts=S.faces.map(f=>({n:f.n,pts:clip(f.pts,sg).map(mv)})).filter(q=>q.pts.length>=3);
       parts.push({n:mul(n,-sg),pts:st.truth.map(mv),cap:true});
-      const c=mv(S.center);return {parts,z:rot(c)[2]};}).sort((a,b)=>a.z-b.z);
+      const c=mv(S.center);return {parts,sg,z:rot(c)[2]};}).sort((a,b)=>a.z-b.z);
+    halves.forEach(h=>{h.hs=h.parts.map(x=>({n:x.n,d:dot(x.n,x.pts[0])}));
+      const sp=h.parts.flatMap(x=>x.pts).map(P2).sort((a,b)=>a[0]-b[0]||a[1]-b[1]),cr=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]);
+      const lo=[],hi=[];for(const p of sp){while(lo.length>1&&cr(lo[lo.length-2],lo[lo.length-1],p)<=0)lo.pop();lo.push(p);}
+      for(const p of sp.slice().reverse()){while(hi.length>1&&cr(hi[hi.length-2],hi[hi.length-1],p)<=0)hi.pop();hi.push(p);}
+      h.hull=lo.slice(0,-1).concat(hi.slice(0,-1));});
+    const hullPath=hl=>hl.forEach((p,i)=>i?ctx.lineTo(...p):ctx.moveTo(...p));
+    const capLines=[];
+    // while lifted the pieces are solid: matte paper, shaded by the light, the cut face opaque red
+    const solidK=Math.min(1,ca*1.6);
     const vis=nn=>{const r=rot(nn);return r[0]*OB+r[1]*OB+r[2]>0;};
     for(const h of halves){
       const order=h.parts.map(q=>({q,z:q.pts.reduce((a,p)=>a+rot(p)[2],0)/q.pts.length})).sort((a,b)=>a.z-b.z).map(o=>o.q);
-      // while lifted the pieces are solid: matte paper, shaded by the light, the cut face opaque red
-      const solidK=Math.min(1,ca*1.6);
-      for(const q of order)if(!vis(q.n)&&solidK<1){ctx.globalAlpha=(q.cap?0.25:0.05)*(1-solidK);poly(q.pts,q.cap?C.section:C.face);ctx.globalAlpha=1-solidK;ctx.setLineDash([5,5]);poly(q.pts,null,C.hidden,1.1);ctx.setLineDash([]);ctx.globalAlpha=1;}
+      const other=halves.find(o=>o!==h);
+      for(const q of order)if(!vis(q.n)){
+        // the cut face turned away: seen only through the glass of its own piece, pale; its outline dashed
+        if(q.cap){capLines.push({pts:q.pts,hs:h.hs});if(solidK<1){ctx.globalAlpha=0.7*(1-solidK);poly(q.pts,C.sfill);ctx.globalAlpha=1;}continue;}
+        if(solidK<1){ctx.globalAlpha=0.05*(1-solidK);poly(q.pts,C.face);ctx.globalAlpha=1-solidK;ctx.setLineDash([5,5]);poly(q.pts,null,C.hidden,1.1);ctx.setLineDash([]);ctx.globalAlpha=1;}}
       for(const q of order)if(vis(q.n)){
         const r=rot(q.n),sh=Math.max(0,r[0]*Lt[0]+r[1]*Lt[1]+r[2]*Lt[2]);
         ctx.globalAlpha=solidK;poly(q.pts,C.paper);
-        if(q.cap){ctx.globalAlpha=0.55+0.3*solidK;poly(q.pts,C.section);ctx.globalAlpha=1;poly(q.pts,null,C.section,2.6);}
+        if(q.cap){
+          // the cut face is bright only where the other piece does not cover it; under the other piece it is pale
+          ctx.save();ctx.beginPath();ctx.rect(0,0,W,H);hullPath(other.hull);ctx.closePath();ctx.clip('evenodd');
+          ctx.globalAlpha=0.55+0.3*solidK;poly(q.pts,C.section);ctx.restore();
+          ctx.save();ctx.beginPath();hullPath(other.hull);ctx.closePath();ctx.clip();ctx.globalAlpha=0.7;poly(q.pts,C.sfill);ctx.restore();
+          ctx.globalAlpha=1;capLines.push({pts:q.pts,hs:other.hs,seen:true});}
         else{ctx.globalAlpha=0.1+0.25*(1-sh)+0.12*solidK;poly(q.pts,C.face);ctx.globalAlpha=1;poly(q.pts,null,C.ink,1.6);}
         ctx.globalAlpha=1;
       }
     }
+    // outlines of the cut faces go last, over both pieces: solid where seen, dashed where a piece covers them
+    ctx.strokeStyle=C.section;ctx.lineCap='round';
+    for(const c of capLines.sort((a,b)=>(a.seen?1:0)-(b.seen?1:0))){const T=c.pts;
+      for(let k=0;k<T.length;k++){const a=T[k],b=T[(k+1)%T.length];
+        if(c.seen)secSide(a,b,c.hs,P2,2.6);else{ctx.globalAlpha=1-0.5*solidK;secSeg(a,b,false,P2,2.6);ctx.globalAlpha=1;}}}
     // the cut face shines a little at its highest
     if(ca>0.05){const top=halves.flatMap(h=>h.parts.filter(q=>q.cap&&vis(q.n)));
       for(const q of top){ctx.globalAlpha=0.18*ca;poly(q.pts,'#fff');ctx.globalAlpha=1;}}
@@ -1149,13 +1188,12 @@ function drawScene(){
     ctx.globalAlpha=e;poly(st.truth,C.sfill,null,0);ctx.globalAlpha=1;
     const gl=MOTION?cutGlow(now):0;
     if(gl>0){animating=true;ctx.globalAlpha=0.35*gl;poly(st.truth,C.section,null,0);ctx.globalAlpha=1;
-      ctx.save();ctx.shadowColor=C.section;ctx.shadowBlur=18*gl;ctx.strokeStyle=C.section;ctx.lineWidth=2.6+2*gl;
-      ctx.beginPath();st.truth.forEach((p,i)=>{const q=P(p);i?ctx.lineTo(...q):ctx.moveTo(...q);});ctx.closePath();ctx.stroke();ctx.restore();}
+      ctx.save();ctx.shadowColor=C.section;ctx.shadowBlur=18*gl;ctx.strokeStyle=C.section;
+      st.truth.forEach((p,i)=>{const q=st.truth[(i+1)%st.truth.length],v=sideSeen(p,q);if(!v)ctx.shadowBlur=0;secSeg(p,q,v,P,2.6+2*gl);ctx.shadowBlur=18*gl;});ctx.restore();}
     // the outline is traced around the polygon
     const T=st.truth,n=T.length,lens=T.map((p,k)=>len(sub(T[(k+1)%n],p))),tot=lens.reduce((a,b)=>a+b,0);
-    let left=tot*e;ctx.strokeStyle=C.section;ctx.lineWidth=2.6;ctx.beginPath();ctx.moveTo(...P(T[0]));
-    for(let k=0;k<n&&left>0;k++){const f=Math.min(1,left/lens[k]);ctx.lineTo(...P(add(T[k],mul(sub(T[(k+1)%n],T[k]),f))));left-=lens[k];}
-    ctx.stroke();
+    let left=tot*e;ctx.strokeStyle=C.section;
+    for(let k=0;k<n&&left>0;k++){const f=Math.min(1,left/lens[k]),b=T[(k+1)%n];secSeg(T[k],add(T[k],mul(sub(b,T[k]),f)),sideSeen(T[k],b),P,2.6);left-=lens[k];}
   }
   screenLines=[];
   const ranges=st.lines.map(lineRange);
@@ -1200,7 +1238,7 @@ function drawScene(){
   if(!showSec&&secLesson){
     const ti=st.truth.map(t=>findPoint(st,t)),n=ti.length;
     ctx.strokeStyle=C.section;ctx.lineWidth=3.2;
-    for(let k=0;k<n;k++){const a=ti[k],b=ti[(k+1)%n];if(a>=0&&b>=0&&findLine(st,st.points[a].p,st.points[b].p)>=0)seg(st.points[a].p,st.points[b].p);}
+    for(let k=0;k<n;k++){const a=ti[k],b=ti[(k+1)%n];if(a>=0&&b>=0&&findLine(st,st.points[a].p,st.points[b].p)>=0){const A=st.points[a].p,B=st.points[b].p;secSeg(A,B,sideSeen(A,B),P,3.2);}}
   }
   // optional helper: circles on every real crossing of drawn lines (tap one to make it a point)
   screenCands=[];cands=[];
