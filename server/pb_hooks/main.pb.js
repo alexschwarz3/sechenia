@@ -65,7 +65,9 @@ onBootstrap((e) => {
         $app.store().set("tgBot", me.json.result.username);
         const hook = (env("API_URL") || "https://api.sechenia.ru") + "/api/sech/tg/hook";
         const r = $http.send({ url: api + "/setWebhook", method: "POST", headers: { "Content-Type": "application/json" }, timeout: 15,
-          body: JSON.stringify({ url: hook, secret_token: S.tgSecret(), allowed_updates: ["message"], drop_pending_updates: true }) });
+          body: JSON.stringify(Object.assign({ url: hook, secret_token: S.tgSecret(), allowed_updates: ["message"], drop_pending_updates: true },
+          // IP сервера явно: после переезда Telegram иначе ещё долго шлёт по старому адресу из своего DNS-кэша
+          env("PUBLIC_IP") ? { ip_address: env("PUBLIC_IP") } : {})) });
         console.log("telegram webhook", r.statusCode, hook);
       } else console.log("telegram: токен не подошёл", me.statusCode);
     } catch (err) { console.log("telegram недоступен", err); }

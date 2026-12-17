@@ -7,9 +7,9 @@
 	}
 }
 
-# api.sechenia.ru добавляет сам sechenia-domain (server/domain.sh), когда домен начнёт указывать сюда. sslip остаётся.
+# api.sechenia.ru указывает на этот сервер (45.90.35.203) — домен прописан здесь. sechenia-domain нужен только при новом переезде.
 
-45-90-35-203.sslip.io {
+api.sechenia.ru, 45-90-35-203.sslip.io {
 	encode zstd gzip
 	# админка PocketBase — только через SSH-туннель (ssh -L 8090:127.0.0.1:8090 ...)
 	@admin path /_/*
