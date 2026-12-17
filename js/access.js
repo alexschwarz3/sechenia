@@ -125,11 +125,14 @@ const SECH_PAY = (() => {
       const r = await SECH_ACC.api('POST', '/api/sech/pay', { plan, email: mail && mail.value.trim() || undefined });
       if (!r.url) throw new Error('Платёжный сервис не ответил. Попробуй ещё раз через минуту.');
       lsSet('sech-pay-wait', JSON.stringify({ id: r.id, plan, at: Date.now() }));
-      location.href = r.url;
+      say('Переходим к оплате…');
+      location.href = r.url; // busy не сбрасываем: второе нажатие, пока открывается ЮKassa, создало бы второй платёж
+      setTimeout(() => { busy = false; }, 15000);
     } catch (e) {
+      busy = false;
       if (/почту/i.test(e.message || '')) { const w = dlg.querySelector('.pay-mail'); if (w) { w.hidden = false; $('pay-email').focus(); } }
       say(e.status ? e.message : 'Нет связи с сервером. Проверь интернет и попробуй ещё раз.');
-    } finally { busy = false; }
+    }
   }
 
   // ---------- возврат со страницы оплаты: #paid=<id> — ждём подтверждения от сервера ----------
