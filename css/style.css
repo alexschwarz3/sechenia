@@ -2354,3 +2354,9 @@ a.logo:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
   .goal-actions .more-wrap>#btn-more{padding-left:10px!important;padding-right:8px!important}
   #btn-share{flex-basis:42px!important;width:42px}
 }
+
+/* «Угадай форму» на телефоне: карточки и текст — по тем же краям, что кнопки над ними */
+@media (max-width:600px){
+  #goal-choices.guess{padding-left:14px!important;padding-right:14px!important}
+  #goal-choices.guess .guess-q{margin-left:0;margin-right:0}
+}
