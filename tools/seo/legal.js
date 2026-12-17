@@ -31,7 +31,7 @@ module.exports=function legal(CFG,esc){
 <div class="plans">
 <section class="plan"><h2>Бесплатно</h2><p class="price">0&nbsp;₽</p><p class="note">Первые 3 темы, 5 задач и 1 фото в день</p><a class="btn ghost" href="../">Начать</a></section>
 <section class="plan"><h2>Месяц</h2><p class="price">${rub(P.month)}</p><p class="note">Полный доступ на 30 дней с момента оплаты. Платёж один раз — сам не продлевается.</p><span class="plan-buy" data-plan="month"><button class="btn" type="button" disabled aria-disabled="true">Оплата скоро</button></span></section>
-<section class="plan has-tag"><span class="tag">Выгоднее</span><h2>До экзамена</h2><p class="price">${rub(P.exam)}</p><p class="note">Полный доступ до 30 июня ${CFG.EXAM_YEAR} года — до конца экзаменов этого учебного года. Подходит для ОГЭ и ЕГЭ. Платёж один раз.</p><span class="plan-buy" data-plan="exam"><button class="btn" type="button" disabled aria-disabled="true">Оплата скоро</button></span></section>
+<section class="plan has-tag"><span class="tag">Выгоднее</span><h2>До экзамена</h2><p class="price">${rub(P.exam)}</p><p class="note">Полный доступ до 30 июня ${CFG.EXAM_YEAR} года — до конца экзаменов этого учебного года. Платёж один раз.</p><span class="plan-buy" data-plan="exam"><button class="btn" type="button" disabled aria-disabled="true">Оплата скоро</button></span></section>
 </div>
 <p class="note" id="pay-note">Оплата заработает в ближайшее время. Пока все бесплатные возможности открыты без ограничений по сроку.</p>
 <section><h2>Что входит</h2>
