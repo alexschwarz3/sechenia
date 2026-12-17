@@ -3147,7 +3147,7 @@ $('onb-skip').onclick=()=>closeOnb(false);
 function goPractice(){
   $('lcard').hidden=true;
   const wasLesson=!!lesson||!!walk||!!ownTask||!!hwRun||!!sbx||sbxStale;if(sbx)sbxLeave();hwOff();lesson=null;walk=null;ownTask=null;
-  history.replaceState(null,'',location.pathname+location.search);
+  history.replaceState(null,'',location.pathname+location.search+'#practice'); // практика со своим адресом: пустой адрес теперь всегда главная
   if(wasLesson||!st)newTask();
   showView('train');renderAll();
 }
@@ -3190,7 +3190,7 @@ new MutationObserver(themeChanged).observe(document.documentElement,{attributes:
 if(document.fonts)document.fonts.ready.then(draw);
 newTask();
 // first visit: open the course; later visits keep whatever the link says
-if(!location.hash&&!lessonsDone().length&&store.get('sech-visited','')!=='1')history.replaceState(null,'','#learn');
+if(!location.hash)history.replaceState(null,'','#learn'); // sechenia.ru без адреса раздела — всегда главная (раньше открывалась практика)
 // a link with a teacher's task opens the task at once: the welcome and the questions wait for a usual visit
 const hwLink=/^#(hw|task=|solve-text=|practice)/.test(location.hash); // пришёл по ссылке с задачей — сразу к делу, без приветствия
 const firstVisit=!hwLink&&!lessonsDone().length&&store.get('sech-visited','')!=='1'&&store.get('sech-onb','')!=='1';
