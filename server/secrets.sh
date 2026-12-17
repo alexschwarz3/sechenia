@@ -1,6 +1,6 @@
 #!/bin/bash
 # Ввод ключей на сервере (их видит только сервер): почта для кодов, бот Telegram, Google.
-# Запуск с компьютера:  ssh -t -i ~/.ssh/sechenia_vps sech@193.42.126.122 sudo sechenia-secrets
+# Запуск с компьютера:  ssh -t -i ~/.ssh/sechenia_vps sech@45.90.35.203 sudo sechenia-secrets
 # Пустой ответ — оставить как было, «-» — стереть. Ключи пишутся в /opt/pocketbase/.env (права 600), потом сервер перезапускается.
 # Только один раздел: sudo sechenia-secrets mail | tg | google
 set -euo pipefail

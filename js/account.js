@@ -6,7 +6,7 @@ const SECH_ACC = (() => {
   // адрес сервера: на sechenia.ru — свой домен, на github.io и localhost — временный sslip. Если основной не отвечает — запасной.
   // проверка «сервер недоступен»: localStorage['sech-dev-noapi']='1' — оба адреса ведут в никуда
   const NOAPI = (() => { try { return localStorage.getItem('sech-dev-noapi') === '1'; } catch (e) { return false; } })();
-  const API_DOMAIN = NOAPI ? 'https://127.0.0.1:9' : 'https://api.sechenia.ru', API_SSLIP = NOAPI ? 'https://127.0.0.1:10' : 'https://193-42-126-122.sslip.io';
+  const API_DOMAIN = NOAPI ? 'https://127.0.0.1:9' : 'https://api.sechenia.ru', API_SSLIP = NOAPI ? 'https://127.0.0.1:10' : 'https://45-90-35-203.sslip.io';
   let API = /(^|\.)sechenia\.ru$/.test(location.hostname) ? API_DOMAIN : API_SSLIP;
   const CONSENT_VER = '2026-12';
   const $ = (id) => document.getElementById(id);
