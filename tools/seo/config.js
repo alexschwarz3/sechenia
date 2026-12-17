@@ -4,7 +4,7 @@
 module.exports={
   BASE:'https://sechenia.ru/',
   SITE:'Сечения',
-  ASSET_V:3,           // ?v= у seo/seo.css и seo/*.js — поднять при их правке
+  ASSET_V:4,           // ?v= у seo/seo.css и seo/*.js — поднять при их правке
   LASTMOD:'2026-12-17', // дата для sitemap.xml
   // Тарифы, оферта, контакты (tools/seo/legal.js) и подвал всех страниц.
   // EMAIL — единственное место, где задана почта для связи. Пока стоит заглушка,

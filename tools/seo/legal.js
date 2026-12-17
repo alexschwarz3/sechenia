@@ -29,10 +29,11 @@ module.exports=function legal(CFG,esc){
     pages.push({slug,title,desc,h1:'Тарифы',ld:ld('Тарифы',desc,slug),body:`
 <p class="lead">Начать можно бесплатно и без регистрации. Полный доступ открывает весь курс и снимает дневные лимиты.</p>
 <div class="plans">
-<section class="plan"><h2>Бесплатно</h2><p class="price">0&nbsp;₽</p><p class="note">Первые 3 темы, 5 задач и 1 фото в день</p></section>
-<section class="plan"><h2>Месяц</h2><p class="price">${rub(P.month)}</p><p class="note">Полный доступ на 30 дней с момента оплаты. Платёж один раз — сам не продлевается.</p></section>
-<section class="plan best"><h2>До экзамена</h2><p class="price">${rub(P.exam)}</p><p class="note">Полный доступ до 30 июня ${CFG.EXAM_YEAR} года — до конца экзаменов этого учебного года. Подходит для ОГЭ и ЕГЭ. Платёж один раз.</p></section>
+<section class="plan"><h2>Бесплатно</h2><p class="price">0&nbsp;₽</p><p class="note">Первые 3 темы, 5 задач и 1 фото в день</p><a class="btn ghost" href="../">Начать</a></section>
+<section class="plan"><h2>Месяц</h2><p class="price">${rub(P.month)}</p><p class="note">Полный доступ на 30 дней с момента оплаты. Платёж один раз — сам не продлевается.</p><span class="plan-buy" data-plan="month"><button class="btn" type="button" disabled aria-disabled="true">Оплата скоро</button></span></section>
+<section class="plan has-tag"><span class="tag">Выгоднее</span><h2>До экзамена</h2><p class="price">${rub(P.exam)}</p><p class="note">Полный доступ до 30 июня ${CFG.EXAM_YEAR} года — до конца экзаменов этого учебного года. Подходит для ОГЭ и ЕГЭ. Платёж один раз.</p><span class="plan-buy" data-plan="exam"><button class="btn" type="button" disabled aria-disabled="true">Оплата скоро</button></span></section>
 </div>
+<p class="note" id="pay-note">Оплата заработает в ближайшее время. Пока все бесплатные возможности открыты без ограничений по сроку.</p>
 <section><h2>Что входит</h2>
 <div class="tbl-wrap"><table class="tbl"><thead><tr><th></th><th>Бесплатно</th><th>Полный доступ</th></tr></thead><tbody>
 ${rows.map(([t,a,b])=>`<tr><td>${t}</td><td>${a}</td><td>${b}</td></tr>`).join('\n')}
@@ -48,15 +49,13 @@ ${rows.map(([t,a,b])=>`<tr><td>${t}</td><td>${a}</td><td>${b}</td></tr>`).join('
 <p><b>Без автосписаний.</b> Карта не сохраняется, деньги списываются только один раз. Когда срок закончится, аккаунт и прогресс останутся, а платные темы снова закроются — пока сами не продлите.</p>
 <p>Срок «До экзамена» — до 30 июня ${CFG.EXAM_YEAR} года, когда бы вы ни оплатили: это конец ${CFG.EXAM_YEAR-1}/${CFG.EXAM_YEAR} учебного года. Чем ближе лето, тем короче срок — если до экзамена осталось меньше двух месяцев, выгоднее «Месяц».</p>
 <p>Вернуть деньги можно по правилам <a href="../oferta/#refund">оферты</a>: если доступом не пользовались — полностью в течение 7 дней, иначе — за неиспользованные дни.</p>
-<div class="row" id="pay-row"><button class="btn" type="button" disabled aria-disabled="true">Оплата скоро</button><a class="btn ghost" href="../">Заниматься бесплатно</a></div>
-<p class="note" id="pay-note">Оплата заработает в ближайшее время. Пока все бесплатные возможности открыты без ограничений по сроку.</p>
 <script>
-// кнопки «Купить» появляются, только когда сервер включил оплату (иначе — «Оплата скоро»); покупка — на главной: ../#buy=month|exam
+// кнопки «Купить» в карточках появляются, только когда сервер включил оплату (иначе — «Оплата скоро»); покупка — на главной: ../#buy=month|exam
 (function(){var api=/(^|\.)sechenia\.ru$/.test(location.hostname)?'https://api.sechenia.ru':'https://45-90-35-203.sslip.io';try{api=localStorage.getItem('sech-dev-api')||api}catch(e){}
 fetch(api+'/api/sech/config').then(function(r){return r.json()}).then(function(c){var dev=false;try{dev=localStorage.getItem('sech-dev-pay')==='1'}catch(e){}
 if(!(c.payments==='on'||(c.payments==='test'&&dev)))return;
-document.getElementById('pay-row').innerHTML='<a class="btn" href="../#buy=month">Купить «Месяц» — 249 ₽</a><a class="btn" href="../#buy=exam">Купить «До экзамена» — 590 ₽</a>';
-document.getElementById('pay-note').textContent='Нужен вход в аккаунт — доступ привязывается к нему. Платёж один раз, без автосписаний.';}).catch(function(){});})();
+[].forEach.call(document.querySelectorAll('.plan-buy'),function(el){var p=el.getAttribute('data-plan');el.innerHTML='<a class="btn" href="../#buy='+p+'">Купить</a>';});
+document.getElementById('pay-note').textContent='Нужен вход в аккаунт — доступ привязывается к нему и работает на всех устройствах.';}).catch(function(){});})();
 </script>
 </section>
 <section><h2>Вопросы</h2>
