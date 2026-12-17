@@ -40,6 +40,7 @@ install -m 755 "$HERE/backup.sh" /usr/local/bin/sechenia-backup
 install -m 755 "$HERE/health.sh" /usr/local/bin/sechenia-health
 install -m 755 "$HERE/secrets.sh" /usr/local/bin/sechenia-secrets
 install -m 755 "$HERE/domain.sh" /usr/local/bin/sechenia-domain
+install -m 755 "$HERE/support-admin.sh" /usr/local/bin/sechenia-support-admin
 install -m 644 "$HERE/sechenia.cron" /etc/cron.d/sechenia
 
 systemctl daemon-reload

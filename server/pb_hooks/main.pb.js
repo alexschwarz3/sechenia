@@ -423,7 +423,8 @@ routerAdd("POST", "/api/sech/tg/hook", (e) => {
   const tg = String(m.from.id), text = String(m.text || "");
   const mm = text.match(/^\/start\s+([A-Za-z0-9]{24})$/);
   const r = mm ? S.tgRow(mm[1]) : null;
-  if (!r) { S.tgSend(m.chat.id, mm ? "Ссылка для входа устарела. Нажми «Войти через Telegram» на сайте ещё раз." : "Это бот для входа в тренажёр «Сечения». Нажми на сайте «Войти через Telegram» — и вернись сюда."); return e.json(200, {}); }
+  if (mm && !r) { S.tgSend(m.chat.id, "Ссылка для входа устарела. Нажми «Войти через Telegram» на сайте ещё раз."); return e.json(200, {}); }
+  if (!r) { S.tgSupport(m); return e.json(200, {}); } // не вход — вопрос в поддержку (или команда админа)
   if (r.getString("user")) {
     const other = $app.findRecordsByFilter("users", "tg_id = {:t}", "", 1, 0, { t: tg });
     if (other.length && other[0].id !== r.getString("user")) { $app.delete(r); S.tgSend(m.chat.id, "Этот Telegram уже привязан к другому аккаунту на сайте."); return e.json(200, {}); }

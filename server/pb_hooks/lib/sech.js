@@ -260,6 +260,76 @@ module.exports.tgToken = tgToken;
 module.exports.tgSecret = tgSecret;
 module.exports.tgSend = tgSend;
 module.exports.tgRow = tgRow;
+// ---------- поддержка через бота ----------
+// Человек пишет боту что угодно (кроме входа) → бот пересылает админу с подписью и отвечает «спасибо».
+// Админ отвечает reply на пересланное → бот копирует ответ человеку. Админ назначается: sudo sechenia-support-admin → /admin КОД.
+const SUP_HELP = "Это бот входа и поддержки тренажёра «Сечения» — sechenia.ru.\n\nНапиши сюда вопрос (можно со скриншотом) — ответим здесь же, обычно в течение дня.\n\nЧтобы войти на сайт, нажми там «Войти» → «Через Telegram».";
+function tgApi(method, body) {
+  if (!tgToken()) return null;
+  try {
+    const r = $http.send({ url: "https://api.telegram.org/bot" + tgToken() + "/" + method, method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), timeout: 10 });
+    const j = r.json || {}; return j.ok ? j.result : null;
+  } catch (e) { return null; }
+}
+function supAdmin() { const r = one("tg_support", "kind = 'admin'", {}); return r ? r.getString("chat") : ""; }
+function supRemember(adminMsg, chat) {
+  if (!adminMsg) return;
+  const r = new Record($app.findCollectionByNameOrId("tg_support"));
+  r.set("kind", "map"); r.set("chat", String(chat)); r.set("admin_msg", adminMsg); $app.save(r);
+}
+// не больше 5 сообщений в минуту и 30 в час от одного человека
+function supRate(tg) {
+  const k = "sup:" + tg, now = Date.now(), v = $app.store().get(k) || { m: now, n: 0, h: now, hn: 0 };
+  if (now - v.m > 60e3) { v.m = now; v.n = 0; }
+  if (now - v.h > 3600e3) { v.h = now; v.hn = 0; }
+  v.n++; v.hn++; $app.store().set(k, v);
+  return v.n <= 5 && v.hn <= 30;
+}
+function tgSupport(m) {
+  const chat = String(m.chat.id), text = String(m.text || "").trim(), admin = supAdmin();
+  // назначение админа одноразовым кодом с сервера
+  const am = text.match(/^\/admin\s+([A-Z2-9]{8})$/);
+  if (am) {
+    let ok = false;
+    try {
+      const f = $app.dataDir() + "/.admin-code", raw = toString($os.readFile(f)).trim().split(/\s+/);
+      if (raw[0] && $security.equal(raw[0], am[1]) && Date.now() / 1000 < +raw[1]) {
+        ok = true; $os.remove(f);
+        for (const old of $app.findRecordsByFilter("tg_support", "kind = 'admin'", "", 0, 0)) $app.delete(old);
+        const r = new Record($app.findCollectionByNameOrId("tg_support")); r.set("kind", "admin"); r.set("chat", chat); $app.save(r);
+      }
+    } catch (e) {}
+    tgSend(chat, ok ? "Готово: этот чат — поддержка. Вопросы людей будут приходить сюда. Чтобы ответить, нажми «Ответить» (reply) на сообщение человека." : "Код не подошёл или устарел. Получи новый на сервере: sudo sechenia-support-admin");
+    return;
+  }
+  // сообщение админа: ответ человеку — только reply на пересланное
+  if (admin && chat === admin) {
+    if (/^\/(start|help)\b/.test(text)) { tgSend(chat, "Ты админ поддержки. Чтобы ответить человеку, нажми «Ответить» (reply) на его сообщение."); return; }
+    const to = m.reply_to_message ? one("tg_support", "kind = 'map' && admin_msg = {:id}", { id: m.reply_to_message.message_id }) : null;
+    if (!to) { tgSend(chat, "Чтобы ответить человеку, нажми «Ответить» (reply) на его сообщение — иначе я не знаю, кому отправить."); return; }
+    const sent = tgApi("copyMessage", { chat_id: to.getString("chat"), from_chat_id: chat, message_id: m.message_id });
+    tgSend(chat, sent ? "✓ Отправлено" : "Не получилось отправить — возможно, человек заблокировал бота.");
+    return;
+  }
+  if (/^\/(start|help)\b/.test(text)) { tgSend(chat, SUP_HELP); return; }
+  if (!supRate(chat)) { tgSend(chat, "Слишком много сообщений подряд — подожди немного, мы всё прочитаем."); return; }
+  if (!admin) { tgSend(chat, "Спасибо! Поддержка пока не подключена — напиши, пожалуйста, на почту, она есть на sechenia.ru/kontakty/"); return; }
+  // кто пишет: имя в Telegram и аккаунт на сайте, если Telegram к нему привязан
+  const f = m.from || {}, name = [f.first_name, f.last_name].filter(Boolean).join(" ").slice(0, 60);
+  let site = "на сайте не входил через Telegram";
+  const u = one("users", "tg_id = {:t}", { t: String(f.id) });
+  if (u) site = "аккаунт: " + (u.getString("email") || u.getString("username") || u.id);
+  const head = tgApi("sendMessage", { chat_id: admin, text: "Вопрос от " + (name || "без имени") + (f.username ? " (@" + f.username + ")" : "") + ", id " + f.id + "\n" + site + "\nОтветь reply на это или следующее сообщение." });
+  const fw = tgApi("forwardMessage", { chat_id: admin, from_chat_id: chat, message_id: m.message_id });
+  if (head) supRemember(head.message_id, chat);
+  if (fw) supRemember(fw.message_id, chat);
+  const v = $app.store().get("sup:" + chat) || {};
+  if (v.n <= 1) tgSend(chat, fw ? "Спасибо! Ответим здесь же, обычно в течение дня." : "Не получилось передать сообщение — попробуй ещё раз чуть позже.");
+}
+module.exports.tgSupport = tgSupport;
+module.exports.tgApi = tgApi;
+module.exports.SUP_HELP = SUP_HELP;
+
 module.exports.methods = methods;
 
 // ---------- оплата через ЮKassa ----------
