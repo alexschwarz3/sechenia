@@ -1890,6 +1890,16 @@ const lessonMinutes=l=>Math.max(3,Math.round(l.steps.reduce((m,x)=>m+(['theory',
 function examDays(){const n=new Date();let y=n.getFullYear();if(n>new Date(y,5,20))y++;return Math.ceil((new Date(y,5,1)-n)/DAY);}
 let goalOwnOpen=false,city=null;
 const nextLessonLevel=()=>{const d=lessonsDone(),n=LESSONS.findIndex((_,i)=>!d.includes(i));return n<0?-1:LESSONS[n].level;};
+// главная: цель дня одной строкой — полная карточка раскрывается под ней
+function openGoal(show){const c=$('goal-card');c.hidden=!show;$('goal-line').setAttribute('aria-expanded',show);
+  if(show)requestAnimationFrame(()=>$('goal-line').scrollIntoView({behavior:MOTION?'smooth':'auto',block:'start'}));}
+// «Мои успехи»: достижения и альбом на своём экране
+let succBack=null;
+function openSucc(){const s=$('succ-screen');succBack=document.activeElement;s.hidden=false;document.documentElement.classList.add('succ-open');s.scrollTop=0;s.tabIndex=-1;s.focus({preventScroll:true});}
+function closeSucc(){const s=$('succ-screen');if(s.hidden)return;s.hidden=true;document.documentElement.classList.remove('succ-open');if(succBack&&succBack.focus)succBack.focus();}
+$('succ-x').onclick=closeSucc;
+addEventListener('keydown',e=>{if(e.key==='Escape')closeSucc();});
+addEventListener('hashchange',closeSucc);
 function renderLearn(){
   {const ex=store.get('sech-aim','')==='exam',c=$('exam-card');c.hidden=!ex;
    if(ex){const d=examDays();$('exam-days').textContent=d>0?`До ЕГЭ около ${d} ${daysWord(d)}`:'ЕГЭ уже идёт — удачи!';
@@ -1903,7 +1913,7 @@ function renderLearn(){
   $('home-sub').textContent=fresh?'Начнём с первого урока':q.met?'Цель на сегодня выполнена. Так держать!':`До цели дня: ${left} ${left===1?'задание':left<5?'задания':'заданий'}`;
   $('streak-n').textContent=sk;$('streak-pill').hidden=!sk;$('streak-pill').classList.toggle('on',!!q.met);
   $('streak-pill').title=sk?`Серия: ${sk} ${daysWord(sk)} подряд`:'Выполни цель дня — начнётся серия';
-  $('streak-pill').onclick=()=>$('goal-card').scrollIntoView({behavior:'smooth',block:'center'});
+  $('streak-pill').onclick=()=>openGoal(true);
   // continue: the next lesson with its topic picture
   const nl=next<0?null:LESSONS[next],lv=nl?LEVELS[nl.level]:null;
   // the city: one building per topic, the sky follows the device clock
@@ -1923,7 +1933,9 @@ function renderLearn(){
    if(nb>seen){const last=built.lastIndexOf(true);setTimeout(()=>city.grow(last),450);}
    store.set('sech-city-n',nb);
    $('town-count').textContent='Мой город · '+nb+' из '+LEVELS.length;
-   $('town-tip').textContent=nb===LEVELS.length?'Город построен':frac?'Тема пройдена на '+Math.round(frac*100)+'%':'За каждую тему — дом';
+   {const line=CITY.seasonLine();
+    if(line)$('town-tip').innerHTML='<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5v19M3.8 7.2l16.4 9.6M3.8 16.8l16.4-9.6"/></svg>'+esc(line);
+    else $('town-tip').textContent=nb===LEVELS.length?'Город построен':frac?'Тема пройдена на '+Math.round(frac*100)+'%':'За каждую тему — дом';}
    hp.setAttribute('aria-label',`Город: построено ${nb} из ${LEVELS.length} зданий`);}
   if(fresh){
     $('cont-kicker').textContent='Бесплатный курс · '+LEVELS.length+' тем';
@@ -1935,7 +1947,7 @@ function renderLearn(){
   }else{$('cont-kicker').textContent=`Все ${total} уроков пройдены`;$('cont-title').textContent='Курс пройден!';}
   $('path-count').textContent=done.length+' из '+total+' уроков';
   $('lesson-note').textContent=nl?(fresh?'1. '+nl.title:nl.sub)+' · '+lessonMinutes(nl)+' мин':'Закрепи знания на задачах из практики';
-  $('open-studio').onclick=()=>$('tile-sandbox').click();
+  $('open-studio').onclick=()=>{closeSucc();$('tile-sandbox').click();};
   $('cont-bar').style.width=pct+'%';
   $('learn-cta').textContent=fresh?'Начать урок':next<0?'К практике':'Продолжить урок';
   $('learn-cta').onclick=()=>fresh?startLesson(0):next<0?goPractice():startLesson(next);
@@ -1952,7 +1964,7 @@ function renderLearn(){
   const fr=q.met?1:Math.min(1,q.n/goal);
   $('goal-solid').innerHTML=SOLIDLOOK.svg('cube',fr,54);$('goal-card').classList.toggle('met',!!q.met);
   $('today-link').querySelector('span').textContent=Math.min(q.n,goal)+' / '+goal;
-  $('today-link').onclick=()=>$('goal-card').scrollIntoView({block:'center'});
+  $('today-link').onclick=()=>openGoal(true);
   $('goal-title').textContent=q.met?'Цель дня выполнена':`Цель дня: ${Math.min(q.n,goal)} из ${goal}`;
   const si=streakInfo(),restToday=isRest(new Date())&&!q.met;
   $('goal-note').textContent=restToday?'Сегодня выходной — серия не сгорит':sk?`Серия: ${sk} ${daysWord(sk)} подряд`:'Выполни цель — начнётся серия дней';
@@ -1960,6 +1972,10 @@ function renderLearn(){
   for(let i=0;i<7;i++){const d=new Date(d0);d.setDate(d0.getDate()+i);const k=dayKey(d),x=days[k],isT=k===dayKey(),met=x&&x.met,fz=si.frozen.has(k),rest=!met&&restDays.includes(i);
     wk.push(`<span class="wd${met?' met':''}${fz?' frozen':''}${rest?' rest':''}${isT?' today':''}${d>new Date()?' future':''}"><i>${met?badgeSvg('check'):fz?badgeSvg('snow'):rest?'<b>–</b>':''}</i>${['Пн','Вт','Ср','Чт','Пт','Сб','Вс'][i]}</span>`);}
   $('week').innerHTML=wk.join('');
+  $('gl-solid').innerHTML=SOLIDLOOK.svg('cube',fr,40);$('gl-title').textContent=$('goal-title').textContent;$('gl-note').textContent=$('goal-note').textContent;
+  $('gl-week').innerHTML=wk.map(w=>{const c=/ met/.test(w)?'on':/ frozen/.test(w)?'fz':'';return `<i class="${c}${/ today/.test(w)?' now':''}"></i>`;}).join('');
+  $('goal-line').classList.toggle('met',!!q.met);
+  $('goal-line').onclick=()=>openGoal(!!$('goal-card').hidden);
   // the freeze of this week: still there, or what it saved
   const fzWeek=[...si.frozen].find(k=>weekOf(new Date(k+'T12:00'))===weekOf(new Date()));
   $('freeze-note').hidden=!freezeOn;
@@ -1990,8 +2006,11 @@ function renderLearn(){
   const bOrd=[...BADGES.filter(b=>badges[b.id]),...BADGES.filter(b=>!badges[b.id])],bAll=$('badges').classList.contains('all');
   $('badges-all').hidden=bOrd.length<=got+3;$('badges-all').textContent=bAll?'Свернуть':'Все достижения';$('badges-all').onclick=()=>{$('badges').classList.toggle('all');renderLearn();};
   $('badges').innerHTML=bOrd.map((b,i)=>`<div class="badge${badges[b.id]?' got':''}${i>=got+3?' more':''}" title="${esc(b.sub)}"><span class="badge-ic">${badgeSvg(b.ic)}${b.n?`<em>${b.n}</em>`:''}</span><b>${esc(b.title)}</b><small>${esc(badges[b.id]?'получено':b.sub)}</small></div>`).join('');
-  $('learn-practice').onclick=goPractice;
   renderRedo();renderAlbum();
+  {const al=loadJSON('sech-album',{}),ga=ALBUM.filter(x=>al[x.k]);
+   $('sl-note').textContent=`Достижения ${got} из ${BADGES.length} · альбом ${ga.length} из ${ALBUM.length}`;
+   $('sl-forms').innerHTML=ga.slice(-3).map(x=>`<svg viewBox="-6 -6 112 112"><polygon points="${al[x.k].s.map(p=>p.join(',')).join(' ')}"/></svg>`).join('');
+   $('succ-line').onclick=openSucc;}
   // spaced review
   const due=dueReviews(),planned=LESSONS.map((l,i)=>prog[i]&&prog[i].due).filter(Boolean);
   const box=$('learn-review');
@@ -2010,8 +2029,8 @@ function renderLearn(){
   LEVELS.forEach((lv,k)=>{
     const ids=LESSONS.map((l,i)=>i).filter(i=>LESSONS[i].level===k);
     const doneN=ids.filter(i=>done.includes(i)).length,state=doneN===ids.length?'is-done':k===openTopic?'is-current':'';
-    const near=k===Math.max(0,openTopic)||k===Math.max(0,openTopic)+1;
-    html+=`<details class="topic ${state}${near?'':' more'}"${k===openTopic?' open':''}><summary class="topic-head">
+    const near=k===Math.max(0,openTopic);
+    html+=`<details class="topic ${state}${near?'':' more'}"><summary class="topic-head">
       <span class="topic-num topic-solid" title="Тема ${k+1}">${SOLIDLOOK.svg(SOLIDLOOK.themeSolid(k),doneN/ids.length,46)}</span>
       <span class="topic-pic">${PICS[lv.pic]||''}</span>
       <span class="topic-main"><span class="topic-kicker">Тема ${k+1}${doneN&&doneN<ids.length?`, пройдено ${doneN} из ${ids.length}`:doneN?', пройдена':''}</span>
@@ -2031,7 +2050,7 @@ function renderLearn(){
   });
   $('learn-list').innerHTML=html;
   {const n=$('learn-list').querySelectorAll('.topic.more').length,b=$('topics-all'),all=$('learn-list').classList.contains('all');
-   b.hidden=!n;b.textContent=all?'Свернуть':`Все темы (${LEVELS.length})`;b.onclick=()=>{$('learn-list').classList.toggle('all');renderLearn();};}
+   b.hidden=!n;b.textContent=all?'Свернуть':`Все темы · ${LEVELS.length}`;if(b.parentNode!==document.querySelector('.path-head'))document.querySelector('.path-head').append(b);b.onclick=()=>{$('learn-list').classList.toggle('all');renderLearn();};}
   $('learn-list').querySelectorAll('[data-lesson]').forEach(b=>b.onclick=()=>startLesson(+b.dataset.lesson));
   if(typeof SECH_PAY!=='undefined')SECH_PAY.decorate($('learn-list'),i=>!!(prog[i]&&prog[i].done));
 }

@@ -46,8 +46,8 @@
 <link rel="apple-touch-startup-image" href="icons/splash/dark-640x1136.png" media="(device-width: 320px) and (device-height: 568px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: dark)">
 <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
-<link rel="stylesheet" href="css/style.css?v=201">
-<link rel="stylesheet" href="css/home.css?v=201">
+<link rel="stylesheet" href="css/style.css?v=202">
+<link rel="stylesheet" href="css/home.css?v=202">
 </head>
 <body>
 <div class="onb" id="onb" hidden role="dialog" aria-modal="true" aria-labelledby="onb-title">
@@ -173,7 +173,6 @@
   <button class="home-tile sbx-tile" id="tile-sandbox"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5l8-4.5 8 4.5v7L12 20l-8-4.5z"/><path d="M6.5 13.2l6.8-5.6 4.4 6.6z" class="sbx-ic-cut"/><circle cx="6.5" cy="13.2" r="1.6"/><circle cx="13.3" cy="7.6" r="1.6"/><circle cx="17.7" cy="14.2" r="1.6"/></svg><span><b>Песочница</b><span>Тяни точки — собирай формы сечений в альбом</span></span></button>
     <button class="home-tile" id="tile-photo"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="3"/><circle cx="12" cy="12.5" r="3.5"/><path d="M9 6l1.5-2h3L15 6"/></svg><b>Разбор по фото</b><span>Сфоткай свою задачу</span></button>
   </div>
-  <a class="plus-card" id="plus-card" href="tarify/"><span class="plus-ic" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 6.8-1.2"/><circle cx="12" cy="15.5" r="1.3"/></svg></span><span class="plus-t"><b>Полный доступ</b><small>Все 13 тем, задачи и фото без лимита, режим ЕГЭ · от 249 ₽</small></span><svg class="ic plus-go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
   <div class="hc hc-side1">
   <div class="exam-card" id="exam-card" hidden>
     <span class="exam-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></span>
@@ -198,7 +197,8 @@
 
   </div>
   <div class="hc goal-stack">
-  <div class="goal-card" id="goal-card">
+  <button class="goal-line" id="goal-line" type="button" aria-expanded="false" aria-controls="goal-card"><span class="gl-solid" id="gl-solid" aria-hidden="true"></span><span class="line-t"><b id="gl-title"></b><small id="gl-note"></small></span><span class="gl-week" id="gl-week" aria-hidden="true"></span><svg class="ic line-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+  <div class="goal-card" id="goal-card" hidden>
     <div class="goal-row">
       <span class="goal-solid" id="goal-solid" aria-hidden="true"></span>
       <div class="goal-txt"><b id="goal-title"></b><span id="goal-note"></span></div>
@@ -216,21 +216,24 @@
   </div>
 
   </div>
+  <button class="succ-line" id="succ-line" type="button" aria-haspopup="dialog"><span class="sl-ic" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="14" r="5.5"/><path d="M8.5 9.5L6 3.5h4l2 4 2-4h4l-2.5 6"/></svg></span><span class="line-t"><b>Мои успехи</b><small id="sl-note"></small></span><span class="sl-forms" id="sl-forms" aria-hidden="true"></span><svg class="ic line-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+  <a class="plus-card" id="plus-card" href="tarify/"><span class="plus-ic" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 6.8-1.2"/><circle cx="12" cy="15.5" r="1.3"/></svg></span><span class="plus-t"><b>Полный доступ</b><small>Все 13 тем, задачи и фото без лимита, режим ЕГЭ · от 249 ₽</small></span><svg class="ic plus-go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+  </div>
+<div class="succ-screen" id="succ-screen" hidden role="dialog" aria-modal="true" aria-labelledby="succ-h">
+ <div class="succ-in">
+  <div class="succ-head"><h2 id="succ-h">Мои успехи</h2><button class="succ-x" id="succ-x" type="button" aria-label="Закрыть"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div class="hc hc-side2">
   <h2 class="sec-title">Достижения <small id="badges-count"></small></h2>
   <div class="badges" id="badges"></div>
   <button class="btn ghost more-btn" id="badges-all" hidden></button>
 
   </div>
-  </div>
   <div class="hc forms">
   <h2 class="sec-title">Альбом сечений <small id="album-count"></small></h2>
   <div class="album" id="album"></div>
   <button id="open-studio" class="textbtn" type="button">Собрать формы в песочнице</button>
-  <div class="after">
-    <div><h2 class="sec-title">После курса</h2><p>Больше 6000 задач на 15 фигурах — от одной параллельной до внутреннего проектирования. Пройденные темы сами возвращаются на повторение.</p></div>
-    <button class="btn" id="learn-practice">Открыть практику</button>
-  </div>
+</div>
+ </div>
 </div>
 <footer class="app-foot"><p><a href="tarify/">Тарифы</a> · <a href="oferta/">Оферта</a> · <a href="kontakty/">Контакты</a> · <a href="privacy.html">Политика конфиденциальности</a></p></footer>
 </section>
@@ -512,27 +515,27 @@
 
 <!-- аккаунт и синхронизация — до app.js: прогресс с сервера должен лечь в localStorage раньше, чем app.js его прочитает -->
 <!-- Яндекс Метрика — только после согласия (баннер внизу); до этого запросов к mc.yandex.ru нет -->
-<script src="js/metrika.js?v=201"></script>
-<script src="js/sync.js?v=201"></script>
-<script src="js/account.js?v=201"></script>
+<script src="js/metrika.js?v=202"></script>
+<script src="js/sync.js?v=202"></script>
+<script src="js/account.js?v=202"></script>
 <!-- полный доступ и бесплатная часть: замки включаются, только когда сервер включил оплату -->
-<script src="js/access.js?v=201"></script>
-<script src="js/lessons.js?v=201"></script>
-<script src="js/drills.js?v=201"></script>
-<script src="js/bank.js?v=201"></script>
-<script src="js/core.js?v=201"></script>
-<script src="js/calc.js?v=201"></script>
-<script src="js/justify.js?v=201"></script>
-<script src="js/look.js?v=201"></script>
-<script src="js/mathtext.js?v=201"></script>
-<script src="js/welcome3d.js?v=201"></script>
-<script src="js/welcome.js?v=201"></script>
-<script src="js/city.js?v=201"></script>
-<script src="js/parse.js?v=201"></script>
-<script src="js/homework.js?v=201"></script>
-<script src="js/ocr.js?v=201"></script>
-<script src="js/app.js?v=201"></script>
-<script src="js/pwa.js?v=201"></script>
+<script src="js/access.js?v=202"></script>
+<script src="js/lessons.js?v=202"></script>
+<script src="js/drills.js?v=202"></script>
+<script src="js/bank.js?v=202"></script>
+<script src="js/core.js?v=202"></script>
+<script src="js/calc.js?v=202"></script>
+<script src="js/justify.js?v=202"></script>
+<script src="js/look.js?v=202"></script>
+<script src="js/mathtext.js?v=202"></script>
+<script src="js/welcome3d.js?v=202"></script>
+<script src="js/welcome.js?v=202"></script>
+<script src="js/city.js?v=202"></script>
+<script src="js/parse.js?v=202"></script>
+<script src="js/homework.js?v=202"></script>
+<script src="js/ocr.js?v=202"></script>
+<script src="js/app.js?v=202"></script>
+<script src="js/pwa.js?v=202"></script>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 </body>
 </html>
