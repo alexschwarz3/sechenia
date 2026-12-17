@@ -97,6 +97,7 @@ const SECH_ACC = (() => {
   const fixCfg = () => { if (cfg && cfg.dev && lsGet('sech-dev-login', '') !== '1') cfg.mail = false; };
 
   function signedIn(o, keepDlg) {
+    lsSet(NUDGE, '1'); // вошёл — объявление о входе больше не нужно
     // новый аккаунт (создан меньше минуты назад) — цель «регистрация» в Метрике, без данных о человеке
     try { if (Date.now() - new Date(String(o.record.created).replace(' ', 'T')).getTime() < 60e3 && window.SECH_GOAL) SECH_GOAL('signup'); } catch (e) {}
     acc = { token: o.token, id: o.record.id, email: o.record.email || '', username: o.record.username || '', name: o.record.name || '' };
@@ -482,32 +483,28 @@ const SECH_ACC = (() => {
     if (on()) { b.className = 'home-acc in'; b.innerHTML = ic('user'); b.setAttribute('aria-label', 'Аккаунт: ' + whoAmI()); b.title = whoAmI(); b.hidden = false; }
     else { b.className = 'home-acc'; b.innerHTML = ic('userAdd') + '<span>Войти</span>'; b.setAttribute('aria-label', 'Войти или создать аккаунт'); b.title = 'Войти или создать аккаунт'; b.hidden = !loginReady(); }
   }
-  // Мягкое напоминание гостю: «сохрани прогресс». Только когда есть что терять (пройден урок, решено 3 задачи
-  // или серия из 2 дней), не в знакомстве и не в задаче — карточка стоит на главной. «Не сейчас» — пауза 3 дня,
-  // после трёх «Не сейчас» больше не показываем. После входа не показываем никогда.
-  const NUDGE = 'sech-nudge';
+  // Разовое объявление для тех, кто уже пользовался сайтом без входа: «Теперь можно войти».
+  // Показываем один раз — только гостю, после знакомства, и только если на устройстве уже есть прогресс
+  // (урок, решённая задача, день с занятиями, достижение). Новым посетителям без прогресса — нет.
+  // После «Войти», «Понятно» или входа любым способом — больше никогда (флаг sech-login-news).
+  const NUDGE = 'sech-login-news';
   function nudgeWorth() {
-    const prog = J(lsGet('sech-prog2', ''), {}), days = J(lsGet('sech-days', ''), {});
-    const lessons = Object.values(prog).filter((x) => x && (x.done || x.tested)).length;
-    const met = Object.values(days).filter((x) => x && x.met).length;
-    return lessons >= 1 || (+lsGet('sech-solved', '0') || 0) >= 3 || met >= 2;
+    const prog = J(lsGet('sech-prog2', ''), {}), days = J(lsGet('sech-days', ''), {}), badges = J(lsGet('sech-badges', ''), {});
+    return Object.values(prog).some((x) => x && (x.done || x.tested)) || (+lsGet('sech-solved', '0') || 0) >= 1
+      || Object.values(days).some((x) => x && x.n > 0) || Object.keys(badges).length > 0 || !!lsGet('sech-test-done', '');
   }
-  function nudgeOk() {
-    if (on() || !lsGet('sech-intro', '')) return false; // вошёл или ещё не прошёл знакомство
-    const n = J(lsGet(NUDGE, ''), { no: 0, until: 0 });
-    return n.no < 3 && Date.now() > (n.until || 0) && nudgeWorth();
-  }
+  const nudgeOk = () => !on() && !!lsGet('sech-intro', '') && !lsGet(NUDGE, '') && nudgeWorth();
   function renderNudge(box) {
     if (!nudgeOk()) { box.hidden = true; box.innerHTML = ''; return; }
     box.hidden = false;
-    box.innerHTML = `<div class="acc-nudge" role="region" aria-label="Сохранить прогресс">
+    box.innerHTML = `<div class="acc-nudge" role="region" aria-label="Новое: вход в аккаунт">
       <span class="acc-nudge-ic">${ic('cloud')}</span>
-      <div class="acc-nudge-t"><b>Сохрани прогресс</b><small>Войди — и уроки, серия и достижения будут на любом устройстве. Сейчас всё хранится только на этом.</small>
-      <div class="acc-nudge-b"><button class="btn primary" id="nudge-go" type="button">Войти</button><button class="btn ghost" id="nudge-no" type="button">Не сейчас</button></div></div></div>`;
-    $('nudge-go').onclick = () => { if (window.SECH_GOAL) SECH_GOAL('signup_prompt'); openLogin('Прогресс будет на любом твоём устройстве и не пропадёт, если сменишь телефон.'); };
+      <div class="acc-nudge-t"><b>Теперь можно войти</b><small>Создай аккаунт — и прогресс сохранится. Его можно будет открыть на любом устройстве.</small>
+      <div class="acc-nudge-b"><button class="btn primary" id="nudge-go" type="button">Войти</button><button class="btn ghost" id="nudge-no" type="button">Понятно</button></div></div></div>`;
+    const done = () => lsSet(NUDGE, '1');
+    $('nudge-go').onclick = () => { done(); if (window.SECH_GOAL) SECH_GOAL('signup_prompt'); box.hidden = true; box.innerHTML = ''; openLogin('Прогресс будет на любом твоём устройстве и не пропадёт, если сменишь телефон.'); };
     $('nudge-no').onclick = () => {
-      const n = J(lsGet(NUDGE, ''), { no: 0, until: 0 });
-      lsSet(NUDGE, JSON.stringify({ no: (n.no || 0) + 1, until: Date.now() + 3 * 864e5 }));
+      done();
       const card = box.querySelector('.acc-nudge'); if (card) card.classList.add('gone');
       setTimeout(() => { box.hidden = true; box.innerHTML = ''; }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 220);
     };
