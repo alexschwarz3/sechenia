@@ -2030,7 +2030,9 @@ function renderLearn(){
     const ids=LESSONS.map((l,i)=>i).filter(i=>LESSONS[i].level===k);
     const doneN=ids.filter(i=>done.includes(i)).length,state=doneN===ids.length?'is-done':k===openTopic?'is-current':'';
     const near=k===Math.max(0,openTopic);
-    html+=`<details class="topic ${state}${near?'':' more'}"><summary class="topic-head">
+    // на компьютере место есть: текущая тема сразу раскрыта, на телефоне — свёрнута
+    const wide=matchMedia('(min-width:1100px)').matches;
+    html+=`<details class="topic ${state}${near?'':' more'}"${wide&&k===openTopic?' open':''}><summary class="topic-head">
       <span class="topic-num topic-solid" title="Тема ${k+1}">${SOLIDLOOK.svg(SOLIDLOOK.themeSolid(k),doneN/ids.length,46)}</span>
       <span class="topic-pic">${PICS[lv.pic]||''}</span>
       <span class="topic-main"><span class="topic-kicker">Тема ${k+1}${doneN&&doneN<ids.length?`, пройдено ${doneN} из ${ids.length}`:doneN?', пройдена':''}</span>

@@ -177,3 +177,14 @@ html.succ-open,html.succ-open body{overflow:hidden}
 #goal-card .goal-row{justify-content:flex-end;min-height:0}
 .succ-screen:focus{outline:none}
 @media(min-width:700px){.succ-screen .badges,.succ-screen .album{grid-template-columns:repeat(auto-fill,minmax(132px,1fr))}}
+/* v203: главная на компьютере — без лишней линии под «Твой путь», без заголовка «Класс» среди строк */
+#view-learn .hc-main2>.cont-bar{display:none}
+#path-count{display:inline!important;margin-left:10px;font-size:13px;color:var(--sub,var(--muted))}
+.path-head .sec-title{display:flex;align-items:baseline}
+.path-head{flex-wrap:nowrap}
+.path-head>#path-count{order:0}
+#view-learn #cls-home>.sec-title{display:none}
+@media(min-width:1100px){
+ #view-learn .hc-side1{gap:12px}
+ #view-learn .hc-side1 .review-box{margin:0}
+}
