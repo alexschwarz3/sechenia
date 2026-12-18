@@ -2360,3 +2360,12 @@ a.logo:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
   #goal-choices.guess{padding-left:14px!important;padding-right:14px!important}
   #goal-choices.guess .guess-q{margin-left:0;margin-right:0}
 }
+
+/* обратная связь: карточка «Есть идея…» внизу главной и две кнопки в настройках */
+.idea-wrap{display:flex;flex-direction:column;gap:4px;width:100%;order:998} /* на телефоне колонки раскрыты (contents) — карточка последней, перед подвалом */
+.idea-card .plus-ic .ic{fill:none}
+.idea-mail{margin:0 4px;font-size:12px;color:var(--muted)}
+.idea-mail a{color:inherit}
+.set-fb{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 6px}
+.set-fb .btn{min-height:40px;font-size:14px;text-decoration:none;white-space:nowrap}
+@media (max-width:360px){.set-fb{grid-template-columns:1fr}}

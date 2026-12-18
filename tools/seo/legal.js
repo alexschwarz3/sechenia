@@ -134,7 +134,7 @@ ${sec('','12. Исполнитель',`
     pages.push({slug,title,desc,h1:'Контакты и реквизиты',ld:ld('Контакты и реквизиты',desc,slug),body:`
 <section><h2>Связаться</h2>
 <p>Почта: ${mailA}</p>
-<p>Поддержка в Telegram: ${tgA} — напишите вопрос боту, ответим там же, обычно в течение дня.</p>
+<p>Telegram: <a href="https://t.me/${CFG.TG_SUPPORT}?start=help" target="_blank" rel="noopener" data-fb="help">задать вопрос в поддержку</a> · <a href="https://t.me/${CFG.TG_SUPPORT}?start=idea" target="_blank" rel="noopener" data-fb="idea">предложить идею</a> — бот ${tgA}, ответим там же, обычно в течение дня.</p>
 <p class="note">Вопросы по тренажёру, оплате, возврату и персональным данным. Ответ на почту — в течение 10 рабочих дней, обычно быстрее.</p>
 </section>
 <section><h2>Реквизиты</h2>

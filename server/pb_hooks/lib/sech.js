@@ -311,6 +311,13 @@ function tgSupport(m) {
     tgSend(chat, sent ? "✓ Отправлено" : "Не получилось отправить — возможно, человек заблокировал бота.");
     return;
   }
+  // ссылки с сайта: t.me/бот?start=idea — идея, ?start=help — вопрос; дальше сообщения помечаются этим типом (на час)
+  const kind = text.match(/^\/start\s+(idea|help)$/);
+  if (kind) {
+    $app.store().set("supkind:" + chat, { k: kind[1], t: Date.now() });
+    tgSend(chat, kind[1] === "idea" ? "Пиши идею или что улучшить — прочитаю каждое сообщение." : "Опиши проблему — можно со скриншотом. Ответим здесь же, обычно в течение дня.");
+    return;
+  }
   if (/^\/(start|help)\b/.test(text)) { tgSend(chat, SUP_HELP); return; }
   if (!supRate(chat)) { tgSend(chat, "Слишком много сообщений подряд — подожди немного, мы всё прочитаем."); return; }
   if (!admin) { tgSend(chat, "Спасибо! Поддержка пока не подключена — напиши, пожалуйста, на почту, она есть на sechenia.ru/kontakty/"); return; }
@@ -319,12 +326,13 @@ function tgSupport(m) {
   let site = "на сайте не входил через Telegram";
   const u = one("users", "tg_id = {:t}", { t: String(f.id) });
   if (u) site = "аккаунт: " + (u.getString("email") || u.getString("username") || u.id);
-  const head = tgApi("sendMessage", { chat_id: admin, text: "Вопрос от " + (name || "без имени") + (f.username ? " (@" + f.username + ")" : "") + ", id " + f.id + "\n" + site + "\nОтветь reply на это или следующее сообщение." });
+  const sk = $app.store().get("supkind:" + chat), idea = sk && sk.k === "idea" && Date.now() - sk.t < 3600e3;
+  const head = tgApi("sendMessage", { chat_id: admin, text: (idea ? "💡 Идея от " : "Вопрос от ") + (name || "без имени") + (f.username ? " (@" + f.username + ")" : "") + ", id " + f.id + "\n" + site + "\nОтветь reply на это или следующее сообщение." });
   const fw = tgApi("forwardMessage", { chat_id: admin, from_chat_id: chat, message_id: m.message_id });
   if (head) supRemember(head.message_id, chat);
   if (fw) supRemember(fw.message_id, chat);
   const v = $app.store().get("sup:" + chat) || {};
-  if (v.n <= 1) tgSend(chat, fw ? "Спасибо! Ответим здесь же, обычно в течение дня." : "Не получилось передать сообщение — попробуй ещё раз чуть позже.");
+  if (v.n <= 1) tgSend(chat, !fw ? "Не получилось передать сообщение — попробуй ещё раз чуть позже." : idea ? "Спасибо за идею! Я прочитаю её и отвечу здесь, если будут вопросы." : "Спасибо! Ответим здесь же, обычно в течение дня.");
 }
 module.exports.tgSupport = tgSupport;
 module.exports.tgApi = tgApi;

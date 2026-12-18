@@ -5,7 +5,7 @@
 // Подключается и на главной (до app.js), и на SEO-страницах — сам рисует баннер, свои стили, обе темы.
 (function () {
   const ID = 115049243, KEY = 'sech-stats';
-  const GOALS = ['intro_done', 'trial_done', 'lesson_done', 'task_solved', 'photo_solved', 'signup', 'class_created', 'homework_link', 'share', 'signup_prompt', 'paywall_shown', 'checkout_start', 'purchase'];
+  const GOALS = ['intro_done', 'trial_done', 'lesson_done', 'task_solved', 'photo_solved', 'signup', 'class_created', 'homework_link', 'share', 'signup_prompt', 'paywall_shown', 'checkout_start', 'purchase', 'feedback_open'];
   const get = () => { try { return localStorage.getItem(KEY); } catch (e) { return null; } };
   const set = (v) => { try { localStorage.setItem(KEY, v); } catch (e) {} };
   let loaded = false, lastUrl = '';
@@ -41,6 +41,8 @@
   window.SECH_GOAL = (name, params) => { if (loaded && GOALS.indexOf(name) >= 0) try { window.ym(ID, 'reachGoal', name, params || undefined); } catch (e) {} };
   // ссылка на задание: событие конструктора (app.js → hwEmit), одна цель на один набор
   const links = new Set();
+  // ссылки обратной связи (data-fb="idea|help") — цель с типом, без данных о человеке
+  addEventListener('click', (e) => { const a = e.target.closest && e.target.closest('[data-fb]'); if (a) window.SECH_GOAL('feedback_open', { type: a.getAttribute('data-fb') }); }, true);
   addEventListener('sech:hw', (e) => { const d = e.detail || {}; if (d.type === 'link' && d.code && !links.has(d.code)) { links.add(d.code); window.SECH_GOAL('homework_link'); } });
 
   // ---------- баннер ----------
