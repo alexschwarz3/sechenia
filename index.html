@@ -46,8 +46,8 @@
 <link rel="apple-touch-startup-image" href="icons/splash/dark-640x1136.png" media="(device-width: 320px) and (device-height: 568px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: dark)">
 <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
-<link rel="stylesheet" href="css/style.css?v=212">
-<link rel="stylesheet" href="css/home.css?v=212">
+<link rel="stylesheet" href="css/style.css?v=214">
+<link rel="stylesheet" href="css/home.css?v=214">
 </head>
 <body>
 <div class="onb" id="onb" hidden role="dialog" aria-modal="true" aria-labelledby="onb-title">
@@ -89,6 +89,9 @@
       <label class="set-row"><span><b>Перевернуть вверх-вниз</b><small>Если фигура крутится не в ту сторону.</small></span><input type="checkbox" id="set-invy"></label>
     </section>
     <section><h3>Вид</h3>
+      <p class="set-sub">Фигура</p>
+      <div class="chips"><button class="chip" data-view-opt="book">Как в тетради</button><button class="chip" data-view-opt="3d">Объёмная</button></div>
+      <p class="set-sub">Тема</p>
       <div class="chips"><button class="chip" data-theme-opt="system">Как в системе</button><button class="chip" data-theme-opt="light">Светлая</button><button class="chip" data-theme-opt="dark">Тёмная</button></div>
       <label class="set-row"><span><b>Звук карандаша</b><small>Шорох, когда проводишь линию, щелчок на точке, тихий аккорд в конце. На iPhone в беззвучном режиме звука нет.</small></span><input type="checkbox" id="set-sound"></label>
       <label class="set-row"><span><b>Вибрация</b><small>Лёгкий щелчок на верный шаг, двойной — на ошибку.</small></span><input type="checkbox" id="set-haptic"></label>
@@ -518,27 +521,27 @@
 
 <!-- аккаунт и синхронизация — до app.js: прогресс с сервера должен лечь в localStorage раньше, чем app.js его прочитает -->
 <!-- Яндекс Метрика — только после согласия (баннер внизу); до этого запросов к mc.yandex.ru нет -->
-<script src="js/metrika.js?v=212"></script>
-<script src="js/sync.js?v=212"></script>
-<script src="js/account.js?v=212"></script>
+<script src="js/metrika.js?v=214"></script>
+<script src="js/sync.js?v=214"></script>
+<script src="js/account.js?v=214"></script>
 <!-- полный доступ и бесплатная часть: замки включаются, только когда сервер включил оплату -->
-<script src="js/access.js?v=212"></script>
-<script src="js/lessons.js?v=212"></script>
-<script src="js/drills.js?v=212"></script>
-<script src="js/bank.js?v=212"></script>
-<script src="js/core.js?v=212"></script>
-<script src="js/calc.js?v=212"></script>
-<script src="js/justify.js?v=212"></script>
-<script src="js/look.js?v=212"></script>
-<script src="js/mathtext.js?v=212"></script>
-<script src="js/welcome3d.js?v=212"></script>
-<script src="js/welcome.js?v=212"></script>
-<script src="js/city.js?v=212"></script>
-<script src="js/parse.js?v=212"></script>
-<script src="js/homework.js?v=212"></script>
-<script src="js/ocr.js?v=212"></script>
-<script src="js/app.js?v=212"></script>
-<script src="js/pwa.js?v=212"></script>
+<script src="js/access.js?v=214"></script>
+<script src="js/lessons.js?v=214"></script>
+<script src="js/drills.js?v=214"></script>
+<script src="js/bank.js?v=214"></script>
+<script src="js/core.js?v=214"></script>
+<script src="js/calc.js?v=214"></script>
+<script src="js/justify.js?v=214"></script>
+<script src="js/look.js?v=214"></script>
+<script src="js/mathtext.js?v=214"></script>
+<script src="js/welcome3d.js?v=214"></script>
+<script src="js/welcome.js?v=214"></script>
+<script src="js/city.js?v=214"></script>
+<script src="js/parse.js?v=214"></script>
+<script src="js/homework.js?v=214"></script>
+<script src="js/ocr.js?v=214"></script>
+<script src="js/app.js?v=214"></script>
+<script src="js/pwa.js?v=214"></script>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 </body>
 </html>

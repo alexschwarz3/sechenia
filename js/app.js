@@ -6,7 +6,10 @@ const store={get(k,d){try{const v=localStorage.getItem(k);return v===null?d:v;}c
 
 const ICON_ARROW='<svg class="ic ic-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M14 7l5 5-5 5"/></svg>';
 const ICON_CHECK='<svg class="ic ic-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"/></svg>';
+// вид в покое — объёмный: фигура стоит к ученику углом (morph=1), как живой предмет, а не плоский чертёж
+// вид в покое: «как в тетради» (учебная проекция, morph 0) или «объёмный» (фигура стоит углом, morph 1) — выбор в настройках
 const LINE_R=4.5,VIEW0={yaw:0,pitch:0};
+const restMorph=()=>typeof cfg!=='undefined'&&cfg.view==='book'?0:1;
 let solidKey=store.get('sech-solid','cube'),level=+store.get('sech-level','1'),presetKey='',presetTitle='';
 let mode=store.get('sech-mode','guide');
 let st=null,sel=null,undo=[],stepsDone=0,totalSteps=0,expected=null,hintHL=null,solved=false,revealed=false;
@@ -16,7 +19,27 @@ let yaw=VIEW0.yaw,pitch=VIEW0.pitch,zoom=1,hover=null,mouse=null,panX=0,panY=0,p
 // morph: 0 = the textbook view at rest, 1 = a plain 3D view once the student turns the solid.
 let tYaw=yaw,tPitch=pitch,vYaw=0,vPitch=0,morph=0,morphT=0,lift=1,liftT=1,lastMv=null;
 const YO=-0.5,PO=0.36;
-function setView0(){cutCam=null;yaw=tYaw=VIEW0.yaw;pitch=tPitch=VIEW0.pitch;vYaw=vPitch=0;morph=morphT=0;lift=liftT=1;panX=panY=0;cutStart=liftStart=-1e9;}
+// угол обзора в покое подбирается под фигуру: вершины не наезжают друг на друга и на рёбра
+// (у куба — стоит углом, у призмы и пирамиды — поворот, где все вершины разнесены)
+const VIEW_CACHE={};
+function bestView(S){
+  if(!S)return {yaw:-0.22,pitch:0.1};
+  const key=S.key+'|'+Object.keys(S.V).join('');if(VIEW_CACHE[key])return VIEW_CACHE[key];
+  const P0=0.5,c=S.center,R=Math.max(...Object.values(S.V).map(v=>len(sub(v,c))));let best=null;
+  for(let Y=-1.4;Y<=1.4;Y+=0.04){
+    const cy=Math.cos(Y),sy=Math.sin(Y),cp=Math.cos(P0),sp=Math.sin(P0);
+    const pr=Object.values(S.V).map(v=>{const d=sub(v,c),x1=cy*d[0]+sy*d[2],z1=-sy*d[0]+cy*d[2];return [x1/R,(cp*d[1]-sp*z1)/R];});
+    let m=Infinity;for(let i=0;i<pr.length;i++)for(let j=i+1;j<pr.length;j++)m=Math.min(m,Math.hypot(pr[i][0]-pr[j][0],pr[i][1]-pr[j][1]));
+    // вершина не должна лежать на чужом ребре
+    for(const e of S.edges){const a=pr[Object.keys(S.V).indexOf(e.a)],b=pr[Object.keys(S.V).indexOf(e.b)];
+      pr.forEach((q,k)=>{const n=Object.keys(S.V)[k];if(n===e.a||n===e.b)return;const ab=[b[0]-a[0],b[1]-a[1]],t=Math.max(0,Math.min(1,((q[0]-a[0])*ab[0]+(q[1]-a[1])*ab[1])/(ab[0]**2+ab[1]**2||1)));
+        m=Math.min(m,1.4*Math.hypot(q[0]-a[0]-t*ab[0],q[1]-a[1]-t*ab[1]));});}
+    const score=m-0.04*Math.abs(Y+0.7); // при равных — ближе к привычному виду «углом слева»
+    if(!best||score>best.s)best={s:score,Y};
+  }
+  return VIEW_CACHE[key]={yaw:best.Y-YO,pitch:P0-PO};
+}
+function setView0(){Object.assign(VIEW0,restMorph()&&typeof st!=='undefined'&&st&&st.solid?bestView(st.solid):{yaw:0,pitch:0});cutCam=null;yaw=tYaw=VIEW0.yaw;pitch=tPitch=VIEW0.pitch;vYaw=vPitch=0;morph=morphT=restMorph();lift=liftT=1;panX=panY=0;cutStart=liftStart=-1e9;}
 // the camera of the cut moves along a smooth curve (slow start, slow stop) — no jerk when the cut begins
 let cutCam=null;
 function stepMotion(){
@@ -64,7 +87,7 @@ const ease=t=>1-Math.pow(1-Math.min(1,Math.max(0,t)),3);
 let labels={},labAnim=false; // remembered label spots per point
 let solvedCount=+store.get('sech-solved','0')||0;
 // user settings (gear in the header); defaults keep the learning-first behaviour
-const CFG0={autoPts:false,autoExt:false,sens:1,invY:false,theme:'system',bigLabels:false,grid:true};
+const CFG0={autoPts:false,autoExt:false,sens:1,invY:false,theme:'system',bigLabels:false,grid:true,view:'3d'};
 let cfg=(()=>{try{return Object.assign({},CFG0,JSON.parse(store.get('sech-cfg','{}')));}catch(e){return {...CFG0};}})();
 const saveCfg=()=>store.set('sech-cfg',JSON.stringify(cfg));
 function applyTheme(){if(cfg.theme==='system')document.documentElement.removeAttribute('data-theme');else document.documentElement.setAttribute('data-theme',cfg.theme);}
@@ -995,7 +1018,10 @@ function drawScene(){
   const xtra=[];if(expected&&expected.type==='cross'){const r=lineInter(st.lines[expected.args[0]],st.lines[expected.args[1]]);if(r.type==='point')xtra.push(r.p);}
   // урок «отметь, где KL встречает продолжение AB»: эта точка тоже должна попасть на экран, иначе её не нажать
   {const cs=lesson&&curStep();if(cs&&cs.type==='cross'){try{const r=lineInter(lineOf(cs.a),lineOf(cs.b));if(r.type==='point')xtra.push(r.p);}catch(e){}}}
-  for(const q of [...Object.values(S.V),...st.points.map(q=>q.p),...xtra]){const d=sub(q,S.center),px=d[0]-OB0*d[2],py=d[1]-OB0*d[2];
+  // как точка выглядит в виде покоя (тот же поворот, что у rot при yaw/pitch из VIEW0)
+  const RM=restMorph(),Yr=VIEW0.yaw+RM*YO,Pr=VIEW0.pitch+RM*PO,OBr=OB0*(1-RM);
+  const restP=d=>{const x1=Math.cos(Yr)*d[0]+Math.sin(Yr)*d[2],z1=-Math.sin(Yr)*d[0]+Math.cos(Yr)*d[2],y2=Math.cos(Pr)*d[1]-Math.sin(Pr)*z1,z2=Math.sin(Pr)*d[1]+Math.cos(Pr)*z1;return [x1-OBr*z2,y2-OBr*z2];};
+  for(const q of [...Object.values(S.V),...st.points.map(q=>q.p),...xtra]){const [px,py]=restP(sub(q,S.center));
     x0=Math.min(x0,px);x1=Math.max(x1,px);y0=Math.min(y0,py);y1=Math.max(y1,py);}
   const ex=(x1-x0)/2,ey=(y1-y0)/2,axT=(x1+x0)/2,ayT=(y1+y0)/2;
   const lab=narrow?19:22; // room for the letters around the outermost points
@@ -1016,7 +1042,7 @@ function drawScene(){
   // to the right at 45° and is halved. It is parallel, so parallel edges stay parallel.
   const OB=0.5*Math.SQRT1_2*(1-morph),ob=r=>[r[0]-OB*r[2],r[1]-OB*r[2]];
   // the frame's centre is a point at the solid's depth, so turning the solid carries it along
-  const c0=ob(rot(add(S.center,[fitAx,fitAy,0]))),mx=c0[0],my=c0[1],cyS=fitCy;
+  const c0=add(ob(rot(S.center)),[fitAx,fitAy]),mx=c0[0],my=c0[1],cyS=fitCy;
   panO=[W/2,cyS];
   const P=p=>{const r=ob(rot(p));return [W/2+panX+(r[0]-mx)*sc,cyS+panY-(r[1]-my)*sc];};
   const seg=(a,b)=>{ctx.beginPath();ctx.moveTo(...P(a));ctx.lineTo(...P(b));ctx.stroke();};
@@ -1167,7 +1193,7 @@ function drawScene(){
   ctx.setLineDash([5,5]);ctx.strokeStyle=C.hidden;ctx.lineWidth=1.2;
   S.edges.forEach((e,i)=>{if(!edgeVis[i])seg(S.V[e.a],S.V[e.b]);});
   ctx.setLineDash([]);
-  for(const {fi} of faceOrder)if(faceVis[fi]){ctx.globalAlpha=0.04+0.2*(1-shade(fi));poly(S.faces[fi].pts,C.face);}
+  for(const {fi} of faceOrder)if(faceVis[fi]){ctx.globalAlpha=0.05+0.26*(1-shade(fi));poly(S.faces[fi].pts,C.face);}
   ctx.globalAlpha=1;
   // in lessons that are not about the section itself (rotating, single lines) nothing is filled
   const secLesson=isSectionLesson();
@@ -1423,7 +1449,7 @@ cv.addEventListener('wheel',e=>{e.preventDefault();zoomAt(zoom*Math.exp(-e.delta
 // ---------- controls ----------
 $('btn-zin').onclick=()=>setZoom(zoom*1.25);
 $('btn-zout').onclick=()=>setZoom(zoom/1.25);
-$('btn-view').onclick=()=>{panX=panY=0;tYaw=VIEW0.yaw;tPitch=VIEW0.pitch;vYaw=vPitch=0;morphT=0;zoom=1;draw();};
+$('btn-view').onclick=()=>{panX=panY=0;tYaw=VIEW0.yaw;tPitch=VIEW0.pitch;vYaw=vPitch=0;morphT=restMorph();zoom=1;draw();};
 $('btn-undo').onclick=doUndo;
 // the hint is shown in the goal bar, right where the student is already looking
 $('btn-hint').onclick=()=>{
@@ -1563,6 +1589,7 @@ function renderSettings(){
   $('set-autopts').checked=cfg.autoPts;$('set-autoext').checked=cfg.autoExt;$('set-invy').checked=cfg.invY;$('set-big').checked=cfg.bigLabels;$('set-grid').checked=cfg.grid;
   $('set-sens').value=cfg.sens;$('set-sens-val').textContent=cfg.sens<0.8?'медленно':cfg.sens>1.25?'быстро':'обычно';
   document.querySelectorAll('[data-theme-opt]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.themeOpt===cfg.theme));
+  document.querySelectorAll('[data-view-opt]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.viewOpt===cfg.view));
   $('set-reset-confirm').hidden=true;
 }
 $('btn-settings').onclick=e=>{e.stopPropagation();renderSettings();setPanel.hidden=!setPanel.hidden;$('btn-settings').setAttribute('aria-expanded',!setPanel.hidden);};
@@ -1577,6 +1604,8 @@ bindCheck('set-autopts','autoPts');bindCheck('set-autoext','autoExt');bindCheck(
 $('set-grid').onchange=e=>{cfg.grid=e.target.checked;saveCfg();applyGrid();};
 $('set-sens').oninput=e=>{cfg.sens=+e.target.value;saveCfg();renderSettings();};
 document.querySelectorAll('[data-theme-opt]').forEach(b=>b.onclick=()=>{cfg.theme=b.dataset.themeOpt;saveCfg();applyTheme();renderSettings();});
+// вид фигуры меняется сразу: фигура плавно поворачивается к новому виду, рамка подстраивается
+document.querySelectorAll('[data-view-opt]').forEach(b=>b.onclick=()=>{cfg.view=b.dataset.viewOpt;saveCfg();Object.assign(VIEW0,restMorph()&&st?bestView(st.solid):{yaw:0,pitch:0});tYaw=VIEW0.yaw;tPitch=VIEW0.pitch;vYaw=vPitch=0;morphT=restMorph();renderSettings();draw();});
 $('set-reset').onclick=()=>{$('set-reset-confirm').hidden=false;};
 $('set-reset-no').onclick=()=>{$('set-reset-confirm').hidden=true;};
 $('set-reset-yes').onclick=()=>{
