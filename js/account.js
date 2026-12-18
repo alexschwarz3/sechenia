@@ -214,8 +214,10 @@ const SECH_ACC = (() => {
   const CONSENT = (btn) => `<p class="acc-legal-note">${btn ? `Нажимая «${btn}», ты` : 'Входя впервые, ты'} соглашаешься с <a href="privacy.html" target="_blank" rel="noopener">политикой обработки персональных данных</a>. Если тебе нет 14 лет — нужно согласие родителей.</p>`;
   const consentOk = () => true;
   const NEED_CONSENT = 'Отметь согласие на обработку данных — без него аккаунт не создать.';
-  const tgIc = '<svg class="ic acc-tg" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 4.5L3.5 11l5.2 1.9M20.5 4.5l-3 15-8.8-6.6M20.5 4.5L8.7 12.9v5.6l3-3.3"/></svg>';
-  const gIc = '<b class="acc-g" aria-hidden="true">G</b>';
+  // фирменные логотипы — как есть, не перекрашиваем: Telegram — голубой круг с белым самолётиком,
+  // Google — стандартная 4-цветная «G» на белой плашке (так требуют правила бренда, в тёмной теме тоже)
+  const tgIc = '<svg class="acc-brand acc-tg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#26A5E4"/><path fill="#fff" d="M16.906 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/></svg>';
+  const gIc = '<span class="acc-g" aria-hidden="true"><svg class="acc-brand" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg></span>';
   function openLogin(reason, at) {
     if (!dlg) {
       dlg = document.createElement('dialog'); dlg.className = 'acc-dlg'; dlg.setAttribute('aria-labelledby', 'acc-h');
@@ -280,12 +282,12 @@ const SECH_ACC = (() => {
       ${pwField('acc-pass', 'Пароль', 'От 8 знаков.', 'new-password')}
       <button class="btn primary acc-go" id="acc-setpw" value="">Сохранить пароль</button>`, msg);
     else if (step === 'tg') h = box(tgIc, mode === 'link' ? 'Привязать Telegram' : 'Вход через Telegram', 'Откроется бот. Нажми в нём «Старт» и вернись сюда — вход случится сам.', `
-      <a class="btn primary acc-go" id="acc-tgopen" href="${esc(tgLink || '#')}" target="_blank" rel="noopener" ${tgLink ? '' : 'aria-disabled="true"'}>${tgIc}Открыть Telegram</a>
+      <a class="btn acc-go acc-brandbtn" id="acc-tgopen" href="${esc(tgLink || '#')}" target="_blank" rel="noopener" ${tgLink ? '' : 'aria-disabled="true"'}>${tgIc}Открыть Telegram</a>
       <p class="acc-wait" id="acc-wait" aria-live="polite">${tgLink ? 'Ждём, когда нажмёшь «Старт»…' : 'Готовим ссылку…'}</p>
       ${mode === 'link' ? '' : CONSENT('Открыть Telegram')}
       ${mode === 'link' ? '' : '<div class="acc-row"><button class="textbtn" data-go="main" value="">Другой способ</button></div>'}`, msg);
     else if (step === 'google') h = box(gIc, mode === 'link' ? 'Привязать Google' : 'Вход через Google', 'Откроется страница Google, потом вернёшься сюда. Из России Google иногда не открывается — тогда войди другим способом.', `
-      <button class="btn primary acc-go" id="acc-ggo" value="">${gIc}Продолжить с Google</button>
+      <button class="btn acc-go acc-brandbtn" id="acc-ggo" value="">${gIc}Продолжить с Google</button>
       ${mode === 'link' ? '' : CONSENT('Продолжить с Google')}
       ${mode === 'link' ? '' : '<div class="acc-row"><button class="textbtn" data-go="main" value="">Другой способ</button></div>'}`, msg);
     dlg.innerHTML = h;
@@ -445,8 +447,8 @@ const SECH_ACC = (() => {
       ${mt ? `<h3>Способы входа</h3><ul class="acc-card acc-methods">
         ${row('pw', 'Логин и пароль', mt.password, mt.password ? (mt.username ? 'Логин: ' + mt.username : 'Логин — твоя почта') : 'Не задан', mt.password ? 'Сменить' : 'Задать')}
         ${c.mail || mt.email ? row('mail', 'Почта', !!mt.email, mt.email || (mt.password ? 'Без почты забытый пароль не восстановить' : 'Не привязана'), mt.email ? '' : 'Привязать') : ''}
-        ${c.tg || mt.tg ? row('tg', 'Telegram', mt.tg, mt.tg ? 'Привязан' : 'Не привязан', mt.tg ? '' : 'Привязать') : ''}
-        ${c.google || mt.google ? row('google', 'Google', mt.google, mt.google ? 'Привязан' : 'Не привязан', mt.google ? '' : 'Привязать') : ''}
+        ${c.tg || mt.tg ? row('tg', tgIc + 'Telegram', mt.tg, mt.tg ? 'Привязан' : 'Не привязан', mt.tg ? '' : 'Привязать') : ''}
+        ${c.google || mt.google ? row('google', gIc + 'Google', mt.google, mt.google ? 'Привязан' : 'Не привязан', mt.google ? '' : 'Привязать') : ''}
       </ul>` : ''}
       <div class="acc-card acc-foot"><button class="textbtn acc-del" id="acc-del">Удалить аккаунт</button>
       <div class="set-confirm" id="acc-del-confirm" hidden><p>Удалятся аккаунт, прогресс на сервере и на этом устройстве, твои классы и итоги заданий. Отменить нельзя.</p><div class="row"><button class="btn" id="acc-del-no">Оставить</button><button class="btn danger" id="acc-del-yes">Удалить навсегда</button></div></div>

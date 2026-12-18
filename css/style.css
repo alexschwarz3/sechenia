@@ -2369,3 +2369,17 @@ a.logo:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
 .set-fb{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 6px}
 .set-fb .btn{min-height:40px;font-size:14px;text-decoration:none;white-space:nowrap}
 @media (max-width:360px){.set-fb{grid-template-columns:1fr}}
+
+/* фирменные логотипы Telegram и Google — в своих цветах; кнопки «Открыть Telegram» / «Продолжить с Google» — белые
+   по правилам бренда Google (светлая кнопка, тёмный текст, серая рамка), в тёмной теме тоже */
+.acc-brand{flex:none;width:20px;height:20px;stroke:none!important;fill:initial}
+.acc-g{display:inline-grid!important;place-items:center;flex:none;width:22px;height:22px;border-radius:50%;background:#fff!important;box-shadow:inset 0 0 0 1px rgba(0,0,0,.1)!important}
+.acc-g .acc-brand{width:16px;height:16px}
+.acc-badge .acc-brand.acc-tg{width:30px;height:30px}
+.acc-badge .acc-g{width:32px;height:32px}.acc-badge .acc-g .acc-brand{width:22px;height:22px}
+.btn.acc-brandbtn{background:#fff!important;color:#1f1f1f!important;box-shadow:inset 0 0 0 1px #747775!important;font-weight:600}
+.btn.acc-brandbtn:hover{background:#f6f8fc!important}
+.btn.acc-brandbtn .acc-brand.acc-tg,.acc-go .acc-brand.acc-tg{width:22px;height:22px}
+.acc-m-t b{display:inline-flex;align-items:center;gap:6px}
+.acc-m-t b .acc-brand.acc-tg{width:18px;height:18px}.acc-m-t b .acc-g{width:18px;height:18px}.acc-m-t b .acc-g .acc-brand{width:13px;height:13px}
+.acc-brand *{stroke:none!important}
