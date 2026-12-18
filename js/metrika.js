@@ -6,6 +6,21 @@
 (function () {
   const ID = 115049243, KEY = 'sech-stats';
   const GOALS = ['intro_done', 'trial_done', 'lesson_done', 'task_solved', 'photo_solved', 'signup', 'class_created', 'homework_link', 'share', 'signup_prompt', 'paywall_shown', 'checkout_start', 'purchase', 'feedback_open'];
+  // свой анонимный счётчик шагов — работает и без согласия: на сервер уходит только название шага (раз в день с устройства),
+  // ни id, ни адреса страницы, ни cookie. Нужен, чтобы видеть путь к оплате у всех, а не только у нажавших «Принять».
+  const EV_API = (() => { try { return localStorage.getItem('sech-dev-api') || (/^(127\.0\.0\.1|localhost)$/.test(location.hostname) || localStorage.getItem('sech-dev-noapi') === '1' ? '' : 'https://api.sechenia.ru'); } catch (e) { return ''; } })();
+  const EVMAP = { intro_done: 'intro_done', task_solved: 'task_solved', lesson_done: 'lesson_done', signup: 'signup', paywall_shown: 'paywall', checkout_start: 'checkout_start', purchase: 'purchase' };
+  window.SECH_EV = (name) => {
+    if (!EV_API || !name) return;
+    try {
+      const d = new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10);
+      let s = JSON.parse(localStorage.getItem('sech-ev') || '{}');
+      if (s.d !== d || !Array.isArray(s.e)) s = { d, e: [] };
+      if (s.e.indexOf(name) >= 0) return;
+      s.e.push(name); localStorage.setItem('sech-ev', JSON.stringify(s));
+      fetch(EV_API + '/api/sech/ev', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ e: name }), keepalive: true, credentials: 'omit' }).catch(() => {});
+    } catch (e) {}
+  };
   const get = () => { try { return localStorage.getItem(KEY); } catch (e) { return null; } };
   const set = (v) => { try { localStorage.setItem(KEY, v); } catch (e) {} };
   let loaded = false, lastUrl = '';
@@ -38,7 +53,7 @@
   addEventListener('hashchange', () => setTimeout(hit, 0));
 
   // цели — только названия, никаких данных о человеке
-  window.SECH_GOAL = (name, params) => { if (loaded && GOALS.indexOf(name) >= 0) try { window.ym(ID, 'reachGoal', name, params || undefined); } catch (e) {} };
+  window.SECH_GOAL = (name, params) => { if (EVMAP[name]) window.SECH_EV(EVMAP[name]); if (loaded && GOALS.indexOf(name) >= 0) try { window.ym(ID, 'reachGoal', name, params || undefined); } catch (e) {} };
   // ссылка на задание: событие конструктора (app.js → hwEmit), одна цель на один набор
   const links = new Set();
   // ссылки обратной связи (data-fb="idea|help") — цель с типом, без данных о человеке
@@ -99,6 +114,9 @@
 
   function start() {
     wireSetting();
+    // шаг «зашёл»: главная (open), страница тарифов (tarify_open) или другая страница для поиска (seo_open)
+    const seo = (document.querySelector('script[src*="metrika.js"]').getAttribute('src') || '').startsWith('../');
+    window.SECH_EV(/\/tarify\/?$/.test(location.pathname) ? 'tarify_open' : seo ? 'seo_open' : 'open');
     if (get() === 'yes') load();
     else if (!get()) { setTimeout(showBanner, 1500); addEventListener('hashchange', () => setTimeout(() => { if (busy()) hideBanner(); else showBanner(); }, 300)); }
   }

@@ -34,6 +34,7 @@ onBootstrap((e) => {
     { label: "POST /api/sech/pay", maxRequests: 10, duration: 600, audience: "" },
     { label: "*:auth", maxRequests: 20, duration: 60, audience: "" },
     { label: "POST /api/sech/join", maxRequests: 10, duration: 60, audience: "" },
+    { label: "POST /api/sech/ev", maxRequests: 30, duration: 60, audience: "" },
     { label: "/api/sech/", maxRequests: 240, duration: 60, audience: "" },
     { label: "/api/", maxRequests: 300, duration: 10, audience: "" },
   ];
@@ -561,3 +562,18 @@ routerAdd("POST", "/api/sech/usage", (e) => {
   const n = S.usageHit(u.id, day, kind, false);
   return e.json(200, { ok: true, n: n, limit: S.LIMITS[kind] });
 }, $apis.requireAuth("users"));
+
+// ---------- анонимный счётчик шагов (без согласия: ни id, ни IP, ни адреса не сохраняются) ----------
+// сайт шлёт название шага не чаще раза в день с устройства; сервер прибавляет 1 к счётчику «день по Москве + шаг».
+// Смотреть: sqlite3 data.db "select * from sech_ev order by day desc, n desc"
+routerAdd("POST", "/api/sech/ev", (e) => {
+  const NAMES = ["open", "seo_open", "intro_done", "task_solved", "lesson_done", "signup", "paywall", "pw_topic", "pw_task", "pw_photo",
+    "pw_exam", "pw_justify", "pw_redo", "pw_buy", "tarify_open", "buy_click", "checkout_start", "purchase"];
+  const body = e.requestInfo().body || {};
+  const name = String(body.e || "");
+  if (NAMES.indexOf(name) < 0) return e.json(200, {});
+  const day = new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10); // Москва, UTC+3
+  $app.db().newQuery("INSERT INTO sech_ev (day, name, n) VALUES ({:d}, {:n}, 1) ON CONFLICT(day, name) DO UPDATE SET n = n + 1")
+    .bind({ d: day, n: name }).execute();
+  return e.json(200, {});
+});

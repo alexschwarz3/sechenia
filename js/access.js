@@ -98,6 +98,7 @@ const SECH_PAY = (() => {
   function paywall(reason, o) {
     if (!enabled()) return;
     const [h, sub] = (WHY[reason] || WHY.buy)(o || {});
+    try { if (window.SECH_EV) SECH_EV('pw_' + (WHY[reason] ? reason : 'buy')); } catch (e) {}
     ensureDlg();
     const plans = [['month', 'Месяц', '249 ₽', '30 дней с момента оплаты'], ['exam', 'До экзамена', '590 ₽', 'до 30 июня 2027 года']];
     dlg.innerHTML = `<div class="acc-box pay-box">${X}
@@ -119,6 +120,7 @@ const SECH_PAY = (() => {
     // ход оплаты — спокойным серым, ошибки — красным; нажатый тариф подсвечивается
     const say = (t, info) => { const m = $('pay-msg'); if (m) { m.textContent = t; m.classList.toggle('is-info', !!info); } };
     const pick = (on) => dlg.querySelectorAll('[data-plan]').forEach((b) => b.classList.toggle('is-picked', on && b.dataset.plan === plan));
+    try { if (window.SECH_EV) SECH_EV('buy_click'); } catch (e) {}
     if (!signed()) { dlg.close(); SECH_ACC.openLogin('Полный доступ привязывается к аккаунту и работает на всех твоих устройствах.'); lsSet('sech-pay-after', plan); return; }
     if (busy) return; busy = true; pick(true); say('Готовим оплату…', true);
     goal('checkout_start');
