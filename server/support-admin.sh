@@ -4,7 +4,8 @@
 # Потом в Telegram написать боту:  /admin КОД  — этот чат станет чатом поддержки (прежний админ заменяется).
 set -euo pipefail
 F=/opt/pocketbase/pb_data/.admin-code
-code=$(tr -dc 'A-Z2-9' </dev/urandom | head -c 8)
+code=$(head -c 200 /dev/urandom | tr -dc 'A-Z2-9' | head -c 8 || true)
+[ ${#code} -eq 8 ] || code=$(openssl rand -hex 16 | tr 'a-f01' 'A-FGH' | head -c 8)
 echo "$code $(( $(date +%s) + 900 ))" > $F
 chmod 600 $F; chown pocketbase:pocketbase $F
 echo
