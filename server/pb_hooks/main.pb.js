@@ -124,6 +124,29 @@ onRecordAuthWithOAuth2Request((e) => {
 }, "users");
 
 // неподтверждённые аккаунты (код запросили, но не ввели) удаляются через сутки
+// напоминания в Telegram: раз в 15 минут — кому пора
+cronAdd("sech-remind", "*/15 * * * *", () => {
+  try { const S = require(`${__hooks}/lib/sech.js`); S.remindTick(); } catch (e) { console.log("remind", e); }
+});
+
+// напоминания: включить/выключить с сайта (только если Telegram привязан к аккаунту)
+routerAdd("POST", "/api/sech/remind", (e) => {
+  const S = require(`${__hooks}/lib/sech.js`);
+  const body = e.requestInfo().body || {};
+  const u = $app.findRecordById("users", e.auth.id);
+  if (!u.getString("tg_id")) throw new BadRequestError("Сначала привяжи Telegram в «Способах входа».");
+  return e.json(200, { remind_at: S.remindSet(u, body.at) });
+}, $apis.requireAuth("users"));
+
+// ручной запуск напоминаний для проверки (только с сервера: секрет вебхука бота в заголовке)
+routerAdd("POST", "/api/sech/remind/run", (e) => {
+  const S = require(`${__hooks}/lib/sech.js`);
+  if (!$security.equal(e.request.header.get("X-Sech-Admin"), S.tgSecret() || "-")) throw new ForbiddenError();
+  const body = e.requestInfo().body || {};
+  if (body.user) { const u = $app.findRecordById("users", String(body.user)); return e.json(200, { sent: S.remindOne(u, Date.now(), !!body.force), remind_at: $app.findRecordById("users", u.id).getInt("remind_at") }); }
+  return e.json(200, { sent: S.remindTick() });
+});
+
 cronAdd("sech-cleanup", "17 4 * * *", () => {
   const old = new Date(Date.now() - 864e5).toISOString().replace("T", " ");
   const list = $app.findRecordsByFilter("users", "verified = false && has_pw = false && tg_id = '' && created < {:t}", "", 500, 0, { t: old });

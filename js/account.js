@@ -450,6 +450,8 @@ const SECH_ACC = (() => {
         ${c.tg || mt.tg ? row('tg', tgIc + 'Telegram', mt.tg, mt.tg ? 'Привязан' : 'Не привязан', mt.tg ? '' : 'Привязать') : ''}
         ${c.google || mt.google ? row('google', gIc + 'Google', mt.google, mt.google ? 'Привязан' : 'Не привязан', mt.google ? '' : 'Привязать') : ''}
       </ul>` : ''}
+      ${mt && mt.tg ? `<div class="acc-card acc-remind"><label for="acc-remind"><b>Напоминать в Telegram</b><small>Если цель дня ещё не выполнена — раз в день. Выключить можно и в боте: /stop</small></label>
+        <select id="acc-remind" class="acc-remind-sel">${[[0, 'Выкл'], [17, '17:00'], [19, '19:00'], [21, '21:00']].map(([v, t]) => `<option value="${v}"${(+(me && me.remind_at) || 0) === v ? ' selected' : ''}>${t}</option>`).join('')}</select></div>` : ''}
       <div class="acc-card acc-foot"><button class="textbtn acc-del" id="acc-del">Удалить аккаунт</button>
       <div class="set-confirm" id="acc-del-confirm" hidden><p>Удалятся аккаунт, прогресс на сервере и на этом устройстве, твои классы и итоги заданий. Отменить нельзя.</p><div class="row"><button class="btn" id="acc-del-no">Оставить</button><button class="btn danger" id="acc-del-yes">Удалить навсегда</button></div></div>
       <p class="acc-legal"><a href="privacy.html" target="_blank" rel="noopener">Политика обработки персональных данных</a></p></div>`;
@@ -463,6 +465,12 @@ const SECH_ACC = (() => {
     $('acc-del-yes').onclick = async () => {
       try { await api('DELETE', '/api/sech/me'); acc = null; logOut('Аккаунт удалён', 'Данные стёрты с сервера и с этого устройства'); }
       catch (e) { $('acc-del-confirm').querySelector('p').textContent = errText(e); }
+    };
+    // напоминания в Telegram (время по Москве); сервер знает, привязан ли Telegram
+    if ($('acc-remind')) $('acc-remind').onchange = async (ev) => {
+      const sel = ev.target, was = String((me && me.remind_at) || 0);
+      try { const r = await api('POST', '/api/sech/remind', { at: +sel.value }); if (me) me.remind_at = r.remind_at; toast(r.remind_at ? 'Напомню в ' + r.remind_at + ':00' : 'Напоминания выключены', r.remind_at ? 'по Москве, если цель дня ещё не выполнена' : ''); }
+      catch (e) { sel.value = was; toast('Не получилось', errText(e)); }
     };
     box.querySelectorAll('[data-link]').forEach((b) => (b.onclick = () => {
       const k = b.dataset.link; closeSettings();
@@ -485,7 +493,7 @@ const SECH_ACC = (() => {
     if (!on()) return;
     try {
       const [m, w] = await Promise.all([api('GET', '/api/sech/me'), api('GET', '/api/sech/my')]);
-      me = { teach: m.teach, learn: w.classes, work: w.assignments, methods: m.methods };
+      me = { teach: m.teach, learn: w.classes, work: w.assignments, methods: m.methods, remind_at: m.remind_at || 0 };
       if ((m.email || '') !== acc.email) { acc.email = m.email || ''; saveAcc(); }
       if (m.name !== acc.name) { acc.name = m.name; saveAcc(); }
       const map = J(lsGet(HWSRV, ''), {});

@@ -8,7 +8,7 @@ const all = (col, filter, sort, params) => $app.findRecordsByFilter(col, filter,
 const iso = (r, f) => { const s = r.getString(f); return s ? s.replace(" ", "T") : ""; };
 
 function me(u) {
-  return { id: u.id, email: u.email(), name: u.getString("name"), consent_at: iso(u, "consent_at"), methods: methods(u), access: accessOut(u),
+  return { id: u.id, email: u.email(), name: u.getString("name"), consent_at: iso(u, "consent_at"), methods: methods(u), access: accessOut(u), remind_at: u.getInt("remind_at"),
     teach: all("classes", "teacher = {:u}", "created", { u: u.id }).map((c) => classOut(c)),
     learn: myClasses(u.id) };
 }
@@ -329,8 +329,8 @@ function tgSupport(m) {
     return;
   }
   // админ: ответ — после кнопки «Ответить» или reply на пересланное
-  if (admin && chat === admin) {
-    if (/^\/(start|help|menu)\b/.test(text)) { say(chat, "Ты админ поддержки. Под каждым сообщением человека есть кнопка «Ответить» — нажми и напиши ответ. Reply на сообщение тоже работает."); return; }
+  // команды бота работают и у админа; остальное — ответ человеку
+  if (admin && chat === admin && !/^\/(stats|remind|stop|start|help|menu)\b/.test(text)) {
     let to = null, k = "q";
     const mp = m.reply_to_message ? one("tg_support", "kind = 'map' && admin_msg = {:id}", { id: m.reply_to_message.message_id }) : null;
     if (mp) to = mp.getString("chat");
@@ -344,7 +344,18 @@ function tgSupport(m) {
   const st = text.match(/^\/start\s+(idea|help|bug)$/);
   if (st) { askKind(chat, st[1] === "help" ? "q" : st[1]); return; }
   if (/^\/stats\b/.test(text)) { supStats(chat, (m.from || {}).id); return; }
-  if (/^\/(start|menu|help)\b/.test(text)) { modeSet(chat, ""); say(chat, SUP_HELLO, menuFor((m.from || {}).id)); return; }
+  if (/^\/remind\b/.test(text)) { remindMenu(chat, (m.from || {}).id); return; }
+  if (/^\/stop\b/.test(text)) {
+    const u = one("users", "tg_id = {:t}", { t: String((m.from || {}).id) });
+    if (u && u.getInt("remind_at")) remindSet(u, 0);
+    say(chat, "Напоминания выключены. Включить можно в меню.", kb([[{ text: "В меню", callback_data: "m" }]]));
+    return;
+  }
+  if (/^\/(start|menu|help)\b/.test(text)) {
+    modeSet(chat, "");
+    if (admin && chat === admin) say(chat, "Ты админ поддержки: под каждым сообщением человека есть кнопка «Ответить» (reply тоже работает).");
+    say(chat, SUP_HELLO, menuFor((m.from || {}).id)); return;
+  }
   if (!supRate(chat)) { say(chat, "Слишком много сообщений подряд — подожди немного, мы всё прочитаем."); return; }
   const k = modeGet(chat) || "q", first = !modeGet(chat);
   if (!admin) { say(chat, "Спасибо! Поддержка пока не подключена — напиши, пожалуйста, на почту sechenia.help@yandex.ru", menuFor((m.from || {}).id)); return; }
@@ -376,18 +387,7 @@ function statsText(u) {
   if (!done && !solved && !Object.keys(days).length) return null;
   const topicDone = C.topics.map((_, i) => { const ls = C.lessons.filter((l) => l[1] === i); return ls.length > 0 && ls.every((l) => doneT(l[0])); });
   const next = C.lessons.find((l) => !doneT(l[0]));
-  // серия — как на сайте: сегодня считается, когда цель выполнена; выходные пропускаются; один пропуск в неделю прощается
-  const goal = +k["sech-goal"] || 3, rest = jp(k["sech-rest"], []), freeze = (k["sech-freeze"] || "1") === "1";
-  const now = Date.now(), today = days[dKey(now)] || { n: 0 };
-  const wd = (t) => (new Date(t + MSK).getUTCDay() + 6) % 7, wk = (t) => dKey(t - wd(t) * 864e5);
-  let n = 0, t = today.met ? now : now - 864e5; const used = {};
-  for (let g = 0; g < 2000; g++, t -= 864e5) {
-    const q = days[dKey(t)];
-    if (q && q.met) { n++; continue; }
-    if (rest.indexOf(wd(t)) >= 0) continue;
-    if (freeze && !used[wk(t)]) { used[wk(t)] = 1; continue; }
-    break;
-  }
+  const now = Date.now(), di = dayInfo(k, now), goal = di.goal, today = di.today, n = di.streak;
   let week = 0; for (let i = 0; i < 7; i++) week += (days[dKey(now - i * 864e5)] || {}).n || 0;
   const until = untilOf(u), full = until > now;
   const dt = (x) => { const d = new Date(x + MSK); return d.getUTCDate() + " " + ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"][d.getUTCMonth()] + " " + d.getUTCFullYear(); };
@@ -412,9 +412,85 @@ function supStats(chat, tgId) {
 // меню: «📊 Моя статистика» — только тем, у кого есть аккаунт с этим Telegram
 function menuFor(tgId) {
   const rows = MENU.inline_keyboard.slice();
-  if (tgId && one("users", "tg_id = {:t}", { t: String(tgId) })) rows.unshift([{ text: "📊 Моя статистика", callback_data: "stats" }]);
+  if (tgId && one("users", "tg_id = {:t}", { t: String(tgId) })) rows.unshift([{ text: "📊 Моя статистика", callback_data: "stats" }, { text: "🔔 Напоминания", callback_data: "rm" }]);
   return kb(rows);
 }
+// серия и цель дня из синхронизированного прогресса — как на сайте (выходные пропускаются, один пропуск в неделю прощается)
+function dayInfo(k, now) {
+  const days = jp(k["sech-days"], {}), goal = +k["sech-goal"] || 3, rest = jp(k["sech-rest"], []), freeze = (k["sech-freeze"] || "1") === "1";
+  const today = days[dKey(now)] || { n: 0 };
+  const wd = (t) => (new Date(t + MSK).getUTCDay() + 6) % 7, wk = (t) => dKey(t - wd(t) * 864e5);
+  let n = 0, t = today.met ? now : now - 864e5; const used = {};
+  for (let g = 0; g < 2000; g++, t -= 864e5) {
+    const q = days[dKey(t)];
+    if (q && q.met) { n++; continue; }
+    if (rest.indexOf(wd(t)) >= 0) continue;
+    if (freeze && !used[wk(t)]) { used[wk(t)] = 1; continue; }
+    break;
+  }
+  return { days, goal, today, streak: n };
+}
+const progKeys = (u) => { const pr = progressOf(u.id), data = pr ? jsonOf(pr, "data") : null; return (data && data.k) || {}; };
+
+// ---------- напоминания в Telegram ----------
+// По умолчанию выключены. Час по Москве: 17 | 19 | 21. Раз в день, только если цель дня не выполнена;
+// после 7 напоминаний подряд без занятий — раз в 3 дня. Бот заблокирован (403) — напоминания выключаются.
+const REMIND_HOURS = [17, 19, 21];
+const remindKb = (at) => kb([REMIND_HOURS.map((h) => ({ text: (at === h ? "✓ " : "") + h + ":00", callback_data: "rm:" + h })),
+  [{ text: (at ? "" : "✓ ") + "🔕 Выключить", callback_data: "rm:0" }], [{ text: "В меню", callback_data: "m" }]]);
+function remindMenu(chat, tgId) {
+  const u = one("users", "tg_id = {:t}", { t: String(tgId) });
+  if (!u) { say(chat, "Напоминания есть у тех, кто вошёл на сайт через Telegram.\nПривяжи его: на сайте «Настройки» → «Способы входа» → Telegram.", kb([[{ text: "🌐 Открыть сайт", url: "https://sechenia.ru/tg" }], [{ text: "В меню", callback_data: "m" }]])); return; }
+  const at = u.getInt("remind_at");
+  say(chat, "🔔 Напоминания\n" + (at ? "Сейчас: каждый день в " + at + ":00 по Москве, если цель дня ещё не выполнена." : "Сейчас выключены.") + "\n\nВо сколько напоминать?", remindKb(at));
+}
+function remindSet(u, at) {
+  at = REMIND_HOURS.indexOf(+at) >= 0 ? +at : 0;
+  u.set("remind_at", at); u.set("remind_ignored", 0); $app.save(u);
+  return at;
+}
+// одно напоминание: true — отправлено
+function remindOne(u, now, force) {
+  const tg = u.getString("tg_id"), today = dKey(now), last = u.getString("remind_last");
+  if (!tg || (!force && (last === today || u.getString("remind_skip") === today))) return false;
+  const k = progKeys(u), di = dayInfo(k, now);
+  if (di.today.met && !force) return false;
+  // игнорирует: были ли занятия с прошлого напоминания
+  let ign = u.getInt("remind_ignored");
+  if (last) { let act = false; for (let t = Date.parse(last + "T12:00:00Z"); dKey(t) <= today && !act; t += 864e5) if ((di.days[dKey(t)] || {}).n > 0) act = true; ign = act ? 0 : ign; }
+  if (!force && ign >= 7 && last && (Date.parse(today) - Date.parse(last)) / 864e5 < 3) return false;
+  const left = Math.max(1, di.goal - (di.today.n || 0));
+  const txt = di.streak > 0
+    ? "🔥 Серия " + di.streak + " " + (di.streak % 10 === 1 && di.streak % 100 !== 11 ? "день" : [2, 3, 4].indexOf(di.streak % 10) >= 0 && [12, 13, 14].indexOf(di.streak % 100) < 0 ? "дня" : "дней") + " — не дай ей сгореть! " + (left === 1 ? "Одна задача — и готово." : "До цели дня: " + left + ".")
+    : (di.today.n ? "Цель дня ещё не выполнена — осталось " + left + ". 5 минут?" : "Сегодня ещё ни одной задачи. 5 минут?");
+  const r = tgApiRaw("sendMessage", { chat_id: tg, text: txt, reply_markup: kb([[{ text: "▶ Решить задачу", url: "https://sechenia.ru/#practice" }],
+    [{ text: "🔕 Не сегодня", callback_data: "rskip" }, { text: "Выключить", callback_data: "rm:0" }]]) });
+  if (r.code === 403 || r.code === 400 && /chat not found|blocked|deactivated/i.test(r.desc)) { u.set("remind_at", 0); $app.save(u); return false; } // бот заблокирован — тихо выключаем
+  if (!r.ok) return false;
+  u.set("remind_last", today); u.set("remind_ignored", ign + 1); $app.save(u);
+  return true;
+}
+// раз в 15 минут: кому пора (час напоминания наступил, до 23:00)
+function remindTick() {
+  const now = Date.now(), h = new Date(now + MSK).getUTCHours();
+  if (h >= 23) return 0;
+  let sent = 0;
+  for (const u of $app.findRecordsByFilter("users", "remind_at > 0 && remind_at <= {:h} && tg_id != ''", "", 500, 0, { h: h })) {
+    try { if (remindOne(u, now)) sent++; } catch (e) { console.log("remind", u.id, e); }
+  }
+  return sent;
+}
+function tgApiRaw(method, body) {
+  if (!tgToken()) return { ok: false, code: 0, desc: "" };
+  try {
+    const r = $http.send({ url: "https://api.telegram.org/bot" + tgToken() + "/" + method, method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), timeout: 10 });
+    const j = r.json || {}; return { ok: !!j.ok, code: r.statusCode, desc: String(j.description || "") };
+  } catch (e) { return { ok: false, code: 0, desc: String(e) }; }
+}
+module.exports.remindTick = remindTick;
+module.exports.remindOne = remindOne;
+module.exports.remindSet = remindSet;
+module.exports.REMIND_HOURS = REMIND_HOURS;
 // нажатия кнопок
 function tgCallback(cq) {
   const chat = cq.message && cq.message.chat ? String(cq.message.chat.id) : "", d = String(cq.data || "");
@@ -425,6 +501,21 @@ function tgCallback(cq) {
   if (ar && admin && chat === admin) { $app.store().set("supans:" + chat, { to: ar[1], k: ar[2], t: Date.now() }); say(chat, "Напиши ответ одним сообщением (можно с фото) — отправлю человеку."); return; }
   if (d === "m") { modeSet(chat, ""); say(chat, SUP_HELLO, menuFor((cq.from || {}).id)); return; }
   if (d === "stats") { supStats(chat, (cq.from || {}).id); return; }
+  if (d === "rm") { remindMenu(chat, (cq.from || {}).id); return; }
+  const rm = d.match(/^rm:(0|17|19|21)$/);
+  if (rm) {
+    const u = one("users", "tg_id = {:t}", { t: String((cq.from || {}).id) });
+    if (!u) { remindMenu(chat, (cq.from || {}).id); return; }
+    const at = remindSet(u, rm[1]);
+    say(chat, at ? "🔔 Готово: напомню в " + at + ":00 по Москве, если цель дня ещё не выполнена. Выключить — /stop." : "Напоминания выключены. Включить можно в меню.", kb([[{ text: "В меню", callback_data: "m" }]]));
+    return;
+  }
+  if (d === "rskip") {
+    const u = one("users", "tg_id = {:t}", { t: String((cq.from || {}).id) });
+    if (u) { u.set("remind_skip", dKey(Date.now())); $app.save(u); }
+    say(chat, "Хорошо, сегодня больше не напомню 👌");
+    return;
+  }
   if (d === "login") { say(chat, SUP_LOGIN, kb([[{ text: "🌐 Открыть сайт", url: "https://sechenia.ru/tg" }], [{ text: "← Назад в меню", callback_data: "m" }]])); return; }
   const k = d.match(/^k:(q|idea|bug)$/);
   if (k) askKind(chat, k[1]);
