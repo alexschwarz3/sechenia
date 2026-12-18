@@ -1112,7 +1112,8 @@ function drawScene(){
   // ---- the cut: the solid falls apart along the section, the cut face shows ----
   // the camera turns halfway towards the cut face for the time of the cut, then comes back
   {const t=performance.now()-cutStart;
-   if(t>=CUT_GLOW&&t<CUT_GLOW+CUT_FADE+CUT_OUT+CUT_HOLD&&!cutView&&st.plane&&MOTION){
+   // «как в тетради» камера не поворачивается и при разрезе: чертёж остаётся тем же рисунком
+   if(t>=CUT_GLOW&&t<CUT_GLOW+CUT_FADE+CUT_OUT+CUT_HOLD&&!cutView&&st.plane&&MOTION&&cfg.view!=='book'){
      cutView={y:tYaw,p:tPitch,m:morphT};
      let n=st.plane.n;const r=rot(n);if(r[0]*OB+r[1]*OB+r[2]<0)n=mul(n,-1);
      const yf=Math.atan2(-n[0],n[2]),z1=-Math.sin(yf)*n[0]+Math.cos(yf)*n[2],pf=Math.atan2(n[1],z1);
