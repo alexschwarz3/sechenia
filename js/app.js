@@ -1413,6 +1413,8 @@ cv.addEventListener('pointermove',e=>{
     // a finger shakes a little on every tap: up to 12 px it is still a tap; the turn starts from there, without a jump
     if(!down.moved&&Math.hypot(e.offsetX-down.x,e.offsetY-down.y)>(down.touch?12:5)){down.moved=true;down.x=e.offsetX;down.y=e.offsetY;}
     const dx=e.offsetX-down.x,dy=e.offsetY-down.y;
+    // «как в тетради» фигура стоит на месте, как рисунок в учебнике; крутить можно только там, где урок просит «покрути»
+    if(down.moved&&cfg.view==='book'&&!(lesson&&curStep()&&curStep().type==='rotate'))return;
     if(down.moved){
       const k=0.006*cfg.sens,ny=down.yaw+dx*k,np=Math.max(-1.3,Math.min(1.3,down.pitch+(cfg.invY?-1:1)*dy*k));
       const now=performance.now();
