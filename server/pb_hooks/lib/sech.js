@@ -343,10 +343,11 @@ function tgSupport(m) {
   // ссылки с сайта: ?start=idea | ?start=help — сразу нужный режим
   const st = text.match(/^\/start\s+(idea|help|bug)$/);
   if (st) { askKind(chat, st[1] === "help" ? "q" : st[1]); return; }
-  if (/^\/(start|menu|help)\b/.test(text)) { modeSet(chat, ""); say(chat, SUP_HELLO, MENU); return; }
+  if (/^\/stats\b/.test(text)) { supStats(chat, (m.from || {}).id); return; }
+  if (/^\/(start|menu|help)\b/.test(text)) { modeSet(chat, ""); say(chat, SUP_HELLO, menuFor((m.from || {}).id)); return; }
   if (!supRate(chat)) { say(chat, "Слишком много сообщений подряд — подожди немного, мы всё прочитаем."); return; }
   const k = modeGet(chat) || "q", first = !modeGet(chat);
-  if (!admin) { say(chat, "Спасибо! Поддержка пока не подключена — напиши, пожалуйста, на почту sechenia.help@yandex.ru", MENU); return; }
+  if (!admin) { say(chat, "Спасибо! Поддержка пока не подключена — напиши, пожалуйста, на почту sechenia.help@yandex.ru", menuFor((m.from || {}).id)); return; }
   // кто пишет: имя в Telegram и аккаунт на сайте, если Telegram к нему привязан
   const f = m.from || {}, name = [f.first_name, f.last_name].filter(Boolean).join(" ").slice(0, 60);
   const u = one("users", "tg_id = {:t}", { t: String(f.id) });
@@ -359,7 +360,60 @@ function tgSupport(m) {
   if (!fw) { say(chat, "Не получилось передать сообщение — попробуй ещё раз чуть позже."); return; }
   modeSet(chat, k);
   say(chat, "Готово, сообщение получено ✅\nОтветим здесь же, обычно в течение дня.", kb([[{ text: "Написать ещё", callback_data: "k:" + k }], [{ text: "В меню", callback_data: "m" }]]));
-  if (first) say(chat, "Кстати, вот что ещё умеет бот:", MENU); // написал сразу, без меню — показываем, что есть
+  if (first) say(chat, "Кстати, вот что ещё умеет бот:", menuFor(f.id)); // написал сразу, без меню — показываем, что есть
+}
+// «📊 Моя статистика»: карточка из прогресса на сервере — только того, чей Telegram привязан к аккаунту (по tg_id пишущего)
+const MSK = 3 * 3600e3; // дни считаем по Москве
+const dKey = (t) => { const d = new Date(t + MSK); return d.getUTCFullYear() + "-" + String(d.getUTCMonth() + 1).padStart(2, "0") + "-" + String(d.getUTCDate()).padStart(2, "0"); };
+const jp = (s, d) => { try { const v = JSON.parse(s); return v == null ? d : v; } catch (e) { return d; } };
+function statsText(u) {
+  const C = JSON.parse(toString($os.readFile(`${__hooks}/lib/course.json`)));
+  const pr = progressOf(u.id), data = pr ? jsonOf(pr, "data") : null, k = (data && data.k) || {};
+  const prog = jp(k["sech-prog2"], {}), days = jp(k["sech-days"], {}), album = jp(k["sech-album"], {}), badges = jp(k["sech-badges"], {});
+  const doneT = (t) => prog[t] && (prog[t].done || prog[t].tested);
+  const done = C.lessons.filter((l) => doneT(l[0])).length;
+  const solved = +k["sech-solved"] || 0;
+  if (!done && !solved && !Object.keys(days).length) return null;
+  const topicDone = C.topics.map((_, i) => { const ls = C.lessons.filter((l) => l[1] === i); return ls.length > 0 && ls.every((l) => doneT(l[0])); });
+  const next = C.lessons.find((l) => !doneT(l[0]));
+  // серия — как на сайте: сегодня считается, когда цель выполнена; выходные пропускаются; один пропуск в неделю прощается
+  const goal = +k["sech-goal"] || 3, rest = jp(k["sech-rest"], []), freeze = (k["sech-freeze"] || "1") === "1";
+  const now = Date.now(), today = days[dKey(now)] || { n: 0 };
+  const wd = (t) => (new Date(t + MSK).getUTCDay() + 6) % 7, wk = (t) => dKey(t - wd(t) * 864e5);
+  let n = 0, t = today.met ? now : now - 864e5; const used = {};
+  for (let g = 0; g < 2000; g++, t -= 864e5) {
+    const q = days[dKey(t)];
+    if (q && q.met) { n++; continue; }
+    if (rest.indexOf(wd(t)) >= 0) continue;
+    if (freeze && !used[wk(t)]) { used[wk(t)] = 1; continue; }
+    break;
+  }
+  let week = 0; for (let i = 0; i < 7; i++) week += (days[dKey(now - i * 864e5)] || {}).n || 0;
+  const until = untilOf(u), full = until > now;
+  const dt = (x) => { const d = new Date(x + MSK); return d.getUTCDate() + " " + ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"][d.getUTCMonth()] + " " + d.getUTCFullYear(); };
+  return "📊 Твоя статистика\n\n" +
+    "📚 Уроки: " + done + " из " + C.lessons.length + (next ? "\n     сейчас: тема " + (next[1] + 1) + " «" + C.topics[next[1]] + "»" : "\n     весь курс пройден 🎉") + "\n" +
+    "🧩 Задач решено: " + solved + "\n" +
+    "📅 Занятий за 7 дней: " + week + "\n" +
+    "🔥 Серия: " + n + " " + (n % 10 === 1 && n % 100 !== 11 ? "день" : [2, 3, 4].indexOf(n % 10) >= 0 && [12, 13, 14].indexOf(n % 100) < 0 ? "дня" : "дней") + "\n" +
+    "🎯 Цель дня: " + Math.min(today.n || 0, goal) + " из " + goal + (today.met ? " ✅" : "") + "\n" +
+    "🏙 Город: " + topicDone.filter(Boolean).length + " из " + C.topics.length + " домов\n" +
+    "🔷 Альбом: " + C.album.filter((x) => album[x]).length + " из " + C.album.length + " форм\n" +
+    "🏅 Достижения: " + C.badges.filter((x) => badges[x]).length + " из " + C.badges.length + "\n" +
+    "💳 " + (full ? "Полный доступ до " + dt(until) : "Бесплатный тариф");
+}
+function supStats(chat, tgId) {
+  const u = one("users", "tg_id = {:t}", { t: String(tgId) });
+  if (!u) { say(chat, "Статистика есть у тех, кто вошёл на сайт через Telegram.\nПривяжи его к аккаунту: на сайте «Настройки» → «Способы входа» → Telegram.", kb([[{ text: "🌐 Открыть сайт", url: "https://sechenia.ru/tg" }], [{ text: "В меню", callback_data: "m" }]])); return; }
+  const txt = statsText(u);
+  if (!txt) { say(chat, "Пока пусто — начни первый урок, и здесь появится твой прогресс.", kb([[{ text: "▶ Начать первый урок", url: "https://sechenia.ru/#learn" }], [{ text: "В меню", callback_data: "m" }]])); return; }
+  say(chat, txt, kb([[{ text: "▶ Продолжить урок", url: "https://sechenia.ru/#learn" }], [{ text: "В меню", callback_data: "m" }]]));
+}
+// меню: «📊 Моя статистика» — только тем, у кого есть аккаунт с этим Telegram
+function menuFor(tgId) {
+  const rows = MENU.inline_keyboard.slice();
+  if (tgId && one("users", "tg_id = {:t}", { t: String(tgId) })) rows.unshift([{ text: "📊 Моя статистика", callback_data: "stats" }]);
+  return kb(rows);
 }
 // нажатия кнопок
 function tgCallback(cq) {
@@ -369,7 +423,8 @@ function tgCallback(cq) {
   const admin = supAdmin();
   const ar = d.match(/^ar:(-?\d+):(q|idea|bug)$/);
   if (ar && admin && chat === admin) { $app.store().set("supans:" + chat, { to: ar[1], k: ar[2], t: Date.now() }); say(chat, "Напиши ответ одним сообщением (можно с фото) — отправлю человеку."); return; }
-  if (d === "m") { modeSet(chat, ""); say(chat, SUP_HELLO, MENU); return; }
+  if (d === "m") { modeSet(chat, ""); say(chat, SUP_HELLO, menuFor((cq.from || {}).id)); return; }
+  if (d === "stats") { supStats(chat, (cq.from || {}).id); return; }
   if (d === "login") { say(chat, SUP_LOGIN, kb([[{ text: "🌐 Открыть сайт", url: "https://sechenia.ru/tg" }], [{ text: "← Назад в меню", callback_data: "m" }]])); return; }
   const k = d.match(/^k:(q|idea|bug)$/);
   if (k) askKind(chat, k[1]);
