@@ -66,7 +66,7 @@ onBootstrap((e) => {
         $app.store().set("tgBot", me.json.result.username);
         const hook = (env("API_URL") || "https://api.sechenia.ru") + "/api/sech/tg/hook";
         const r = $http.send({ url: api + "/setWebhook", method: "POST", headers: { "Content-Type": "application/json" }, timeout: 15,
-          body: JSON.stringify(Object.assign({ url: hook, secret_token: S.tgSecret(), allowed_updates: ["message"], drop_pending_updates: true },
+          body: JSON.stringify(Object.assign({ url: hook, secret_token: S.tgSecret(), allowed_updates: ["message", "callback_query"], drop_pending_updates: true },
           // IP сервера явно: после переезда Telegram иначе ещё долго шлёт по старому адресу из своего DNS-кэша
           env("PUBLIC_IP") ? { ip_address: env("PUBLIC_IP") } : {})) });
         console.log("telegram webhook", r.statusCode, hook);
@@ -418,6 +418,7 @@ routerAdd("POST", "/api/sech/tg/hook", (e) => {
   const S = require(`${__hooks}/lib/sech.js`);
   if (!$app.store().get("tgBot") || !$security.equal(e.request.header.get("X-Telegram-Bot-Api-Secret-Token"), S.tgSecret())) throw new ForbiddenError();
   const body = e.requestInfo().body || {};
+  if (body.callback_query) { S.tgCallback(body.callback_query); return e.json(200, {}); } // кнопки меню поддержки
   const m = body.message;
   if (!m || !m.from || !m.chat || m.chat.type !== "private") return e.json(200, {});
   const tg = String(m.from.id), text = String(m.text || "");

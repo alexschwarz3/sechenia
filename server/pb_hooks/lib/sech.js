@@ -261,9 +261,23 @@ module.exports.tgSecret = tgSecret;
 module.exports.tgSend = tgSend;
 module.exports.tgRow = tgRow;
 // ---------- поддержка через бота ----------
-// Человек пишет боту что угодно (кроме входа) → бот пересылает админу с подписью и отвечает «спасибо».
-// Админ отвечает reply на пересланное → бот копирует ответ человеку. Админ назначается: sudo sechenia-support-admin → /admin КОД.
-const SUP_HELP = "Это бот входа и поддержки тренажёра «Сечения» — sechenia.ru.\n\nНапиши сюда вопрос (можно со скриншотом) — ответим здесь же, обычно в течение дня.\n\nЧтобы войти на сайт, нажми там «Войти» → «Через Telegram».";
+// Меню с кнопками: вопрос / идея / ошибка / как войти / сайт. Сообщение человека уходит админу с меткой темы,
+// ответ админа (кнопка «Ответить» или reply) приходит человеку как «💬 Ответ поддержки». Админ: sudo sechenia-support-admin → /admin КОД.
+// Режим «что сейчас пишет человек» живёт в памяти сервера (store) час; без него сообщение считается вопросом.
+const KINDS = {
+  q: { btn: "❓ Задать вопрос", tag: "❓ Вопрос", ask: "Напиши свой вопрос одним сообщением. Можно приложить скриншот — просто отправь фото." },
+  idea: { btn: "💡 Предложить идею", tag: "💡 Идея", ask: "Что улучшить или добавить на сайт? Пиши как есть — читаем каждое сообщение." },
+  bug: { btn: "🐞 Сообщить об ошибке", tag: "🐞 Ошибка", ask: "Опиши, что случилось: что нажал и что увидел. Можно приложить скриншот — просто отправь фото." },
+};
+const SUP_HELLO = "Привет! Это бот сайта «Сечения» — тренажёра по стереометрии.\nЧто хочешь сделать?";
+const SUP_LOGIN = "Как войти на сайт через Telegram:\n1. Открой sechenia.ru и нажми «Войти» → «Через Telegram».\n2. Тебя перебросит сюда — нажми «Старт».\n3. Вернись на сайт: вход уже выполнен.\n\nПароль не нужен.";
+const SUP_HELP = SUP_HELLO;
+const kb = (rows) => ({ inline_keyboard: rows });
+const MENU = kb([
+  [{ text: KINDS.q.btn, callback_data: "k:q" }], [{ text: KINDS.idea.btn, callback_data: "k:idea" }], [{ text: KINDS.bug.btn, callback_data: "k:bug" }],
+  [{ text: "🔑 Как войти на сайт", callback_data: "login" }], [{ text: "🌐 Открыть сайт", url: "https://sechenia.ru/tg" }],
+]);
+const BACK = kb([[{ text: "← Назад в меню", callback_data: "m" }]]);
 function tgApi(method, body) {
   if (!tgToken()) return null;
   try {
@@ -271,12 +285,15 @@ function tgApi(method, body) {
     const j = r.json || {}; return j.ok ? j.result : null;
   } catch (e) { return null; }
 }
+const say = (chat, text, markup) => tgApi("sendMessage", Object.assign({ chat_id: chat, text: text }, markup ? { reply_markup: markup } : {}));
 function supAdmin() { const r = one("tg_support", "kind = 'admin'", {}); return r ? r.getString("chat") : ""; }
 function supRemember(adminMsg, chat) {
   if (!adminMsg) return;
   const r = new Record($app.findCollectionByNameOrId("tg_support"));
   r.set("kind", "map"); r.set("chat", String(chat)); r.set("admin_msg", adminMsg); $app.save(r);
 }
+const modeGet = (chat) => { const v = $app.store().get("supkind:" + chat); return v && Date.now() - v.t < 3600e3 ? v.k : ""; };
+const modeSet = (chat, k) => $app.store().set("supkind:" + chat, { k: k, t: Date.now() });
 // не больше 5 сообщений в минуту и 30 в час от одного человека
 function supRate(tg) {
   const k = "sup:" + tg, now = Date.now(), v = $app.store().get(k) || { m: now, n: 0, h: now, hn: 0 };
@@ -284,6 +301,15 @@ function supRate(tg) {
   if (now - v.h > 3600e3) { v.h = now; v.hn = 0; }
   v.n++; v.hn++; $app.store().set(k, v);
   return v.n <= 5 && v.hn <= 30;
+}
+function askKind(chat, k) { modeSet(chat, k); say(chat, KINDS[k].ask, BACK); }
+// ответ админа человеку: текст — «💬 Ответ поддержки» + кнопка «Ответить»; фото/файл — копия с той же подписью
+function supDeliver(adminChat, m, to, k) {
+  const reply = kb([[{ text: "✍️ Ответить", callback_data: "k:" + (KINDS[k] ? k : "q") }], [{ text: "В меню", callback_data: "m" }]]);
+  const head = "💬 Ответ поддержки:\n\n";
+  const ok = m.text ? say(to, head + String(m.text).slice(0, 3900), reply)
+    : tgApi("copyMessage", { chat_id: to, from_chat_id: adminChat, message_id: m.message_id, caption: (head + String(m.caption || "")).slice(0, 1000), reply_markup: reply });
+  say(adminChat, ok ? "✓ Отправлено" : "Не получилось отправить — возможно, человек заблокировал бота.");
 }
 function tgSupport(m) {
   const chat = String(m.chat.id), text = String(m.text || "").trim(), admin = supAdmin();
@@ -299,42 +325,57 @@ function tgSupport(m) {
         const r = new Record($app.findCollectionByNameOrId("tg_support")); r.set("kind", "admin"); r.set("chat", chat); $app.save(r);
       }
     } catch (e) {}
-    tgSend(chat, ok ? "Готово: этот чат — поддержка. Вопросы людей будут приходить сюда. Чтобы ответить, нажми «Ответить» (reply) на сообщение человека." : "Код не подошёл или устарел. Получи новый на сервере: sudo sechenia-support-admin");
+    say(chat, ok ? "Готово: этот чат — поддержка. Вопросы людей будут приходить сюда. Чтобы ответить, нажми «Ответить» под сообщением человека или сделай reply." : "Код не подошёл или устарел. Получи новый на сервере: sudo sechenia-support-admin");
     return;
   }
-  // сообщение админа: ответ человеку — только reply на пересланное
+  // админ: ответ — после кнопки «Ответить» или reply на пересланное
   if (admin && chat === admin) {
-    if (/^\/(start|help)\b/.test(text)) { tgSend(chat, "Ты админ поддержки. Чтобы ответить человеку, нажми «Ответить» (reply) на его сообщение."); return; }
-    const to = m.reply_to_message ? one("tg_support", "kind = 'map' && admin_msg = {:id}", { id: m.reply_to_message.message_id }) : null;
-    if (!to) { tgSend(chat, "Чтобы ответить человеку, нажми «Ответить» (reply) на его сообщение — иначе я не знаю, кому отправить."); return; }
-    const sent = tgApi("copyMessage", { chat_id: to.getString("chat"), from_chat_id: chat, message_id: m.message_id });
-    tgSend(chat, sent ? "✓ Отправлено" : "Не получилось отправить — возможно, человек заблокировал бота.");
+    if (/^\/(start|help|menu)\b/.test(text)) { say(chat, "Ты админ поддержки. Под каждым сообщением человека есть кнопка «Ответить» — нажми и напиши ответ. Reply на сообщение тоже работает."); return; }
+    let to = null, k = "q";
+    const mp = m.reply_to_message ? one("tg_support", "kind = 'map' && admin_msg = {:id}", { id: m.reply_to_message.message_id }) : null;
+    if (mp) to = mp.getString("chat");
+    else { const w = $app.store().get("supans:" + chat); if (w && Date.now() - w.t < 3600e3) { to = w.to; k = w.k; } }
+    if (!to) { say(chat, "Кому ответить? Нажми «Ответить» под сообщением человека (или сделай reply на него)."); return; }
+    $app.store().remove("supans:" + chat);
+    supDeliver(chat, m, to, k);
     return;
   }
-  // ссылки с сайта: t.me/бот?start=idea — идея, ?start=help — вопрос; дальше сообщения помечаются этим типом (на час)
-  const kind = text.match(/^\/start\s+(idea|help)$/);
-  if (kind) {
-    $app.store().set("supkind:" + chat, { k: kind[1], t: Date.now() });
-    tgSend(chat, kind[1] === "idea" ? "Пиши идею или что улучшить — прочитаю каждое сообщение." : "Опиши проблему — можно со скриншотом. Ответим здесь же, обычно в течение дня.");
-    return;
-  }
-  if (/^\/(start|help)\b/.test(text)) { tgSend(chat, SUP_HELP); return; }
-  if (!supRate(chat)) { tgSend(chat, "Слишком много сообщений подряд — подожди немного, мы всё прочитаем."); return; }
-  if (!admin) { tgSend(chat, "Спасибо! Поддержка пока не подключена — напиши, пожалуйста, на почту, она есть на sechenia.ru/kontakty/"); return; }
+  // ссылки с сайта: ?start=idea | ?start=help — сразу нужный режим
+  const st = text.match(/^\/start\s+(idea|help|bug)$/);
+  if (st) { askKind(chat, st[1] === "help" ? "q" : st[1]); return; }
+  if (/^\/(start|menu|help)\b/.test(text)) { modeSet(chat, ""); say(chat, SUP_HELLO, MENU); return; }
+  if (!supRate(chat)) { say(chat, "Слишком много сообщений подряд — подожди немного, мы всё прочитаем."); return; }
+  const k = modeGet(chat) || "q", first = !modeGet(chat);
+  if (!admin) { say(chat, "Спасибо! Поддержка пока не подключена — напиши, пожалуйста, на почту sechenia.help@yandex.ru", MENU); return; }
   // кто пишет: имя в Telegram и аккаунт на сайте, если Telegram к нему привязан
   const f = m.from || {}, name = [f.first_name, f.last_name].filter(Boolean).join(" ").slice(0, 60);
-  let site = "на сайте не входил через Telegram";
   const u = one("users", "tg_id = {:t}", { t: String(f.id) });
-  if (u) site = "аккаунт: " + (u.getString("email") || u.getString("username") || u.id);
-  const sk = $app.store().get("supkind:" + chat), idea = sk && sk.k === "idea" && Date.now() - sk.t < 3600e3;
-  const head = tgApi("sendMessage", { chat_id: admin, text: (idea ? "💡 Идея от " : "Вопрос от ") + (name || "без имени") + (f.username ? " (@" + f.username + ")" : "") + ", id " + f.id + "\n" + site + "\nОтветь reply на это или следующее сообщение." });
+  const site = u ? "вошёл на сайт: " + (u.getString("email") || u.getString("username") || u.id) : "на сайт через Telegram не входил";
+  const head = tgApi("sendMessage", { chat_id: admin, text: KINDS[k].tag + " — " + (name || "без имени") + (f.username ? " (@" + f.username + ")" : "") + "\nid " + f.id + " · " + site,
+    reply_markup: kb([[{ text: "✍️ Ответить", callback_data: "ar:" + chat + ":" + k }]]) });
   const fw = tgApi("forwardMessage", { chat_id: admin, from_chat_id: chat, message_id: m.message_id });
   if (head) supRemember(head.message_id, chat);
   if (fw) supRemember(fw.message_id, chat);
-  const v = $app.store().get("sup:" + chat) || {};
-  if (v.n <= 1) tgSend(chat, !fw ? "Не получилось передать сообщение — попробуй ещё раз чуть позже." : idea ? "Спасибо за идею! Я прочитаю её и отвечу здесь, если будут вопросы." : "Спасибо! Ответим здесь же, обычно в течение дня.");
+  if (!fw) { say(chat, "Не получилось передать сообщение — попробуй ещё раз чуть позже."); return; }
+  modeSet(chat, k);
+  say(chat, "Готово, сообщение получено ✅\nОтветим здесь же, обычно в течение дня.", kb([[{ text: "Написать ещё", callback_data: "k:" + k }], [{ text: "В меню", callback_data: "m" }]]));
+  if (first) say(chat, "Кстати, вот что ещё умеет бот:", MENU); // написал сразу, без меню — показываем, что есть
+}
+// нажатия кнопок
+function tgCallback(cq) {
+  const chat = cq.message && cq.message.chat ? String(cq.message.chat.id) : "", d = String(cq.data || "");
+  tgApi("answerCallbackQuery", { callback_query_id: cq.id });
+  if (!chat || !cq.message || cq.message.chat.type !== "private") return;
+  const admin = supAdmin();
+  const ar = d.match(/^ar:(-?\d+):(q|idea|bug)$/);
+  if (ar && admin && chat === admin) { $app.store().set("supans:" + chat, { to: ar[1], k: ar[2], t: Date.now() }); say(chat, "Напиши ответ одним сообщением (можно с фото) — отправлю человеку."); return; }
+  if (d === "m") { modeSet(chat, ""); say(chat, SUP_HELLO, MENU); return; }
+  if (d === "login") { say(chat, SUP_LOGIN, kb([[{ text: "🌐 Открыть сайт", url: "https://sechenia.ru/tg" }], [{ text: "← Назад в меню", callback_data: "m" }]])); return; }
+  const k = d.match(/^k:(q|idea|bug)$/);
+  if (k) askKind(chat, k[1]);
 }
 module.exports.tgSupport = tgSupport;
+module.exports.tgCallback = tgCallback;
 module.exports.tgApi = tgApi;
 module.exports.SUP_HELP = SUP_HELP;
 
