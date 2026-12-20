@@ -114,7 +114,7 @@ const WELCOME=(()=>{
     <g class="wc-lab">${Object.entries(CUBE).map(([k,[x,y]])=>`<text x="${x+(x<100?-14:10)}" y="${y+(y>150?18:-6)}">${k[0]}${k[1]?'<tspan dy="4" font-size="10">1</tspan>':''}</text>`).join('')}</g></svg>`;
   const lerp2=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
   const CH=[
-    {k:'Курс',h:'Курс с нуля до ЕГЭ',t:'13 тем и 125 коротких уроков по 3–5 минут. Каждая тема — своя фигура: пройденное закрашивается сечением',
+    {k:'Курс',h:'Курс с нуля до ЕГЭ',t:'14 тем и 130 коротких уроков по 3–5 минут. Каждая тема — своя фигура: пройденное закрашивается сечением',
      build(v){const L=typeof LEVELS!=='undefined'?LEVELS:[];
        v.innerHTML=`<div class="wc-course">${[0,1,2,3,4].map(k=>`<div class="wc-row"><span class="wc-fig" data-k="${k}"></span><span class="wc-tt"><b>Тема ${k+1}</b>${(L[k]||{}).title||''}</span><i class="wc-bar"><i></i></i></div>`).join('')}<p class="wc-more">и ещё 8 тем — до задания 14</p></div>`;
        const figs=[...v.querySelectorAll('.wc-fig')],bars=[...v.querySelectorAll('.wc-bar i')],last=[];

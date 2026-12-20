@@ -846,7 +846,7 @@ function renderLessonPanel(){
   const f=$('goal-fb');f.className='goal-fb'+(tip?' tip':fb.kind?' '+fb.kind:'');f.innerHTML=mt(tip||fb.text);
   // a "look" step explains what is highlighted on the drawing
   if(x&&x.type==='look'&&fb.kind!=='err'&&!lesson.pending){f.className='goal-fb look';f.textContent=x.body||'';}
-  renderSlide(x&&(x.type==='theory'||(x.type==='number'&&x.pic))&&!lesson.pending?x:null);
+  renderSlide(x&&(x.type==='theory'||((x.type==='number'||x.type==='choice')&&x.pic))&&!lesson.pending?x:null);
   // answer options for questions
   const ch=$('goal-choices');
   if(x&&x.type==='choice'){
@@ -1546,10 +1546,10 @@ function renderSlide(x){
   if(!x){el.hidden=true;return;}
   el.hidden=false;
   el.style.top='0px';
-  $('slide-kicker').textContent=`${$('goal-step').textContent} · ${x.type==='number'?'задача':'теория'}`;
-  const task=x.type==='number';
+  $('slide-kicker').textContent=`${$('goal-step').textContent} · ${x.type==='number'?'задача':x.type==='choice'?'вопрос':'теория'}`;
+  const task=x.type==='number'||x.type==='choice';
   $('slide').classList.toggle('slide-task',task);$('slide-next').hidden=task;
-  if(task)x={title:'Задача',pic:x.pic,text:[x.cond]};
+  if(task)x=x.type==='choice'?{title:'Вопрос',pic:x.pic,text:[x.text]}:{title:'Задача',pic:x.pic,text:[x.cond]};
   $('slide-title').textContent=x.title;
   // the figures themselves are live: on «what a cube / prism / pyramid is» the solid turns under the finger
   const ls=lesson&&LESSONS[lesson.i],live=!task&&ls&&SOLIDS[ls.solid]&&(x.pic==='cube'||(!x.pic&&ls.level===0));
