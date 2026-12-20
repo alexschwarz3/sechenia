@@ -95,17 +95,23 @@ const SECH_PAY = (() => {
     return dlg;
   }
   const X = '<button type="button" class="acc-x" aria-label="Закрыть"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
+  // цены: [обычная, запуска]; цена запуска — до 23:59 по Москве 31.01.2027 (как на сервере и в оферте)
+  const PRICE = { month: [249, 149], exam: [590, 390] }, LAUNCH_END = Date.parse('2027-01-31T20:59:59Z');
+  const launch = () => Date.now() <= LAUNCH_END;
+  function plusFrom() { const el = document.getElementById('plus-from'); if (el) el.textContent = `от ${PRICE.month[launch() ? 1 : 0]} ₽`; }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', plusFrom); else plusFrom();
   function paywall(reason, o) {
     if (!enabled()) return;
     const [h, sub] = (WHY[reason] || WHY.buy)(o || {});
     try { if (window.SECH_EV) SECH_EV('pw_' + (WHY[reason] ? reason : 'buy')); } catch (e) {}
     ensureDlg();
-    const plans = [['month', 'Месяц', '249 ₽', '30 дней с момента оплаты'], ['exam', 'До экзамена', '590 ₽', 'до 30 июня 2027 года']];
+    const L = launch(), pr = (id) => (L ? `${PRICE[id][1]} ₽ <s>${PRICE[id][0]} ₽</s>` : `${PRICE[id][0]} ₽`);
+    const plans = [['month', 'Месяц', pr('month'), '30 дней с момента оплаты'], ['exam', 'До экзамена', pr('exam'), 'до 30 июня 2027 года']];
     dlg.innerHTML = `<div class="acc-box pay-box">${X}
       <span class="acc-badge pay-badge">${LOCK}</span>
       <h2 id="pay-h">${esc(h)}</h2><p class="acc-sub">${esc(sub)}</p>
       <ul class="pay-incl">${INCL.map((t) => `<li>${CHECK}<span>${esc(t)}</span></li>`).join('')}</ul>
-      <div class="pay-plans">${plans.map(([id, t, p, n]) => `<button type="button" class="pay-plan" data-plan="${id}">${id === 'exam' ? '<span class="pay-tag">Выгоднее</span>' : ''}<b>${t}</b><span class="pay-price">${p}</span><small>${n}</small></button>`).join('')}</div>
+      ${L ? '<p class="pay-launch">Цена запуска — до 31 января</p>' : ''}<div class="pay-plans">${plans.map(([id, t, p, n]) => `<button type="button" class="pay-plan" data-plan="${id}">${id === 'exam' ? '<span class="pay-tag">Выгоднее</span>' : ''}<b>${t}</b><span class="pay-price">${p}</span><small>${n}</small></button>`).join('')}</div>
       <p class="acc-legal-note">Платёж один раз, без автосписаний — карта не сохраняется. Оплата картой или через СБП, принимает ЮKassa. <a href="oferta/" target="_blank" rel="noopener">Оферта</a> · <a href="tarify/" target="_blank" rel="noopener">Тарифы</a></p>
       <div class="pay-mail" hidden><label class="hw-field"><span>Почта для чека</span><input type="email" id="pay-email" autocomplete="email" inputmode="email" placeholder="name@mail.ru"></label></div>
       <p class="acc-msg" id="pay-msg" role="alert"></p>

@@ -2393,3 +2393,7 @@ a.logo:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
 
 /* ---- настройки: подписи групп «Фигура» и «Тема» в разделе «Вид» ---- */
 .set-sub{margin:6px 0 6px;font-size:13px;color:var(--muted)}
+
+/* цена запуска на экране оплаты: старая цена зачёркнута, строка-пометка над тарифами */
+.pay-plan .pay-price s{font-size:15px;font-weight:500;color:var(--muted);margin-left:4px;text-decoration-thickness:1.5px}
+.pay-launch{margin:0 0 8px;font-size:13px;font-weight:600;color:var(--accent);text-align:center}

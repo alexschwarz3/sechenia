@@ -38,6 +38,7 @@ for(const s of LEGAL){
   for(const m of h.matchAll(/href="(\.\.\/[^"#?]*)/g)){const p=path.join(ROOT,s,m[1]);if(!(m[1].endsWith('/')?fs.existsSync(path.join(p,'index.html')):fs.existsSync(p)))err(s,'битая ссылка '+m[1]);}
 }
 if(new Date()>new Date(CFG.EXAM_YEAR+'-06-30T23:59:59+03:00'))err('config','EXAM_YEAR '+CFG.EXAM_YEAR+' прошёл: поднять год тарифа «До экзамена» и пересобрать');
+if(CFG.LAUNCH&&new Date()>new Date(CFG.LAUNCH.until+'T23:59:59+03:00'))err('config','цена запуска до '+CFG.LAUNCH.until+' закончилась: убрать LAUNCH в config.js и пересобрать');
 // подвал с документами в приложении и политике
 for(const f of ['index.html','privacy.html']){const h=fs.readFileSync(path.join(ROOT,f),'utf8');
   for(const l of ['tarify/','oferta/','kontakty/'])if(!h.includes(l))err(f,'в подвале нет '+l);}

@@ -2,7 +2,9 @@
 // что у страниц для поиска). Реквизиты, цены и почта — в tools/seo/config.js (SELLER, PRICES, EMAIL).
 // Руками папки tarify/, oferta/, kontakty/ не править.
 module.exports=function legal(CFG,esc){
-  const S=CFG.SELLER,P=CFG.PRICES,mail=CFG.EMAIL;
+  const S=CFG.SELLER,P=CFG.PRICES,LP=CFG.LAUNCH,mail=CFG.EMAIL;
+  // цена на /tarify/: при цене запуска — новая и зачёркнутая старая; после даты seo.js сам показывает обычную
+  const price=id=>LP?`<p class="price" data-until="${LP.until}"><span class="lp">${rub(LP[id])} <s>${rub(P[id])}</s></span><span class="rp" hidden>${rub(P[id])}</span></p>`:`<p class="price">${rub(P[id])}</p>`;
   const mailA=`<a href="mailto:${esc(mail)}">${esc(mail)}</a>`;
   const tgA=`<a href="https://t.me/${CFG.TG_SUPPORT}" target="_blank" rel="noopener">@${CFG.TG_SUPPORT}</a>`;
   const rub=n=>`${n}&nbsp;₽`;
@@ -13,7 +15,7 @@ module.exports=function legal(CFG,esc){
 
   // ---------- Тарифы ----------
   {
-    const slug='tarify',title='Тарифы — Сечения',desc=`Что в тренажёре «Сечения» бесплатно и что входит в полный доступ: месяц за ${P.month} ₽ или до экзамена за ${P.exam} ₽. Разовая оплата картой или СБП, без автосписаний.`;
+    const slug='tarify',title='Тарифы — Сечения',desc=`Что в тренажёре «Сечения» бесплатно и что входит в полный доступ: месяц за ${LP?LP.month:P.month} ₽ или до экзамена за ${LP?LP.exam:P.exam} ₽${LP?' — цена запуска до '+LP.text:''}. Разовая оплата картой или СБП, без автосписаний.`;
     const rows=[
       ['Первые 3 темы курса: «Чертёж и фигуры», «Аксиомы и прямые», «Как устроено сечение»',OK,OK],
       ['Разбор задачи по тексту условия',OK,OK],
@@ -31,9 +33,10 @@ module.exports=function legal(CFG,esc){
 <p class="lead">Начать можно бесплатно и без регистрации. Полный доступ открывает весь курс и снимает дневные лимиты.</p>
 <div class="plans">
 <section class="plan"><h2>Бесплатно</h2><p class="price">0&nbsp;₽</p><p class="note">Первые 3 темы, 5 задач и 1 фото в день</p><a class="btn ghost" href="../">Начать</a></section>
-<section class="plan"><h2>Месяц</h2><p class="price">${rub(P.month)}</p><p class="note">Полный доступ на 30 дней с момента оплаты. Платёж один раз — сам не продлевается.</p><span class="plan-buy" data-plan="month"><button class="btn" type="button" disabled aria-disabled="true">Оплата скоро</button></span></section>
-<section class="plan has-tag"><span class="tag">Выгоднее</span><h2>До экзамена</h2><p class="price">${rub(P.exam)}</p><p class="note">Полный доступ до 30 июня ${CFG.EXAM_YEAR} года — до конца экзаменов этого учебного года. Платёж один раз.</p><span class="plan-buy" data-plan="exam"><button class="btn" type="button" disabled aria-disabled="true">Оплата скоро</button></span></section>
+<section class="plan"><h2>Месяц</h2>${price('month')}<p class="note">Полный доступ на 30 дней с момента оплаты. Платёж один раз — сам не продлевается.</p><span class="plan-buy" data-plan="month"><button class="btn" type="button" disabled aria-disabled="true">Оплата скоро</button></span></section>
+<section class="plan has-tag"><span class="tag">Выгоднее</span><h2>До экзамена</h2>${price('exam')}<p class="note">Полный доступ до 30 июня ${CFG.EXAM_YEAR} года — до конца экзаменов этого учебного года. Платёж один раз.</p><span class="plan-buy" data-plan="exam"><button class="btn" type="button" disabled aria-disabled="true">Оплата скоро</button></span></section>
 </div>
+${LP?`<p class="note launch-note" data-until="${LP.until}">Цена запуска — до ${LP.text} включительно. Потом: месяц — ${rub(P.month)}, до экзамена — ${rub(P.exam)}.</p>`:''}
 <p class="note" id="pay-note">Оплата заработает в ближайшее время. Пока все бесплатные возможности открыты без ограничений по сроку.</p>
 <section><h2>Что входит</h2>
 <div class="tbl-wrap"><table class="tbl"><thead><tr><th></th><th>Бесплатно</th><th>Полный доступ</th></tr></thead><tbody>
@@ -84,8 +87,8 @@ ${sec('','2. Предмет',`
 <p>2.4. Сервис — учебный тренажёр. Это не образовательная программа и не подготовка с выдачей документа; Исполнитель не обещает определённый результат на экзамене.</p>`)}
 ${sec('','3. Тарифы и цены',`
 <ul>
-<li><b>«Месяц» — ${rub(P.month)}.</b> Полный доступ на 30 календарных дней с момента оплаты.</li>
-<li><b>«До экзамена» — ${rub(P.exam)}.</b> Полный доступ с момента оплаты до 23:59 по Москве 30 июня ${CFG.EXAM_YEAR} года — до конца ${CFG.EXAM_YEAR-1}/${CFG.EXAM_YEAR} учебного года, независимо от даты оплаты.</li>
+<li><b>«Месяц» — ${rub(P.month)}${LP?` (по цене запуска до 23:59 по Москве ${LP.text} включительно — ${rub(LP.month)})`:''}.</b> Полный доступ на 30 календарных дней с момента оплаты.</li>
+<li><b>«До экзамена» — ${rub(P.exam)}${LP?` (по цене запуска до 23:59 по Москве ${LP.text} включительно — ${rub(LP.exam)})`:''}.</b> Полный доступ с момента оплаты до 23:59 по Москве 30 июня ${CFG.EXAM_YEAR} года — до конца ${CFG.EXAM_YEAR-1}/${CFG.EXAM_YEAR} учебного года, независимо от даты оплаты.</li>
 </ul>
 <p>3.1. Оба тарифа — разовый платёж. Автоматического продления и повторных списаний нет. Чтобы продлить доступ, нужно оплатить снова.</p>
 <p>3.2. Если на момент новой оплаты «Месяца» Полный доступ ещё действует, 30 дней прибавляются к оставшемуся сроку. Тариф «До экзамена» всегда заканчивается 30 июня ${CFG.EXAM_YEAR} года; если к этой дате остаются неиспользованные дни оплаченного «Месяца», они добавляются после неё.</p>

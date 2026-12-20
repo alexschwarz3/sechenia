@@ -505,20 +505,21 @@ routerAdd("POST", "/api/sech/pay", (e) => {
   const body = e.requestInfo().body || {};
   const plan = S.PLANS[String(body.plan || "")];
   if (!plan) throw new BadRequestError("Нет такого тарифа.");
+  const amount = S.priceOf(plan);
   const u = $app.findRecordById("users", e.auth.id);
   const email = String(body.email || u.email() || "").trim().toLowerCase();
   const receipt = ($os.getenv("YK_RECEIPT") || "") === "1";
   if (receipt && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) throw new BadRequestError("Укажи почту — на неё придёт чек.");
   const row = new Record($app.findCollectionByNameOrId("payments"));
-  row.set("user", u.id); row.set("plan", body.plan); row.set("amount", plan.amount); row.set("status", "pending"); row.set("test", S.payMode() === "test");
+  row.set("user", u.id); row.set("plan", body.plan); row.set("amount", amount); row.set("status", "pending"); row.set("test", S.payMode() === "test");
   $app.save(row);
   const site = ($os.getenv("SITE_URL") || "https://sechenia.ru/").replace(/\/?$/, "/");
   const req = {
-    amount: { value: plan.amount.toFixed(2), currency: "RUB" }, capture: true,
+    amount: { value: amount.toFixed(2), currency: "RUB" }, capture: true,
     confirmation: { type: "redirect", return_url: site + "#paid=" + row.id },
     description: plan.receipt, metadata: { pay: row.id, plan: body.plan },
   };
-  if (receipt) req.receipt = { customer: { email: email }, items: [{ description: plan.receipt, quantity: "1.00", amount: { value: plan.amount.toFixed(2), currency: "RUB" }, vat_code: 1, payment_mode: "full_payment", payment_subject: "service" }] };
+  if (receipt) req.receipt = { customer: { email: email }, items: [{ description: plan.receipt, quantity: "1.00", amount: { value: amount.toFixed(2), currency: "RUB" }, vat_code: 1, payment_mode: "full_payment", payment_subject: "service" }] };
   let p;
   try { p = S.yk("POST", "/payments", req, row.id); }
   catch (err) { row.set("status", "canceled"); $app.save(row); throw err; }

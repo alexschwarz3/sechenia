@@ -530,10 +530,13 @@ module.exports.methods = methods;
 // ---------- оплата через ЮKassa ----------
 // Настройки (.env): PAYMENTS=off|test|on, YK_SHOP_ID, YK_SECRET, YK_RECEIPT=1 (передавать чек в платёж), YK_API (для проверки — свой адрес).
 // test — оплата видна только тем, у кого на сайте включён флаг проверки; on — всем.
+// Цена запуска (launch) — до 23:59 по Москве 31 января 2027, потом обычная (amount). Как в оферте и на /tarify/.
+const LAUNCH_END = Date.parse("2027-01-31T20:59:59Z");
 const PLANS = {
-  month: { amount: 249, title: "Месяц", receipt: "Доступ к тренажёру «Сечения», 30 дней" },
-  exam: { amount: 590, title: "До экзамена", receipt: "Доступ к тренажёру «Сечения» до 30 июня 2027 года" },
+  month: { amount: 249, launch: 149, title: "Месяц", receipt: "Доступ к тренажёру «Сечения», 30 дней" },
+  exam: { amount: 590, launch: 390, title: "До экзамена", receipt: "Доступ к тренажёру «Сечения» до 30 июня 2027 года" },
 };
+const priceOf = (plan, now) => ((now || Date.now()) <= LAUNCH_END && plan.launch ? plan.launch : plan.amount);
 const EXAM_END = Date.parse("2027-06-30T20:59:59Z"); // 23:59:59 по Москве
 const LIMITS = { task: 5, photo: 1 };
 const payMode = () => {
@@ -574,7 +577,7 @@ function newUntil(plan, cur, now) {
 function accessOut(u) {
   const until = u ? untilOf(u) : 0;
   return { payments: payMode(), full: until > Date.now(), until: until ? new Date(until).toISOString() : "", plan: u ? u.getString("access_plan") : "",
-    limits: LIMITS, plans: Object.keys(PLANS).map((k) => ({ id: k, title: PLANS[k].title, amount: PLANS[k].amount })), exam_end: new Date(EXAM_END).toISOString() };
+    limits: LIMITS, plans: Object.keys(PLANS).map((k) => ({ id: k, title: PLANS[k].title, amount: priceOf(PLANS[k]), full: PLANS[k].amount })), launch_end: new Date(LAUNCH_END).toISOString(), exam_end: new Date(EXAM_END).toISOString() };
 }
 // выдать доступ по платежу: только если ЮKassa сама подтвердила (повторный GET), один раз
 function applyPayment(row) {
@@ -584,7 +587,7 @@ function applyPayment(row) {
   if (!p || p.id !== row.getString("yk_id")) return row;
   if (p.status === "canceled") { row.set("status", "canceled"); $app.save(row); return row; }
   if (p.status !== "succeeded" || p.paid !== true) return row;
-  if (!plan || !p.amount || Math.abs(parseFloat(p.amount.value) - plan.amount) > 0.001 || p.amount.currency !== "RUB" || !p.metadata || p.metadata.pay !== row.id) {
+  if (!plan || !p.amount || Math.abs(parseFloat(p.amount.value) - (row.getFloat("amount") || plan.amount)) > 0.001 || p.amount.currency !== "RUB" || !p.metadata || p.metadata.pay !== row.id) {
     console.log("yookassa: платёж не совпал с заказом", row.id);
     return row;
   }
@@ -626,9 +629,9 @@ function receiptHint(r, p) {
     const t = new Date(Date.now() + 3 * 3600e3).toISOString(); // Москва, UTC+3
     const when = t.slice(8, 10) + "." + t.slice(5, 7) + "." + t.slice(0, 4) + " " + t.slice(11, 16);
     const test = (p && p.test) ? "ТЕСТОВЫЙ платёж — чек не нужен.\n\n" : "";
-    tgSend(chat, test + "Оплата " + plan.amount + " ₽ — «" + plan.title + "»\n" + when + " по Москве\n\n" +
+    tgSend(chat, test + "Оплата " + (r.getFloat("amount") || plan.amount) + " ₽ — «" + plan.title + "»\n" + when + " по Москве\n\n" +
       "Чек в «Мой налог» → «Новая продажа»:\n" +
-      "• Услуга: " + plan.receipt + "\n• Сумма: " + plan.amount + " ₽\n• Покупатель: физическое лицо\n" +
+      "• Услуга: " + plan.receipt + "\n• Сумма: " + (r.getFloat("amount") || plan.amount) + " ₽\n• Покупатель: физическое лицо\n" +
       "• Отправить чек: " + (mail || "почты нет — чек просто сохрани") + "\n\nПлатёж ЮKassa: " + r.getString("yk_id"));
   } catch (e) { console.log("receiptHint", e); }
 }
@@ -643,6 +646,7 @@ function usageHit(uid, day, kind, dry) {
   return n + 1;
 }
 module.exports.PLANS = PLANS;
+module.exports.priceOf = priceOf;
 module.exports.payMode = payMode;
 module.exports.yk = yk;
 module.exports.accessOut = accessOut;
