@@ -616,7 +616,7 @@ function build(fn,byMe){
   else{
     // построение вне плоскости сечения тоже бывает нужным: прямая, которая пересекает прямую сечения, или продлённое ребро в одной плоскости с ней
     const secL=st.lines.slice(0,snap.nl).filter(l=>onPlane(st,l.p)&&onPlane(st,add(l.p,l.d)));
-    const meet=l=>secL.find(q=>{const r=lineInter(l,q);return r.type==='point'&&len(r.p)<=12;});
+    const meet=l=>secL.find(q=>{const r=lineInter(l,q);return r.type==='point'&&len(r.p)<=30;});
     const extL=st.ext.filter(e=>!snap.ext.includes(e)).map(e=>st.lines.find(l=>l.kind==='edge'&&l.edge===e)).filter(Boolean);
     const hit=[...newLines,...extL].map(l=>[l,meet(l)]).find(x=>x[1]);
     if(hit){stepsDone++;setFeedback('ok','Верно! '+res.msg+` ${hit[0].kind==='edge'?'Ребро':'Прямая'} ${lname(hit[0])} лежит в одной плоскости с прямой ${lname(hit[1])} — их можно пересечь.`);}
@@ -949,6 +949,12 @@ function lineRange(l){
     }
     const a=Math.min(0,...ts),b=Math.max(l.L,...ts);
     return [a<-EPS?a-0.25:0,b>l.L+EPS?b+0.25:l.L];
+  }
+  // построенная прямая дорисовывается до пересечений с другими построенными прямыми и продлёнными рёбрами, даже далёких:
+  // так далёкую точку можно найти, уменьшив масштаб
+  for(const o of st.lines){
+    if(o===l||(o.kind==='edge'&&!st.ext.includes(o.edge)))continue;const r=lineInter(l,o);
+    if(r.type==='point'&&len(r.p)>=LINE_R&&len(r.p)<=30)ts.push(dot(sub(r.p,l.p),l.d));
   }
   const [a,b]=sphereRange(l,LINE_R);
   return [Math.min(a,0,...ts.map(t=>t-0.3)),Math.max(b,l.kind==='edge'?l.L:b,...ts.map(t=>t+0.3))];
@@ -1620,7 +1626,7 @@ const SVGL=(x,y,t,c)=>`<text x="${x}" y="${y}" font-family="PT Serif, Georgia, s
 const TOUR=[
   {title:'Крути фигуру',text:'Проведи пальцем или мышью по чертежу, и фигура повернётся. Масштаб: два пальца, колесо мыши или кнопки «+» и «−».',
    svg:`<svg viewBox="0 0 240 150"><g class="t-cube" fill="none" stroke="var(--ink)" stroke-width="2"><path d="M85 55h60v60H85z"/><path d="M85 55l20-16h60l-20 16M145 55l20-16v60l-20 16"/></g><g class="t-hand"><circle cx="120" cy="134" r="8" fill="var(--accent)" opacity=".9"/><path d="M100 134h-12M140 134h12" stroke="var(--accent)" stroke-width="2" stroke-linecap="round"/></g></svg>`},
-  {title:'Две точки — прямая',text:'Нажми на одну точку, потом на другую: через них пройдёт прямая. Соединять стоит только точки одной грани. А если нажать точку, а потом прямую, получится параллельная.',
+  {title:'Две точки — прямая',text:'Нажми на одну точку, потом на другую: через них пройдёт прямая. Сторона сечения идёт только по грани, а вспомогательную прямую можно провести через любые две точки. А если нажать точку, а потом прямую, получится параллельная.',
    svg:`<svg viewBox="0 0 240 150"><path class="t-draw" d="M60 105L180 45" stroke="var(--line)" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="60" cy="105" r="6" fill="var(--given)"/><circle cx="180" cy="45" r="6" fill="var(--given)"/><circle class="t-tap" cx="60" cy="105" r="12" fill="none" stroke="var(--accent)" stroke-width="2.5"/><circle class="t-tap d2" cx="180" cy="45" r="12" fill="none" stroke="var(--accent)" stroke-width="2.5"/>${SVGL(40,125,'K','var(--given)')}${SVGL(190,40,'L','var(--given)')}</svg>`},
   {title:'Нажми на ребро — оно продлится',text:'Так строят следы: продолжение ребра выходит за фигуру пунктиром. Нажмёшь ещё раз, и продолжение уберётся.',
    svg:`<svg viewBox="0 0 240 150"><path class="t-fade" d="M130 80L215 59" stroke="var(--muted)" stroke-width="2" stroke-dasharray="6 5" fill="none"/><path d="M45 101L130 80" stroke="var(--ink)" stroke-width="2.5"/><circle cx="45" cy="101" r="3.5" fill="var(--ink)"/><circle cx="130" cy="80" r="3.5" fill="var(--ink)"/><circle class="t-tap" cx="88" cy="90" r="12" fill="none" stroke="var(--accent)" stroke-width="2.5"/>${SVGL(28,122,'A')}${SVGL(124,104,'B')}</svg>`},
@@ -2957,7 +2963,7 @@ function hwResultPage(r){
         <span class="hw-tags"><i class="${x.status===1?'ok':x.status===2?'seen':'no'}">${hwStatusText(x)}</i>${x.status?`<i>${hwModeText(x)}</i><i>${hwTime(x.sec)}</i><i${x.err?' class="bad"':''}>${x.err} ${hwN(x.err,'ошибка','ошибки','ошибок')}</i>${o.hints?`<i>${x.hints} ${hwN(x.hints,'подсказка','подсказки','подсказок')}</i>`:''}${x.auto?`<i class="bad">${x.auto} ${stepsWord(x.auto)} за ученика</i>`:''}${x.steps?`<i>всего ${x.steps} ${stepsWord(x.steps)}</i>`:''}`:''}</span></span>
       <button class="hw-mini" data-see="${i}" aria-label="Разбор задачи ${i+1}">${hwIc('eye')}</button>
     </div></li>`;}).join('')}</ol>
-    <p class="solve-note hw-foot">«Ошибка» — построение, которое тренажёр не принял: соединил точки разных граней, отметил пересечение скрещивающихся прямых и т. п. «Подсказка» — нажатая кнопка «Подсказка», «шаг за ученика» — «Сделать шаг за меня»; «помощь» — подсказки и шаги за ученика вместе. «По шагам» — ученик видел цель каждого шага, «сам» — строил без неё. Сайт ничего не хранит: итог — в самой ссылке.</p>
+    <p class="solve-note hw-foot">«Ошибка» — построение, которое тренажёр не принял: отметил пересечение скрещивающихся прямых, параллельных прямых и т. п. «Подсказка» — нажатая кнопка «Подсказка», «шаг за ученика» — «Сделать шаг за меня»; «помощь» — подсказки и шаги за ученика вместе. «По шагам» — ученик видел цель каждого шага, «сам» — строил без неё. Сайт ничего не хранит: итог — в самой ссылке.</p>
     <div class="solve-row"><button class="btn" id="hw-new2">Составить своё задание</button><button class="btn ghost" id="hw-home">На главную</button></div>`;
   v.querySelectorAll('[data-see]').forEach(b=>b.onclick=()=>{const t=r.tasks[+b.dataset.see],x=buildTask(t);if(x.error)return;x.title=hwTaskName(t);startWalk(x);});
   $('hw-new2').onclick=()=>{location.hash='hw-new';};$('hw-home').onclick=()=>goLearn();

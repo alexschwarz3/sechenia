@@ -232,6 +232,7 @@ function addLine(st,i,j){
   st.log.push(`Прямая ${pname(st,i)}${pname(st,j)}`);
   return {ok:true,msg:`Проведена прямая ${pname(st,i)}${pname(st,j)}.`};
 }
+const FAR=30;
 function addCross(st,a,b){
   if(a===b) return {ok:false,msg:'Выбери две разные прямые.'};
   const l1=st.lines[a],l2=st.lines[b],r=lineInter(l1,l2);
@@ -239,14 +240,14 @@ function addCross(st,a,b){
   if(r.type==='same') return {ok:false,msg:`${nm} — это одна и та же прямая.`};
   if(r.type==='parallel') return {ok:false,msg:`Прямые ${nm} параллельны: точки пересечения нет.`};
   if(r.type==='skew') return {ok:false,msg:`Прямые ${nm} скрещиваются: они не лежат в одной плоскости. На рисунке они пересекаются, а в пространстве нет.`};
-  if(len(r.p)>12) return {ok:false,msg:`Прямые ${nm} пересекаются слишком далеко от чертежа. Поищи другой путь.`};
+  if(len(r.p)>FAR) return {ok:false,msg:`Прямые ${nm} пересекаются очень далеко от чертежа — так строить неудобно. Поищи другой путь.`};
   const ex=findPoint(st,r.p);
   if(ex>=0) return {ok:false,msg:`Это точка ${pname(st,ex)}, она уже есть.`};
   const name=nextName(st);
   st.points.push({name,p:r.p,kind:'built'});
   for(const l of [l1,l2]) if(l.kind==='edge'){const t=dot(sub(r.p,l.p),l.d);if((t<-EPS||t>l.L+EPS)&&!st.ext.includes(l.edge))st.ext.push(l.edge);}
   st.log.push(`${lname(l1)} ∩ ${lname(l2)} = ${fmt(name)}`);
-  return {ok:true,msg:`Найдена точка ${fmt(name)} = ${lname(l1)} ∩ ${lname(l2)}.`};
+  return {ok:true,msg:`Найдена точка ${fmt(name)} = ${lname(l1)} ∩ ${lname(l2)}.`+(len(r.p)>6?' Она далеко от фигуры: уменьши масштаб кнопкой «−», чтобы её увидеть.':'')};
 }
 function addPar(st,i,li){
   const P=st.points[i].p,l=st.lines[li];
