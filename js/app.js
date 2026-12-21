@@ -610,9 +610,19 @@ function build(fn,byMe){
   const useful=newPts.some(q=>onPlane(st,q.p))||newLines.some(l=>onPlane(st,l.p)&&onPlane(st,add(l.p,l.d)));
   if(byMe){stepsDone++;setFeedback('ok','Сделано за тебя. '+res.msg);}
   else if(targetMet(before)){stepsDone++;setFeedback('ok','Верно! '+res.msg);}
-  else if(useful){stepsDone++;setFeedback('ok','Верно! '+res.msg);}
-  else if(st.ext.length>snap.ext.length)setFeedback(strict()?'warn':'',res.msg+(strict()?' Но сейчас это ребро не помогает. Продлевать стоит ребро, которое лежит в одной плоскости с уже построенной прямой сечения.':''));
-  else setFeedback('warn',res.msg+' Но к сечению это не приближает: построение не лежит в его плоскости.');
+  else if(useful){stepsDone++;
+    const inner=newLines.find(l=>l.kind==='user'&&onPlane(st,l.p)&&onPlane(st,add(l.p,l.d))&&!sharedPlanes(st,l.p,add(l.p,l.d)).length&&!sharedPlanes(st,add(l.p,mul(l.d,0.37)),add(l.p,mul(l.d,0.61))).length);
+    setFeedback('ok','Верно! '+res.msg+(inner?' Это вспомогательная прямая: она лежит в плоскости сечения, но проходит внутри фигуры — её можно пересекать с другими прямыми.':''));}
+  else{
+    // построение вне плоскости сечения тоже бывает нужным: прямая, которая пересекает прямую сечения, или продлённое ребро в одной плоскости с ней
+    const secL=st.lines.slice(0,snap.nl).filter(l=>onPlane(st,l.p)&&onPlane(st,add(l.p,l.d)));
+    const meet=l=>secL.find(q=>{const r=lineInter(l,q);return r.type==='point'&&len(r.p)<=12;});
+    const extL=st.ext.filter(e=>!snap.ext.includes(e)).map(e=>st.lines.find(l=>l.kind==='edge'&&l.edge===e)).filter(Boolean);
+    const hit=[...newLines,...extL].map(l=>[l,meet(l)]).find(x=>x[1]);
+    if(hit){stepsDone++;setFeedback('ok','Верно! '+res.msg+` ${hit[0].kind==='edge'?'Ребро':'Прямая'} ${lname(hit[0])} лежит в одной плоскости с прямой ${lname(hit[1])} — их можно пересечь.`);}
+    else if(extL.length)setFeedback(strict()?'warn':'',res.msg+(strict()?' Пересечь его пока не с чем: продлевать стоит ребро, которое лежит в одной плоскости с уже построенной прямой сечения.':''));
+    else setFeedback('warn',res.msg+' Это вспомогательное построение: оно не лежит в плоскости сечения. Пригодится, если пересечь его с прямой сечения из той же плоскости.');
+  }
   const wasSolved=solved;
   if(newLines.length)sfx('line');else if(newPts.length)sfx('tick');
   recompute();
@@ -625,28 +635,17 @@ function build(fn,byMe){
 const isExpected=(type,a,b)=>!!(expected&&expected.type===type&&(type==='par'?expected.args[0]===a&&expected.args[1]===b
   :(expected.args[0]===a&&expected.args[1]===b)||(expected.args[0]===b&&expected.args[1]===a)));
 function tryLine(i,j){
-  const P=st.points[i],Q=st.points[j];
-  if(strict()&&!isExpected('line',i,j)){
-    for(const X of [P,Q]) if(!onPlane(st,X.p)){
-      errSeg=[P.p,Q.p];setFeedback('err',`Точка ${fmt(X.name)} не лежит в плоскости сечения. Прямые строим через точки сечения: данные или уже найденные.`);return renderAll();
-    }
-    if(!sharedPlanes(st,P.p,Q.p).length){
-      errSeg=[P.p,Q.p];setFeedback('err',`${fmt(P.name)} и ${fmt(Q.name)} не лежат в одной грани. Прямая ${fmt(P.name)}${fmt(Q.name)} прошла бы внутри фигуры, по граням её не провести.`);
-      if(lessonCheck('reject'))return;
-      return renderAll();
-    }
+  const P=st.points[i],Q=st.points[j],cur=lesson&&!lesson.pending&&curStep();
+  // урок «попробуй соединить точки разных граней»: здесь тренажёр нарочно показывает, что сторона сечения так не проходит
+  if(cur&&cur.type==='reject'&&!isExpected('line',i,j)&&[P,Q].every(X=>onPlane(st,X.p))&&!sharedPlanes(st,P.p,Q.p).length){
+    errSeg=[P.p,Q.p];setFeedback('err',`${fmt(P.name)} и ${fmt(Q.name)} не лежат в одной грани. Прямая ${fmt(P.name)}${fmt(Q.name)} прошла бы внутри фигуры, по граням её не провести.`);
+    if(lessonCheck('reject'))return;
+    return renderAll();
   }
+  // любая прямая через две точки — верное построение: вспомогательные прямые (диагональ основания, прямая внутри фигуры) тоже нужны
   build(()=>addLine(st,i,j));
 }
-function tryPar(i,li){
-  const P=st.points[i],l=st.lines[li];
-  if(strict()&&!isExpected('par',i,li)){
-    if(!onPlane(st,P.p)){setFeedback('err',`Точка ${fmt(P.name)} не лежит в плоскости сечения.`);return renderAll();}
-    // the new line lies in the plane only if the direction is parallel to the plane
-    if(Math.abs(dot(st.plane.n,l.d))>1e-6){setFeedback('err',`Прямая через ${fmt(P.name)}, параллельная ${lname(l)}, вышла бы из плоскости сечения: ${l.kind==='edge'?'ребро':'прямая'} ${lname(l)} не ${l.kind==='edge'?'параллельно':'параллельна'} этой плоскости.`);return renderAll();}
-  }
-  build(()=>addPar(st,i,li));
-}
+function tryPar(i,li){build(()=>addPar(st,i,li));}
 function doUndo(){
   const s=undo.pop();if(!s){setFeedback('','Отменять нечего.');return renderAll();}
   st.points.length=s.np;st.lines.length=s.nl;st.log.length=s.nlog;st.nameIdx=s.ni;st.parIdx=s.pi;st.ext=s.ext;stepsDone=s.sd;
