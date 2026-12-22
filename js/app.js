@@ -42,6 +42,8 @@ function bestView(S){
 function setView0(){Object.assign(VIEW0,restMorph()&&typeof st!=='undefined'&&st&&st.solid?bestView(st.solid):{yaw:0,pitch:0});cutCam=null;yaw=tYaw=VIEW0.yaw;pitch=tPitch=VIEW0.pitch;vYaw=vPitch=0;morph=morphT=restMorph();lift=liftT=1;panX=panY=0;cutStart=liftStart=-1e9;}
 // the camera of the cut moves along a smooth curve (slow start, slow stop) — no jerk when the cut begins
 let cutCam=null;
+let cutHand=-1,liftCut=0; // ученик взял фигуру рукой: камера разреза больше не вмешивается, показ сечения сразу убирается
+function takeOver(){cutCam=null;cutView=null;cutHand=cutStart;const n=performance.now(),t=n-liftStart;if(t>=0&&t<2400&&liftCut<liftStart)liftCut=n;else if(t<0)liftStart=-1e9;}
 let frameAt=0,frameDt=16.7; // сколько прошло с прошлого кадра
 const tickFrame=()=>{const n=performance.now(),d=n-frameAt;frameAt=n;frameDt=d>120?16.7:Math.min(50,Math.max(1,d));};
 const damp=k=>1-Math.pow(1-k,frameDt/16.7); // доля пути за этот кадр, если за кадр в 1/60 с проходим k
@@ -1057,7 +1059,9 @@ function drawScene(){
     if(t<0&&t>-8000)requestAnimationFrame(()=>draw());
     if(t>=0&&t<T3){requestAnimationFrame(()=>draw());
       const eo=x=>1-Math.pow(1-Math.min(1,Math.max(0,x)),3),ei=x=>Math.pow(Math.min(1,Math.max(0,x)),3);
-      const k=t<T1?eo(t/T1):t<T2?1:1-ei((t-T2)/(T3-T2));
+      const gone=liftCut>=liftStart?Math.min(1,(now-liftCut)/180):0;if(gone>=1){liftStart=-1e9;return;}
+      const k=(t<T1?eo(t/T1):t<T2?1:1-ei((t-T2)/(T3-T2)))*(1-gone);
+      if(gone)liftSnap=null;
       if(!liftSnap||liftSnap.at!==liftStart)liftSnap={at:liftStart,A:st.truth.map(P)};
       const A=liftSnap.A,ca=A.reduce((m,p)=>[m[0]+p[0]/A.length,m[1]+p[1]/A.length],[0,0]);
       // the true shape, in the same scale as the drawing, turned to start where the drawn one starts
@@ -1119,7 +1123,7 @@ function drawScene(){
   // the camera turns halfway towards the cut face for the time of the cut, then comes back
   {const t=performance.now()-cutStart;
    // «как в тетради» камера не поворачивается и при разрезе: чертёж остаётся тем же рисунком
-   if(t>=CUT_GLOW&&t<CUT_GLOW+CUT_FADE+CUT_OUT+CUT_HOLD&&!cutView&&st.plane&&MOTION&&cfg.view!=='book'){
+   if(t>=CUT_GLOW&&t<CUT_GLOW+CUT_FADE+CUT_OUT+CUT_HOLD&&!cutView&&cutHand!==cutStart&&st.plane&&MOTION&&cfg.view!=='book'){
      cutView={y:tYaw,p:tPitch,m:morphT};
      let n=st.plane.n;const r=rot(n);if(r[0]*OB+r[1]*OB+r[2]<0)n=mul(n,-1);
      const yf=Math.atan2(-n[0],n[2]),z1=-Math.sin(yf)*n[0]+Math.cos(yf)*n[2],pf=Math.atan2(n[1],z1);
@@ -1420,7 +1424,7 @@ cv.addEventListener('pointermove',e=>{
   mouse={x:e.offsetX,y:e.offsetY};
   if(down){
     // a finger shakes a little on every tap: up to 12 px it is still a tap; the turn starts from there, without a jump
-    if(!down.moved&&Math.hypot(e.offsetX-down.x,e.offsetY-down.y)>(down.touch?12:5)){down.moved=true;down.x=e.offsetX;down.y=e.offsetY;tYaw=down.yaw=yaw;tPitch=down.pitch=pitch;cutCam=null;} // крутим с того положения, которое видно
+    if(!down.moved&&Math.hypot(e.offsetX-down.x,e.offsetY-down.y)>(down.touch?12:5)){down.moved=true;down.x=e.offsetX;down.y=e.offsetY;tYaw=down.yaw=yaw;tPitch=down.pitch=pitch;takeOver();} // крутим с того положения, которое видно
     const dx=e.offsetX-down.x,dy=e.offsetY-down.y;
     // «как в тетради» фигура стоит на месте, как рисунок в учебнике; крутить можно только там, где урок просит «покрути»
     if(down.moved&&cfg.view==='book'&&!(lesson&&curStep()&&curStep().type==='rotate'))return;
