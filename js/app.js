@@ -478,7 +478,7 @@ $('btn-share').onclick=async()=>{
 // ---------- task lifecycle ----------
 function loadTask(given){
   if(sbx)sbxLeave();sbxStale=false;
-  st=newState(customSolid||SOLIDS[solidKey],given);
+  st=newState(customSolid||SOLIDS[solidKey],given);if(st&&lesson)st.borrowed=true; // фигура урока: в практику её не несём
   sel=null;undo=[];stepsDone=0;hintHL=null;solved=false;revealed=false;bankHelp=false;taskErr=false;
   errN=0;guess=null;shareBlob=null;solveSec=0;tRun={acc:0,t0:document.hidden?0:Date.now()};
   setView0();zoom=1;fitSc=null;labels={};extBorn={};secShown=false;
@@ -905,6 +905,7 @@ function renderLessonPanel(){
   $('log-wrap').hidden=!st.log.length;
 }
 function renderAll(){
+  if(!st)return; // задача ещё не готова (первые мгновения на главной)
   if(sbx){draw();return;} // песочница: своя панель, задачи нет
   const g=$('goal-text'),before=g.textContent;
   renderPanel();
@@ -926,10 +927,12 @@ const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim
 let COL=null;
 const colors=()=>COL||(COL={ink:css('--ink'),hidden:css('--hidden'),given:css('--given'),built:css('--built'),line:css('--line'),section:css('--section'),sfill:css('--section-fill'),hint:css('--hint'),paper:css('--paper'),muted:css('--muted'),accent:css('--accent'),err:css('--err'),ok:css('--ok'),grid:css('--grid'),face:css('--face')||css('--ink')});
 const themeChanged=()=>{COL=null;hatchCache={};draw();};
+const labelW=new Map();
 function drawLabel(text,x,y,color,bg){
   const m=text.match(/^([^\d′]+)(\d*)(′*)$/)||[0,text,'',''];
   const fs=cfg.bigLabels?20:16,big=`italic 600 ${fs}px "PT Serif", Georgia, serif`,small=`italic 600 ${Math.round(fs*0.69)}px "PT Serif", Georgia, serif`;
-  ctx.font=big;const w1=ctx.measureText(m[1]).width;ctx.font=small;const w2=ctx.measureText(m[2]+m[3]).width;
+  let w=labelW.get(fs+text);if(!w){ctx.font=big;const a=ctx.measureText(m[1]).width;ctx.font=small;w=[a,ctx.measureText(m[2]+m[3]).width];labelW.set(fs+text,w);}
+  const [w1,w2]=w;
   const x0=x-(w1+w2)/2;
   const pass=stroke=>{
     ctx.font=big;stroke?ctx.strokeText(m[1],x0,y+5):ctx.fillText(m[1],x0,y+5);
@@ -969,10 +972,10 @@ function lineRange(l){
   const [a,b]=sphereRange(l,LINE_R);
   return [Math.min(a,0,...ts.map(t=>t-0.3)),Math.max(b,l.kind==='edge'?l.L:b,...ts.map(t=>t+0.3))];
 }
-let drawQueued=false;
+let drawQueued=false,pulseTimer=0;
 function draw(){if(drawQueued)return;drawQueued=true;requestAnimationFrame(()=>{drawQueued=false;drawNow();});}
 function drawNow(){
-  if(!st)return;
+  if(!st||$('view-train').hidden)return; // раздел скрыт — рисовать нечего и размеры не спрашиваем
   tickFrame();
   const now0=performance.now(),mix=MOTION&&st.plane&&st.truth&&st.truth.length>=3?cutMix(now0):0;
   if(mix<=0||mix>=1){scenePass=mix>=1?2:0;drawScene();return;}
@@ -1219,9 +1222,9 @@ function drawScene(){
   // in lessons that are not about the section itself (rotating, single lines) nothing is filled
   const secLesson=isSectionLesson();
   const showSec=sbx?true:lesson?!!lesson.secDone&&isSolved(st):(solved||revealed);
-  const now=performance.now();let animating=false;
+  const now=performance.now();let animating=false,pulsing=false;
   const wf=scenePass===3?-1:guideFace(),pl=MOTION?0.5+0.5*Math.sin(now/430):0.6;
-  if(wf>=0){if(MOTION)animating=true;
+  if(wf>=0){if(MOTION)pulsing=true;
     const F=S.faces[wf].pts;
     ctx.globalAlpha=0.10+0.06*pl;poly(F,C.accent);ctx.globalAlpha=1;}
   const inWF=ei=>S.edges[ei].faces.includes(wf);
@@ -1325,7 +1328,7 @@ function drawScene(){
     ctx.beginPath();ctx.arc(s[0],s[1],((q.kind==='vertex'?2.8:5)+(isHover('p',i)?1.6:0))*pop,0,Math.PI*2);ctx.fillStyle=col;ctx.fill();
     ctx.globalAlpha=1;
     if(isSel('p',i)){ctx.beginPath();ctx.arc(s[0],s[1],14,0,Math.PI*2);ctx.globalAlpha=0.28;ctx.fillStyle=C.accent;ctx.fill();ctx.globalAlpha=1;ctx.strokeStyle=C.accent;ctx.lineWidth=3;ctx.stroke();}
-    else if(isHint('p',i)){if(MOTION)animating=true;ctx.beginPath();ctx.arc(s[0],s[1],10+5*pl,0,Math.PI*2);ctx.strokeStyle=C.accent;ctx.lineWidth=2.4;ctx.globalAlpha=0.45+0.55*(1-pl);ctx.stroke();ctx.globalAlpha=1;}
+    else if(isHint('p',i)){if(MOTION)pulsing=true;ctx.beginPath();ctx.arc(s[0],s[1],10+5*pl,0,Math.PI*2);ctx.strokeStyle=C.accent;ctx.lineWidth=2.4;ctx.globalAlpha=0.45+0.55*(1-pl);ctx.stroke();ctx.globalAlpha=1;}
   });
   if(wf>=0&&expected.type==='cross'){
     const r=lineInter(st.lines[expected.args[0]],st.lines[expected.args[1]]);
@@ -1369,6 +1372,7 @@ function drawScene(){
   }
   drawLift(now); // drawn last, over the labels too: nothing but the section while it faces you
   if(labMoving||animating||motionOn)draw();
+  else if(pulsing&&!pulseTimer)pulseTimer=setTimeout(()=>{pulseTimer=0;draw();},25); // мягкое мигание подсказки: 30 кадров в секунду хватает, телефон не греется
   if(mouse&&(hoverCross||(hover&&hover.t==='l'))){
     let txt;
     if(hoverCross)txt=`${lname(st.lines[hoverCross.pair[0]])} и ${lname(st.lines[hoverCross.pair[1]])} — нажми, чтобы отметить пересечение`;
@@ -2132,29 +2136,32 @@ function renderLearn(){
     const near=k===Math.max(0,openTopic);
     // на компьютере место есть: текущая тема сразу раскрыта, на телефоне — свёрнута
     const wide=matchMedia('(min-width:1100px)').matches;
-    html+=`<details class="topic ${state}${near?'':' more'}"${wide&&k===openTopic?' open':''}><summary class="topic-head">
+    html+=`<details data-topic="${k}" class="topic ${state}${near?'':' more'}"${wide&&k===openTopic?' open':''}><summary class="topic-head">
       <span class="topic-num topic-solid" title="Тема ${k+1}">${SOLIDLOOK.svg(SOLIDLOOK.themeSolid(k),doneN/ids.length,46)}</span>
-      <span class="topic-pic">${PICS[lv.pic]||''}</span>
       <span class="topic-main"><span class="topic-kicker">Тема ${k+1}${doneN&&doneN<ids.length?`, пройдено ${doneN} из ${ids.length}`:doneN?', пройдена':''}</span>
         <span class="topic-title">${esc(lv.title)}</span><span class="topic-sub">${esc(lv.sub)}</span>
         <span class="topic-bar"><i style="width:${Math.round(100*doneN/ids.length)}%"></i></span></span>
       <span class="topic-chev" aria-hidden="true"></span></summary>
       <div class="topic-body"><details class="topic-learn"><summary>Чему научишься</summary><ul>${lv.learn.map(t=>`<li>${esc(t)}</li>`).join('')}</ul></details>
-      <ol class="lesson-list">`;
-    for(const i of ids){
+      <ol class="lesson-list"></ol></div></details>`;
+  });
+  // уроки темы появляются в списке, когда её открыли: сразу их 132, и главная от этого тяжелела
+  const rows=k=>{let html='';
+    for(const i of LESSONS.map((l,i)=>i).filter(i=>LESSONS[i].level===k)){
       const l=LESSONS[i],q=prog[i]||{},isNext=i===next;
       const status=q.done?'<span class="chip-s ok">пройден</span>':q.tested?'<span class="chip-s">зачтён по тесту</span>':isNext?'<svg class="ic next-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>':'';
       html+=`<li><button class="lesson-row${q.done||q.tested?' is-done':''}${isNext?' is-next':''}" data-lesson="${i}">
         <span class="lr-num">${q.done||q.tested?ICON_CHECK:i+1}</span>
         <span class="lr-main"><b>${esc(l.title)}</b><small>${esc(l.sub)}</small></span>${status}</button></li>`;
     }
-    html+='</ol></div></details>';
-  });
+    return html;};
+  const fillTopic=d=>{const ol=d.querySelector('.lesson-list');if(ol.firstChild)return;ol.innerHTML=rows(+d.dataset.topic);
+    ol.querySelectorAll('[data-lesson]').forEach(b=>b.onclick=()=>startLesson(+b.dataset.lesson));
+    if(typeof SECH_PAY!=='undefined')SECH_PAY.decorate(ol,i=>!!(prog[i]&&prog[i].done));};
   $('learn-list').innerHTML=html;
+  $('learn-list').querySelectorAll('.topic').forEach(d=>{if(d.open)fillTopic(d);d.querySelector('.topic-head').addEventListener('click',()=>fillTopic(d));d.addEventListener('toggle',()=>{if(d.open)fillTopic(d);});});
   {const n=$('learn-list').querySelectorAll('.topic.more').length,b=$('topics-all'),all=$('learn-list').classList.contains('all');
    b.hidden=!n;b.textContent=all?'Свернуть':`Все темы · ${LEVELS.length}`;if(b.parentNode!==document.querySelector('.path-head'))document.querySelector('.path-head').append(b);b.onclick=()=>{$('learn-list').classList.toggle('all');renderLearn();};}
-  $('learn-list').querySelectorAll('[data-lesson]').forEach(b=>b.onclick=()=>startLesson(+b.dataset.lesson));
-  if(typeof SECH_PAY!=='undefined')SECH_PAY.decorate($('learn-list'),i=>!!(prog[i]&&prog[i].done));
 }
 
 // ---------- «Разбор»: своя задача, решение по шагам ----------
@@ -2229,7 +2236,7 @@ function startWalk(b){
 function walkGo(k,animate){
   const n=walk.solvable?walk.acts.length:0;
   walk.k=walk.solvable?Math.max(0,Math.min(n,k)):-1;
-  st=newState(walk.solid,walk.given);
+  st=newState(walk.solid,walk.given);st.borrowed=true;
   if(walk.fitRad==null){const t=newState(walk.solid,walk.given);(walk.acts||[]).forEach(a=>runWalkAct(t,a));walk.fitRad=Math.max(...t.points.map(q=>len(sub(q.p,t.solid.center))));}
   st.fitRad=walk.fitRad;
   sel=null;undo=[];expected=null;revealed=false;hover=null;hoverCross=null;
@@ -3217,7 +3224,7 @@ function showView(v){
   // a lesson takes the whole screen: no header, no tabs — only the drawing, the step and a way out
   document.body.classList.toggle('focus',v==='train'&&!!lesson);
   document.body.classList.toggle('in-train',v==='train');
-  setTopH();
+  if(v==='train')setTopH(); // высота шапки нужна только чертежу
   if(v!=='train')document.body.classList.remove('try-mode','demo-mode'); // меню прячет только вступление
   if(v==='learn')renderLearn();
   window.scrollTo(0,0);
@@ -3277,7 +3284,7 @@ function goPractice(){
   $('lcard').hidden=true;
   const wasLesson=!!lesson||!!walk||!!ownTask||!!hwRun||!!sbx||sbxStale;if(sbx)sbxLeave();hwOff();lesson=null;walk=null;ownTask=null;
   history.replaceState(null,'',location.pathname+location.search+'#practice'); // практика со своим адресом: пустой адрес теперь всегда главная
-  if(wasLesson||!st)newTask();
+  if(wasLesson||!st||st.borrowed)newTask();
   showView('train');renderAll();
 }
 function route(){
@@ -3316,8 +3323,7 @@ window.addEventListener('resize',draw);
 new ResizeObserver(draw).observe(cv);
 window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',themeChanged);
 new MutationObserver(themeChanged).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
-if(document.fonts)document.fonts.ready.then(draw);
-newTask();
+{const f=()=>{labelW.clear();draw();};if(document.fonts){document.fonts.ready.then(f);document.fonts.addEventListener&&document.fonts.addEventListener('loadingdone',f);}}
 // first visit: open the course; later visits keep whatever the link says
 if(!location.hash)history.replaceState(null,'','#learn'); // sechenia.ru без адреса раздела — всегда главная (раньше открывалась практика)
 // a link with a teacher's task opens the task at once: the welcome and the questions wait for a usual visit
@@ -3326,6 +3332,8 @@ const firstVisit=!hwLink&&!lessonsDone().length&&store.get('sech-visited','')!==
 if(!hwLink)store.set('sech-visited','1');
 document.querySelectorAll('[data-arrow]').forEach(b=>b.insertAdjacentHTML('beforeend',ICON_ARROW));
 route();
+// задача практики нужна не на главной: готовим её, когда страница уже показана
+if(!st)(window.requestIdleCallback||(f=>setTimeout(f,400)))(()=>{if(!st)newTask();},{timeout:1500});
 // the demo of the welcome screen: the real walkthrough of a short task, driven by the scroll
 window.SECH_DATA={STAGES,ALBUM};
 window.SECH_HOME=()=>{document.body.classList.remove('try-mode','demo-mode');goLearn();scrollTo(0,0);};

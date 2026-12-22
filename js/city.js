@@ -54,12 +54,15 @@ const CITY=(()=>{
     const cv=document.createElement('canvas');cv.className='city-cv';host.appendChild(cv);
     const ctx=cv.getContext('2d');
     const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let st={built:[],cur:-1,curFrac:0,grow:-1,growAt:0},boxes=[],toys=[],gust={at:-1e9,dir:1},wave=-1e9,lit={},spin=[0,0,0,0,0,0,0],raf=0,t0=performance.now(),visible=true,lastBg='';
+    let st={built:[],cur:-1,curFrac:0,grow:-1,growAt:0},boxes=[],toys=[],gust={at:-1e9,dir:1},wave=-1e9,lit={},spin=[0,0,0,0,0,0,0],raf=0,t0=performance.now(),visible=true,onScreen=true,lastAt=0,cw=0,ch=0,lastBg='';
     const N=SHAPES.length;
     function set(o){st={...st,...o};}
-    function size(){const d=Math.min(2,devicePixelRatio||1),W=cv.clientWidth,H=cv.clientHeight;if(cv.width!==Math.round(W*d)){cv.width=Math.round(W*d);cv.height=Math.round(H*d);}return {W,H,d};}
+    function size(){const d=Math.min(2,devicePixelRatio||1);if(!cw){cw=cv.clientWidth;ch=cv.clientHeight;}const W=cw,H=ch;if(cv.width!==Math.round(W*d)||cv.height!==Math.round(H*d)){cv.width=Math.round(W*d);cv.height=Math.round(H*d);}return {W,H,d};}
     function draw(now){
-      raf=0;const {W,H,d}=size();if(!W)return;
+      raf=0;
+      // снег и огоньки плавны и при 30 кадрах в секунду — вдвое меньше работы для телефона; рост дома — на полной скорости
+      if(st.grow<0&&now-lastAt<28&&now>=lastAt){raf=requestAnimationFrame(draw);return;}lastAt=now;
+      const {W,H,d}=size();if(!W)return;
       const t=(now-t0)/1000,h=hourNow(),sky=skyAt(h);let [c0,c1,c2]=sky.c,nt=sky.night;
       // a winter day is short: it is dark from about five, and the town lights up early
       if(FEST==='warm')nt=h>=17.3||h<7.6?1:h>=15.8?(h-15.8)/1.5:h<9?1-(h-7.6)/1.4:0;
@@ -344,9 +347,9 @@ const CITY=(()=>{
       if(FEST==='warm'&&treeBox&&px>=treeBox.x0&&px<=treeBox.x1&&py>=treeBox.y0&&py<=treeBox.y1){treeTap=performance.now();kick();return;}
       const b=boxes.find(b=>px>=b.x0&&px<=b.x1&&py>=b.y0&&py<=b.y1);if(b&&opt.onTap){opt.onTap(b.i);return;}
       if(FEST==='warm'){gust={at:performance.now(),dir:px<r.width/2?1:-1};kick();}});
-    new ResizeObserver(kick).observe(cv);
-    if('IntersectionObserver' in window)new IntersectionObserver(es=>{visible=es[0].isIntersecting;if(visible)kick();}).observe(cv);
-    document.addEventListener('visibilitychange',()=>{visible=!document.hidden;if(visible)kick();});
+    new ResizeObserver(()=>{cw=0;kick();}).observe(cv);
+    if('IntersectionObserver' in window)new IntersectionObserver(es=>{onScreen=es[es.length-1].isIntersecting;visible=onScreen&&!document.hidden;if(visible)kick();}).observe(cv);
+    document.addEventListener('visibilitychange',()=>{visible=onScreen&&!document.hidden;if(visible)kick();});
     // with motion off the sky still follows the clock
     setInterval(kick,60000);
     return {update(o){if(o.goalMet&&!st.goalMet&&FEST==='warm')wave=performance.now()+600;set(o);kick();},grow(i){st.grow=i;st.growAt=performance.now();kick();}};
@@ -361,12 +364,12 @@ const CITY=(()=>{
     const c=document.createElement('canvas');c.className='site-snow';c.setAttribute('aria-hidden','true');document.body.appendChild(c);
     const x=c.getContext('2d'),red=matchMedia('(prefers-reduced-motion: reduce)').matches;let W=0,H=0;
     const fit=()=>{const d=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;c.width=W*d;c.height=H*d;x.setTransform(d,0,0,d,0,0);};fit();addEventListener('resize',fit);
-    const t0=performance.now();
-    const fr=now=>{const t=(now-t0)/1000;x.clearRect(0,0,W,H);const dk=getComputedStyle(document.documentElement).colorScheme==='dark';
+    const t0=performance.now();let fr0=0;const next=()=>{if(!fr0)fr0=requestAnimationFrame(fr);};
+    const fr=now=>{fr0=0;const t=(now-t0)/1000;x.clearRect(0,0,W,H);const dk=getComputedStyle(document.documentElement).colorScheme==='dark';
       for(let i=0;i<26;i++){const far=i%3===0,sp=(far?7:14)+rnd(i,2)*9,px=(rnd(i,1)*W+Math.sin(t*.45+i)*14+W)%W,py=(rnd(i,3)*H+t*sp)%H,r=far?1.1:1.8+rnd(i,4)*1.5;
         x.globalAlpha=far?.45:.8;x.fillStyle=dk?'#ffffff':'#c3d1e8';x.beginPath();x.arc(px,py,r,0,7);x.fill();}
-      x.globalAlpha=1;if(!red&&!document.hidden)requestAnimationFrame(fr);};
-    requestAnimationFrame(fr);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!red)requestAnimationFrame(fr);});
+      x.globalAlpha=1;if(!red&&!document.hidden)next();};
+    next();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!red)next();});
   }
   // «До Нового года N дней» / «С Новым годом!» for the home screen, or '' outside the season
   function seasonLine(){if(!festive())return '';const d=new Date();if(d.getMonth()===0)return 'С Новым годом!';
