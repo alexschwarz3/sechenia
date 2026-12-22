@@ -363,7 +363,7 @@ function renderGuess(){
   if(!(guess&&guess.ask&&!solved&&!lesson&&!walk)){if(ch.classList.contains('guess')){ch.classList.remove('guess');ch.hidden=true;ch.innerHTML='';}return;}
   ch.hidden=false;ch.classList.add('guess');
   if(ch.querySelector('[data-guess]'))return;
-  ch.innerHTML=`<p class="guess-q"><b>Угадай форму</b>Сколько сторон будет у сечения? Ответ проверим, когда построишь.</p>`
+  ch.innerHTML=`<p class="guess-q"><b>Сколько сторон будет у сечения?</b>Угадай, а потом построй и проверь.</p>`
     +[3,4,5,6].map(n=>`<button class="choice-btn guess-n" data-guess="${n}"><b>${n}</b><small>${sidesWord(n)}</small></button>`).join('')
     +`<button class="linkbtn guess-skip" data-guess="0">Не угадывать</button>`;
   ch.querySelectorAll('[data-guess]').forEach(b=>b.onclick=()=>pickGuess(+b.dataset.guess));
@@ -575,7 +575,7 @@ function flash(){}
 let gfCache={e:null,fi:-1};
 function guideFace(){
   const x=lesson&&curStep();
-  const on=st&&expected&&expected.hl&&!solved&&expected.type!=='done'&&(lesson?!!(x&&x.type==='solve'&&!x.free):mode==='guide');
+  const on=st&&expected&&expected.hl&&!solved&&!(guess&&guess.ask)&&expected.type!=='done'&&(lesson?!!(x&&x.type==='solve'&&!x.free):mode==='guide');
   if(!on)return -1;
   if(gfCache.e===expected)return gfCache.fi;
   const S=st.solid,hl=expected.hl,pts=hl.points.map(i=>st.points[i].p),lns=hl.lines.map(i=>st.lines[i]);
@@ -688,7 +688,7 @@ function onTap(hit,x,y,touch){
   lastTap={x,y,t:performance.now()};
   hover=null;hoverCross=null;
   if(walk)return; // a walkthrough is watched, not built
-  if(guess&&guess.ask&&!lesson){setFeedback('','Сначала ответь на вопрос внизу — или нажми «Не угадывать».');return renderAll();}
+  if(guess&&guess.ask&&!lesson){setFeedback('','Сначала ответь на вопрос — или нажми «Не угадывать».');return renderAll();}
   // in a lesson, steps without construction do not build anything on the drawing
   const ls=curStep();
   if(lesson&&(lesson.finished||lesson.pending||(ls&&['choice','theory','look','rotate','number'].includes(ls.type)))){
@@ -780,7 +780,7 @@ function renderPanel(){
     :guide?(expected?expected.goal:'Попробуй вспомогательную прямую или посмотри ответ'):'Построй сечение '+planePhrase(st.given);
   // with nothing to report, the space says how to do the current step
   const TIP={line:'Нажми одну точку, потом другую.',cross:'Нажми туда, где линии пересекаются.',ext:'Нажми на нужное ребро.',par:'Нажми точку, потом прямую, которой новая будет параллельна.'};
-  const tip=guess&&guess.ask&&!solved?'Сначала угадай форму — ответ внизу.':!fb.text&&!solved&&guide&&expected&&TIP[expected.type];
+  const tip=guess&&guess.ask&&!solved?'Сначала угадай форму.':!fb.text&&!solved&&guide&&expected&&TIP[expected.type];
   const f=$('goal-fb');f.className='goal-fb'+(tip?' tip':fb.kind?' '+fb.kind:'');f.innerHTML=mt(tip||fb.text);
   $('btn-hint').hidden=$('btn-undo').hidden=solved;$('btn-next').hidden=!solved;$('btn-justify').hidden=!solved||revealed||typeof JUSTIFY==='undefined';$('btn-next').classList.toggle('go',solved);if(solved)$('btn-next').textContent='Продолжить';$('btn-cut').hidden=!solved||!MOTION;
   $('btn-share').hidden=!solved||revealed||!!hwRun;$('btn-guess').hidden=solved||!!guess||stepsDone>0||!guessable();

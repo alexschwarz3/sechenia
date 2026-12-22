@@ -2397,3 +2397,16 @@ a.logo:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
 /* цена запуска на экране оплаты: старая цена зачёркнута, строка-пометка над тарифами */
 .pay-plan .pay-price s{font-size:15px;font-weight:500;color:var(--muted);margin-left:4px;text-decoration-thickness:1.5px}
 .pay-launch{margin:0 0 8px;font-size:13px;font-weight:600;color:var(--accent);text-align:center}
+
+/* v226: пока спрашиваем «сколько сторон», на экране один вопрос — одной карточкой; цель шага и кнопки появятся после ответа */
+.sheet:has(>#goal-choices.guess:not([hidden]))>.goalbar{display:none!important}
+#goal-choices.guess:not([hidden]){margin:0 8px 8px!important;padding:16px 14px 6px!important;border:0!important;border-radius:22px!important;background:var(--panel)!important;box-shadow:0 8px 30px rgba(0,0,0,.08)}
+#goal-choices.guess .guess-q{margin:0 0 6px;font-size:14px}
+#goal-choices.guess .guess-q b{font-size:18px;line-height:1.25;margin-bottom:3px}
+#goal-choices.guess .guess-skip{min-height:44px;margin:0;display:inline-flex;align-items:center;padding:0 16px}
+/* на компьютере вопрос стоит сверху, там же, где потом появится цель шага; на телефоне боком — правой колонкой, как задание */
+@media (min-width:761px){#goal-choices.guess:not([hidden]){position:static!important;flex:none;margin:12px 12px 0!important;padding:14px 16px 4px!important}}
+@media (orientation:landscape) and (max-height:500px){
+  html body.in-train:not(.x) .sheet>#goal-choices.guess:not([hidden]){position:static!important;order:2;flex:none!important;width:300px!important;height:100%!important;box-sizing:border-box;margin:0!important;padding:12px 14px!important;border-radius:0!important;
+    grid-template-columns:1fr 1fr;align-content:center;box-shadow:-1px 0 0 var(--border)!important;overflow:auto}
+}
