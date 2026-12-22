@@ -224,25 +224,25 @@ function onSurface(st,p){
 const pname=(st,i)=>fmt(st.points[i].name);
 
 function addLine(st,i,j){
-  if(i===j) return {ok:false,msg:'Выбери две разные точки.'};
+  if(i===j) return {ok:false,dup:true,msg:'Выбери две разные точки.'};
   const P=st.points[i].p,Q=st.points[j].p;
   const k=findLine(st,P,Q);
-  if(k>=0) return {ok:false,msg:`Через ${pname(st,i)} и ${pname(st,j)} уже проходит прямая ${lname(st.lines[k])}.`};
+  if(k>=0) return {ok:false,dup:true,msg:`Через ${pname(st,i)} и ${pname(st,j)} уже проходит прямая ${lname(st.lines[k])}.`};
   st.lines.push({kind:'user',name:st.points[i].name+st.points[j].name,p:P,d:norm(sub(Q,P))});
   st.log.push(`Прямая ${pname(st,i)}${pname(st,j)}`);
   return {ok:true,msg:`Проведена прямая ${pname(st,i)}${pname(st,j)}.`};
 }
 const FAR=30;
 function addCross(st,a,b){
-  if(a===b) return {ok:false,msg:'Выбери две разные прямые.'};
+  if(a===b) return {ok:false,dup:true,msg:'Выбери две разные прямые.'};
   const l1=st.lines[a],l2=st.lines[b],r=lineInter(l1,l2);
   const nm=`${lname(l1)} и ${lname(l2)}`;
-  if(r.type==='same') return {ok:false,msg:`${nm} — это одна и та же прямая.`};
+  if(r.type==='same') return {ok:false,dup:true,msg:`${nm} — это одна и та же прямая.`};
   if(r.type==='parallel') return {ok:false,msg:`Прямые ${nm} параллельны: точки пересечения нет.`};
   if(r.type==='skew') return {ok:false,msg:`Прямые ${nm} скрещиваются: они не лежат в одной плоскости. На рисунке они пересекаются, а в пространстве нет.`};
-  if(len(r.p)>FAR) return {ok:false,msg:`Прямые ${nm} пересекаются очень далеко от чертежа — так строить неудобно. Поищи другой путь.`};
+  if(len(r.p)>FAR) return {ok:false,dup:true,msg:`Прямые ${nm} пересекаются очень далеко от чертежа — так строить неудобно. Поищи другой путь.`};
   const ex=findPoint(st,r.p);
-  if(ex>=0) return {ok:false,msg:`Это точка ${pname(st,ex)}, она уже есть.`};
+  if(ex>=0) return {ok:false,dup:true,msg:`Это точка ${pname(st,ex)}, она уже есть.`};
   const name=nextName(st);
   st.points.push({name,p:r.p,kind:'built'});
   for(const l of [l1,l2]) if(l.kind==='edge'){const t=dot(sub(r.p,l.p),l.d);if((t<-EPS||t>l.L+EPS)&&!st.ext.includes(l.edge))st.ext.push(l.edge);}
@@ -251,9 +251,9 @@ function addCross(st,a,b){
 }
 function addPar(st,i,li){
   const P=st.points[i].p,l=st.lines[li];
-  if(onLine(l,P)) return {ok:false,msg:`Точка ${pname(st,i)} уже лежит на прямой ${lname(l)}.`};
+  if(onLine(l,P)) return {ok:false,dup:true,msg:`Точка ${pname(st,i)} уже лежит на прямой ${lname(l)}.`};
   const k=findLine(st,P,add(P,l.d));
-  if(k>=0) return {ok:false,msg:`Такая прямая уже есть: ${lname(st.lines[k])}.`};
+  if(k>=0) return {ok:false,dup:true,msg:`Такая прямая уже есть: ${lname(st.lines[k])}.`};
   const name='abcdefghkmn'[st.parIdx++%11];
   st.lines.push({kind:'par',name,p:P,d:l.d});
   st.log.push(`${name} ∋ ${pname(st,i)}, ${name} ∥ ${lname(l)}`);
@@ -470,7 +470,7 @@ function innerStep(st,c){
 function extendEdge(st,li){
   const l=st.lines[li];
   if(!l||l.kind!=='edge') return {ok:false,msg:'Продлевать нужно рёбра. Построенные прямые и так бесконечные.'};
-  if(st.ext.includes(l.edge)) return {ok:false,msg:`Ребро ${lname(l)} уже продлено.`};
+  if(st.ext.includes(l.edge)) return {ok:false,dup:true,msg:`Ребро ${lname(l)} уже продлено.`};
   st.ext.push(l.edge);
   st.log.push(`Продлено ребро ${lname(l)}`);
   return {ok:true,msg:`Ребро ${lname(l)} продлено.`};
@@ -607,6 +607,24 @@ function remainingSteps(st){
 }
 const isSolved=st=>st.truth.every(t=>findPoint(st,t)>=0);
 const sharedPlanes=(st,P,Q)=>st.solid.faces.filter(f=>inFacePlane(f,P)&&inFacePlane(f,Q));
+// Оценка верного построения (snap — сколько точек и прямых было до него). Любое верное построение — не ошибка:
+// good — оно лежит в плоскости сечения или прямо ведёт к её точке; остальное — вспомогательное, просто пояснение.
+function judgeBuild(st,snap){
+  const inPl=l=>onPlane(st,l.p)&&onPlane(st,add(l.p,l.d));
+  const newP=st.points.slice(snap.np),newL=st.lines.slice(snap.nl);
+  const ext=st.ext.filter(e=>!snap.ext.includes(e)).map(e=>st.lines.find(l=>l.kind==='edge'&&l.edge===e));
+  if(newP.some(q=>onPlane(st,q.p)))return {good:true,note:''};
+  const own=newL.find(inPl);
+  if(own)return {good:true,note:sharedPlanes(st,own.p,add(own.p,own.d)).length?'':' Это вспомогательная прямая: она лежит в плоскости сечения, но проходит внутри фигуры — её можно пересекать с другими прямыми.'};
+  if(newP.length)return {good:false,note:' Это вспомогательная точка: в плоскости сечения она не лежит, но через неё можно найти нужную.'};
+  const sec=st.lines.slice(0,snap.nl).filter(inPl);
+  for(const l of [...newL,...ext]){
+    const q=sec.find(q=>{const r=lineInter(l,q);return r.type==='point'&&len(r.p)<=FAR;});
+    if(q)return {good:true,note:` ${l.kind==='edge'?'Ребро':'Прямая'} ${lname(l)} лежит в одной плоскости с прямой ${lname(q)} — их можно пересечь.`};
+  }
+  if(newL.length)return {good:false,note:' Это вспомогательная прямая: в плоскости сечения она не лежит. Её можно пересекать с прямыми, которые лежат с ней в одной плоскости.'};
+  return {good:false,note:' Пересечь его пока не с чем: пригодится прямая сечения в той же плоскости.'};
+}
 const POLY_NAMES=['','','','треугольник','четырёхугольник','пятиугольник','шестиугольник','семиугольник','восьмиугольник'];
 const sectionName=st=>{
   const n=st.truth.map(t=>{const i=findPoint(st,t);return i>=0?fmt(st.points[i].name):'?';});
@@ -614,4 +632,4 @@ const sectionName=st=>{
   const g=st.given.filter(x=>!isSpec(x)).map(x=>fmt(x.name)),k=n.findIndex(x=>x===g[0]);
   return (k>0?[...n.slice(k),...n.slice(0,k)]:n).join('');
 };
-if(typeof module!=='undefined')module.exports={cleanSection,checkSelection,sectionValue,isSpec,planePhrase,SOLID_NAMES,cloneState,insideFace,add,fmt,symmetries,relabeledSolid,buildSolid,faceGiven,givenOf,makeSkillTask,edgeGiven,extendEdge,SOLIDS,SOLID_DEFS,PRESETS,newState,nextAction,runAction,makeTask,solveProfile,levelOf,remainingSteps,isSolved,addLine,addCross,addPar,findPoint,findLine,lineInter,sectionName};
+if(typeof module!=='undefined')module.exports={judgeBuild,innerProjection,cleanSection,checkSelection,sectionValue,isSpec,planePhrase,SOLID_NAMES,cloneState,insideFace,add,fmt,symmetries,relabeledSolid,buildSolid,faceGiven,givenOf,makeSkillTask,edgeGiven,extendEdge,SOLIDS,SOLID_DEFS,PRESETS,newState,nextAction,runAction,makeTask,solveProfile,levelOf,remainingSteps,isSolved,addLine,addCross,addPar,findPoint,findLine,lineInter,sectionName};

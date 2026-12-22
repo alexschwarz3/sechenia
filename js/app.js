@@ -100,7 +100,6 @@ const helpersOn=()=>!(lesson&&lesson.placement);
 let sbx=null,sbxStale=false,sbDrag=null,sbProj=null,sbVis=null,sbRaf=0,sbPend=null;
 let lesson=null; // {i, def, step, finished, placement?, review?, results?, secDone, tried}
 let stepHelp=false; // the student used a hint or "do it for me" on the current step
-const strict=()=>!!lesson||mode==='guide';
 const DAY=864e5;
 // progress: {lessonIndex: {done, tested, box, due}} — box/due drive spaced review (REVIEW_DAYS)
 // progress is stored by lesson title, so lessons can be added and reordered; the old format was by position
@@ -602,27 +601,14 @@ function build(fn,byMe){
   if(typeof SECH_PAY!=='undefined'&&st&&!st.paidSeen&&!lesson&&!walk&&!ownTask&&!hwRun&&!sbx&&!redoRun&&dailyOn!==dayKey()){if(!SECH_PAY.task())return false;st.paidSeen=1;}
   const snap=snapshot(),before=expected;
   const res=fn();
-  if(!res.ok){setFeedback('err',res.msg);renderAll();return false;}
+  if(!res.ok){setFeedback(res.dup?'':'err',res.msg);renderAll();return false;}
   undo.push(snap);hintHL=null;hover=null;hoverCross=null;
   {const now=performance.now();st.points.slice(snap.np).forEach(q=>q.born=now);st.lines.slice(snap.nl).forEach(l=>l.born=now);
    st.ext.filter(e=>!snap.ext.includes(e)).forEach(e=>extBorn[e]=now);}
-  const newPts=st.points.slice(snap.np),newLines=st.lines.slice(snap.nl);
-  const useful=newPts.some(q=>onPlane(st,q.p))||newLines.some(l=>onPlane(st,l.p)&&onPlane(st,add(l.p,l.d)));
+  const newPts=st.points.slice(snap.np),newLines=st.lines.slice(snap.nl),j=judgeBuild(st,snap);
   if(byMe){stepsDone++;setFeedback('ok','Сделано за тебя. '+res.msg);}
-  else if(targetMet(before)){stepsDone++;setFeedback('ok','Верно! '+res.msg);}
-  else if(useful){stepsDone++;
-    const inner=newLines.find(l=>l.kind==='user'&&onPlane(st,l.p)&&onPlane(st,add(l.p,l.d))&&!sharedPlanes(st,l.p,add(l.p,l.d)).length&&!sharedPlanes(st,add(l.p,mul(l.d,0.37)),add(l.p,mul(l.d,0.61))).length);
-    setFeedback('ok','Верно! '+res.msg+(inner?' Это вспомогательная прямая: она лежит в плоскости сечения, но проходит внутри фигуры — её можно пересекать с другими прямыми.':''));}
-  else{
-    // построение вне плоскости сечения тоже бывает нужным: прямая, которая пересекает прямую сечения, или продлённое ребро в одной плоскости с ней
-    const secL=st.lines.slice(0,snap.nl).filter(l=>onPlane(st,l.p)&&onPlane(st,add(l.p,l.d)));
-    const meet=l=>secL.find(q=>{const r=lineInter(l,q);return r.type==='point'&&len(r.p)<=30;});
-    const extL=st.ext.filter(e=>!snap.ext.includes(e)).map(e=>st.lines.find(l=>l.kind==='edge'&&l.edge===e)).filter(Boolean);
-    const hit=[...newLines,...extL].map(l=>[l,meet(l)]).find(x=>x[1]);
-    if(hit){stepsDone++;setFeedback('ok','Верно! '+res.msg+` ${hit[0].kind==='edge'?'Ребро':'Прямая'} ${lname(hit[0])} лежит в одной плоскости с прямой ${lname(hit[1])} — их можно пересечь.`);}
-    else if(extL.length)setFeedback(strict()?'warn':'',res.msg+(strict()?' Пересечь его пока не с чем: продлевать стоит ребро, которое лежит в одной плоскости с уже построенной прямой сечения.':''));
-    else setFeedback('warn',res.msg+' Это вспомогательное построение: оно не лежит в плоскости сечения. Пригодится, если пересечь его с прямой сечения из той же плоскости.');
-  }
+  else if(j.good||targetMet(before)){stepsDone++;setFeedback('ok','Верно! '+res.msg+(targetMet(before)?'':j.note));}
+  else setFeedback('',res.msg+j.note); // вспомогательное построение — не ошибка
   const wasSolved=solved;
   if(newLines.length)sfx('line');else if(newPts.length)sfx('tick');
   recompute();
@@ -656,7 +642,7 @@ function doUndo(){
 // where two drawn lines cross on the screen (whether or not they meet in space)
 // skew: шаг «где рёбра только кажутся пересекающимися» — тогда нужны как раз такие пары рёбер
 function crossingAt(x,y,radius,skew){
-  let best=null,bd=radius,want=null;
+  let best=null,bd=radius,want=null,real=null;
   const ex=guideOn()&&expected.type==='cross'?expected.args:null;
   for(let a=0;a<screenLines.length;a++)for(let b=a+1;b<screenLines.length;b++){
     const p=screenLines[a],q=screenLines[b];
@@ -670,10 +656,13 @@ function crossingAt(x,y,radius,skew){
     const cx=p.a[0]+r[0]*t,cy=p.a[1]+r[1]*t,d=Math.hypot(cx-x,cy-y);
     // crossings that sit on an existing point are just that point
     if(d<bd&&!screenPts.some(s=>Math.hypot(s.x-cx,s.y-cy)<6)){bd=d;best={pair:[p.i,q.i],x:cx,y:cy,d};}
+    if(!fake&&d<radius&&(!real||d<real.d)&&!screenPts.some(s=>Math.hypot(s.x-cx,s.y-cy)<6))real={pair:[p.i,q.i],x:cx,y:cy,d};
     // «по шагам»: the crossing the hint rings wins a near tie with a crossing next to it
     if(ex&&d<radius&&((ex[0]===p.i&&ex[1]===q.i)||(ex[0]===q.i&&ex[1]===p.i)))want={pair:[p.i,q.i],x:cx,y:cy,d};
   }
   if(want&&best&&want.d<=best.d+8)return want;
+  // рядом два пересечения, одно только кажущееся: ученик почти наверняка целился в настоящее
+  if(!skew&&real&&best&&real.d<=best.d+7)return real;
   return best;
 }
 function tapCrossing(cr){
