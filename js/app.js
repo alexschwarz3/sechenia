@@ -211,7 +211,17 @@ function showToast(m){
 function seeded(str){let h=1779033703^str.length;for(let i=0;i<str.length;i++){h=Math.imul(h^str.charCodeAt(i),3432918353);h=h<<13|h>>>19;}
   return ()=>{h=Math.imul(h^h>>>16,2246822507);h=Math.imul(h^h>>>13,3266489909);h^=h>>>16;return (h>>>0)/4294967296;};}
 const DAILY_SOLIDS=['cube','prism','pyr4','tetra'];
-function dailyTask(){const r=seeded('sech-'+dayKey()),key=DAILY_SOLIDS[Math.floor(r()*4)],lv0=1+Math.floor(r()*2),lv=store.get('sech-aim','')==='exam'?2:lv0;return {key,lv,given:makeTask(key,lv,r)};}
+// новичку задача дня посильная: до 4 шагов. Уровень на сегодня запоминаем, чтобы задача не сменилась посреди дня
+function dailyEasy(){
+  const k='sech-daily-easy',sv=store.get(k,'').split('|');if(sv[0]===dayKey())return sv[1]==='1';
+  const self=store.get('sech-self',''),n=lessonsDone().length,easy=self==='new'?n<17&&solvedCount<15:!self&&n<3&&solvedCount<5;
+  if(store.get('sech-onb','')==='1')store.set(k,dayKey()+'|'+(easy?1:0));return easy; // пока идёт знакомство, ответ ещё может поменяться
+}
+function dailyTask(){
+  const r=seeded('sech-'+dayKey()),key=DAILY_SOLIDS[Math.floor(r()*4)],lv0=1+Math.floor(r()*2);
+  if(dailyEasy())for(let t=0;t<30;t++){const given=makeTask(key,0,r),s=given&&newState(SOLIDS[key],given),n=s?remainingSteps(s):-1;if(n>0&&n<=4)return {key,lv:0,given};}
+  const lv=store.get('sech-aim','')==='exam'?2:lv0;return {key,lv,given:makeTask(key,lv,r)};
+}
 let dailyOn=null;
 
 // ---------- отклик: короткая вибрация на верный шаг, двойная — на ошибку ----------
@@ -2047,7 +2057,7 @@ function renderLearn(){
   // quick entries
   $('tile-photo').onclick=()=>{location.hash='solve';};
   const dd=store.get('sech-daily-done','')===dayKey(),dt=dailyTask();
-  $('daily-sub').textContent=dd?'Решена. Новая — завтра':`${SOLID_NAMES[dt.key]}, ${dt.lv>1?'посложнее':'средняя'}`;
+  $('daily-sub').textContent=dd?'Решена. Новая — завтра':`${SOLID_NAMES[dt.key]}, ${dt.lv>1?'посложнее':dt.lv?'средняя':'для разминки'}`;
   $('tile-daily').classList.toggle('is-done',dd);
   $('tile-daily').onclick=startDaily;
   // the goal: ring, text, week
@@ -3316,11 +3326,12 @@ const firstVisit=!hwLink&&!lessonsDone().length&&store.get('sech-visited','')!==
 if(!hwLink)store.set('sech-visited','1');
 document.querySelectorAll('[data-arrow]').forEach(b=>b.insertAdjacentHTML('beforeend',ICON_ARROW));
 route();
-// the demo of the welcome screen: the real walkthrough of a task by the trace method, driven by the scroll
+// the demo of the welcome screen: the real walkthrough of a short task, driven by the scroll
 window.SECH_DATA={STAGES,ALBUM};
 window.SECH_HOME=()=>{document.body.classList.remove('try-mode','demo-mode');goLearn();scrollTo(0,0);};
 window.SECH_DEMO={start(){form.solid='cube';form.labels=solidDefLabels('cube');form.kind=null;
-    form.points=[{name:'K',kind:'edge',a:'A',b:'A1',p:1,q:1},{name:'L',kind:'edge',a:'B',b:'C',p:1,q:2},{name:'M',kind:'edge',a:'C1',b:'D1',p:1,q:1}];
+    // короткий пример: соединить точки, провести параллельную, отметить вершину — главное за 4 шага
+    form.points=[{name:'K',kind:'edge',a:'A',b:'A1',p:1,q:1},{name:'L',kind:'edge',a:'B',b:'B1',p:1,q:2},{name:'M',kind:'edge',a:'C',b:'C1',p:2,q:1}];
     const b=buildTask({solid:form.solid,labels:form.labels,points:form.points});if(b.error)return 0;b.title='Куб ABCDA1B1C1D1';
     document.body.classList.add('try-mode','demo-mode');startWalk(b);return walk&&walk.solvable?walk.acts.length:0;},
   go(k){if(walk&&walk.solvable&&k!==walk.k)walkGo(k,k>walk.k);},
