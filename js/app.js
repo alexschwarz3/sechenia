@@ -14,8 +14,8 @@ let solidKey=store.get('sech-solid','cube'),level=+store.get('sech-level','1'),p
 let mode=store.get('sech-mode','guide');
 let st=null,sel=null,undo=[],stepsDone=0,totalSteps=0,expected=null,hintHL=null,solved=false,revealed=false;
 let yaw=VIEW0.yaw,pitch=VIEW0.pitch,zoom=1,hover=null,mouse=null,panX=0,panY=0,panO=[0,0];
-// Motion: the drawing chases the finger (tYaw/tPitch) a little behind, keeps turning after a flick
-// and slows down; while held it steps back a bit («lifted») and settles when let go.
+// Motion: while held, the drawing sticks to the finger; after a flick it keeps turning and slows down.
+// Everything is counted in milliseconds, not in frames: the same feel at 30, 60 and 120 frames a second.
 // morph: 0 = the textbook view at rest, 1 = a plain 3D view once the student turns the solid.
 let tYaw=yaw,tPitch=pitch,vYaw=0,vPitch=0,morph=0,morphT=0,lift=1,liftT=1,lastMv=null;
 const YO=-0.5,PO=0.36;
@@ -42,15 +42,24 @@ function bestView(S){
 function setView0(){Object.assign(VIEW0,restMorph()&&typeof st!=='undefined'&&st&&st.solid?bestView(st.solid):{yaw:0,pitch:0});cutCam=null;yaw=tYaw=VIEW0.yaw;pitch=tPitch=VIEW0.pitch;vYaw=vPitch=0;morph=morphT=restMorph();lift=liftT=1;panX=panY=0;cutStart=liftStart=-1e9;}
 // the camera of the cut moves along a smooth curve (slow start, slow stop) — no jerk when the cut begins
 let cutCam=null;
+let frameAt=0,frameDt=16.7; // сколько прошло с прошлого кадра
+const tickFrame=()=>{const n=performance.now(),d=n-frameAt;frameAt=n;frameDt=d>120?16.7:Math.min(50,Math.max(1,d));};
+const damp=k=>1-Math.pow(1-k,frameDt/16.7); // доля пути за этот кадр, если за кадр в 1/60 с проходим k
+const V_STOP=2e-5,V_MAX=0.012; // скорость докрутки, рад/мс
 function stepMotion(){
   if(cutCam&&MOTION){const u=(performance.now()-cutCam.t0)/cutCam.dur;
     if(u<1&&!(down&&down.moved)){const e=easeIO(u);yaw=cutCam.y0+(cutCam.y1-cutCam.y0)*e;pitch=cutCam.p0+(cutCam.p1-cutCam.p0)*e;morph=cutCam.m0+(cutCam.m1-cutCam.m0)*e;return true;}
     cutCam=null;}
-  if(!down||!down.moved){if(Math.abs(vYaw)+Math.abs(vPitch)>1e-4){tYaw+=vYaw;tPitch=Math.max(-1.3,Math.min(1.3,tPitch+vPitch));vYaw*=0.92;vPitch*=0.92;}else vYaw=vPitch=0;}
-  const tc=performance.now()-cutStart,k=MOTION?(tc>=0&&tc<CUT_END+800?0.05:0.28):1;let moving=false;
+  const held=down&&down.moved;
+  if(!held){
+    if(Math.abs(vYaw)+Math.abs(vPitch)>V_STOP){const f=Math.exp(-frameDt/260),w=260*(1-f); // путь за кадр при затухании exp(−t/260 мс)
+      yaw+=vYaw*w;tYaw+=vYaw*w;const np=Math.max(-1.3,Math.min(1.3,tPitch+vPitch*w));pitch+=np-tPitch;tPitch=np;vYaw*=f;vPitch*=f;}
+    else vYaw=vPitch=0;}
+  const tc=performance.now()-cutStart,k=MOTION?damp(tc>=0&&tc<CUT_END+800?0.05:0.28):1;let moving=false;
   const go=(v,t,e)=>{const d=t-v;if(Math.abs(d)>e){moving=true;return v+d*k;}return t;};
-  yaw=go(yaw,tYaw,1e-4);pitch=go(pitch,tPitch,1e-4);morph=go(morph,morphT,2e-3);lift=go(lift,liftT,1e-3);
-  return moving||Math.abs(vYaw)+Math.abs(vPitch)>1e-4;
+  if(held){yaw=tYaw;pitch=tPitch;}else{yaw=go(yaw,tYaw,1e-4);pitch=go(pitch,tPitch,1e-4);}
+  morph=go(morph,morphT,2e-3);lift=go(lift,liftT,1e-3);
+  return moving||Math.abs(vYaw)+Math.abs(vPitch)>V_STOP;
 }
 let screenLines=[],screenPts=[],hoverCross=null,screenCands=[],cands=[];
 let fitSc=null,fitCy=0,fitW=0,fitH=0,fitAnim=false,fitAx=0,fitAy=0;
@@ -952,6 +961,7 @@ let drawQueued=false;
 function draw(){if(drawQueued)return;drawQueued=true;requestAnimationFrame(()=>{drawQueued=false;drawNow();});}
 function drawNow(){
   if(!st)return;
+  tickFrame();
   const now0=performance.now(),mix=MOTION&&st.plane&&st.truth&&st.truth.length>=3?cutMix(now0):0;
   if(mix<=0||mix>=1){scenePass=mix>=1?2:0;drawScene();return;}
   // blend: the usual drawing fades out while the bare solid fades in (or back)
@@ -1019,15 +1029,17 @@ function drawScene(){
     x0=Math.min(x0,px);x1=Math.max(x1,px);y0=Math.min(y0,py);y1=Math.max(y1,py);}
   const ex=(x1-x0)/2,ey=(y1-y0)/2,axT=(x1+x0)/2,ayT=(y1+y0)/2;
   const lab=narrow?19:22; // room for the letters around the outermost points
-  const target=Math.max(4,Math.min((W/2-padX-lab)/ex,((H-padTop-padBot)/2-lab)/ey));
+  // при любом повороте фигура с буквами помещается по ширине: шире этого радиуса она не бывает
+  const wide=RM?Math.max(...Object.values(S.V).map(v=>Math.hypot(v[0]-S.center[0],v[2]-S.center[2]))):0;
+  const target=Math.max(4,Math.min((W/2-padX-lab)/ex,((H-padTop-padBot)/2-lab)/ey,wide?(W/2-lab-5)/wide:Infinity));
   // scale and vertical centre glide to their targets instead of jumping
   const cyT=padTop+(H-padTop-padBot)/2;
   if(fitSc===null||fitW!==W||fitH!==H){fitSc=target;fitCy=cyT;fitW=W;fitH=H;fitAx=axT;fitAy=ayT;}
   else{
-    let moving=false;
-    if(Math.abs(fitAx-axT)+Math.abs(fitAy-ayT)>0.004){fitAx+=(axT-fitAx)*0.15;fitAy+=(ayT-fitAy)*0.15;moving=true;}else{fitAx=axT;fitAy=ayT;}
-    if(Math.abs(fitSc-target)>0.3){fitSc+=(target-fitSc)*0.15;moving=true;}else fitSc=target;
-    if(Math.abs(fitCy-cyT)>0.5){fitCy+=(cyT-fitCy)*0.15;moving=true;}else fitCy=cyT;
+    let moving=false;const g=damp(0.15);
+    if(Math.abs(fitAx-axT)+Math.abs(fitAy-ayT)>0.004){fitAx+=(axT-fitAx)*g;fitAy+=(ayT-fitAy)*g;moving=true;}else{fitAx=axT;fitAy=ayT;}
+    if(Math.abs(fitSc-target)>0.3){fitSc+=(target-fitSc)*g;moving=true;}else fitSc=target;
+    if(Math.abs(fitCy-cyT)>0.5){fitCy+=(cyT-fitCy)*g;moving=true;}else fitCy=cyT;
     if(moving)draw();
   }
   const motionOn=scenePass===3?false:stepMotion();
@@ -1335,7 +1347,7 @@ function drawScene(){
     const tx=Math.cos(base+pick.o)*pick.r,ty=Math.sin(base+pick.o)*pick.r;
     const L=labels[i]=labels[i]||{dx:tx,dy:ty};
     L.o=pick.o;L.r=pick.r;
-    if(Math.hypot(tx-L.dx,ty-L.dy)>6){L.dx+=(tx-L.dx)*0.3;L.dy+=(ty-L.dy)*0.3;labMoving=true;}else{L.dx=tx;L.dy=ty;}
+    if(Math.hypot(tx-L.dx,ty-L.dy)>6){L.dx+=(tx-L.dx)*damp(0.3);L.dy+=(ty-L.dy)*damp(0.3);labMoving=true;}else{L.dx=tx;L.dy=ty;}
     const pos={x:s.x+L.dx,y:s.y+L.dy};
     placed.push(pos);
     const col=q.kind==='vertex'?C.ink:q.kind==='given'?C.given:C.built;
@@ -1392,11 +1404,13 @@ function setZoom(z){zoom=Math.max(0.4,Math.min(3.5,z));if(zoom<=1.001)panX=panY=
 // zoom so that the screen spot (cx,cy) stays where it is
 function zoomAt(z,cx,cy){const z1=Math.max(0.4,Math.min(3.5,z)),k=z1/zoom;panX=cx-panO[0]-(cx-panO[0]-panX)*k;panY=cy-panO[1]-(cy-panO[1]-panY)*k;setZoom(z1);}
 cv.addEventListener('pointerdown',e=>{
+  // первый палец: прошлые касания, которые система оборвала без «отпустил», забываем — иначе это примется за щипок
+  if(e.isPrimary){ptrs.clear();pinch=null;down=null;}
   cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.offsetX,y:e.offsetY});
   if(ptrs.size===2){const [a,b]=[...ptrs.values()];pinch={d0:ptrDist(),z0:zoom,c:[(a.x+b.x)/2,(a.y+b.y)/2]};down=null;vYaw=vPitch=0;return;}
   // a touch on a spinning solid only stops it
-  const spinning=Math.abs(vYaw)+Math.abs(vPitch)>0.004||Math.abs(tYaw-yaw)+Math.abs(tPitch-pitch)>0.02;
-  down={x:e.offsetX,y:e.offsetY,yaw:tYaw,pitch:tPitch,moved:false,touch:e.pointerType!=='mouse',stop:spinning};vYaw=vPitch=0;lastMv=null;
+  const spinning=Math.abs(vYaw)+Math.abs(vPitch)>2.4e-4||Math.abs(tYaw-yaw)+Math.abs(tPitch-pitch)>0.02;
+  down={x:e.offsetX,y:e.offsetY,yaw:tYaw,pitch:tPitch,moved:false,touch:e.pointerType!=='mouse',stop:spinning};vYaw=vPitch=0;lastMv=[];
 });
 cv.addEventListener('pointermove',e=>{
   if(ptrs.has(e.pointerId))ptrs.set(e.pointerId,{x:e.offsetX,y:e.offsetY});
@@ -1406,16 +1420,16 @@ cv.addEventListener('pointermove',e=>{
   mouse={x:e.offsetX,y:e.offsetY};
   if(down){
     // a finger shakes a little on every tap: up to 12 px it is still a tap; the turn starts from there, without a jump
-    if(!down.moved&&Math.hypot(e.offsetX-down.x,e.offsetY-down.y)>(down.touch?12:5)){down.moved=true;down.x=e.offsetX;down.y=e.offsetY;}
+    if(!down.moved&&Math.hypot(e.offsetX-down.x,e.offsetY-down.y)>(down.touch?12:5)){down.moved=true;down.x=e.offsetX;down.y=e.offsetY;tYaw=down.yaw=yaw;tPitch=down.pitch=pitch;cutCam=null;} // крутим с того положения, которое видно
     const dx=e.offsetX-down.x,dy=e.offsetY-down.y;
     // «как в тетради» фигура стоит на месте, как рисунок в учебнике; крутить можно только там, где урок просит «покрути»
     if(down.moved&&cfg.view==='book'&&!(lesson&&curStep()&&curStep().type==='rotate'))return;
     if(down.moved){
       const k=0.006*cfg.sens,ny=down.yaw+dx*k,np=Math.max(-1.3,Math.min(1.3,down.pitch+(cfg.invY?-1:1)*dy*k));
       const now=performance.now();
-      if(lastMv){const dt=Math.max(8,now-lastMv.t);vYaw=(ny-lastMv.y)/dt*16;vPitch=(np-lastMv.p)/dt*16;}
-      lastMv={t:now,y:ny,p:np};
-      tYaw=ny;tPitch=np;morphT=1;liftT=0.93;cv.style.cursor='grabbing';draw();
+      // помним последние 100 мс пути: по ним считается докрутка, один дрогнувший отсчёт её не портит
+      lastMv=(lastMv||[]).filter(m=>now-m.t<100);lastMv.push({t:now,y:ny,p:np});
+      tYaw=ny;tPitch=np;morphT=1;cv.style.cursor='grabbing';draw();
     }
     return;
   }
@@ -1433,10 +1447,17 @@ cv.addEventListener('pointerup',e=>{
   if(!down)return;cv.style.cursor='';
   if(!down.moved&&!down.stop)onTap(hitTest(down.x,down.y,down.touch),down.x,down.y,down.touch); // where the finger landed
   else if(Math.abs(tYaw-down.yaw)+Math.abs(tPitch-down.pitch)>0.5)lessonCheck('rotate');
-  if(down.moved){liftT=1;if(!lastMv||performance.now()-lastMv.t>90)vYaw=vPitch=0;draw();}
+  if(down.moved){flick();draw();}
   down=null;
 });
-cv.addEventListener('pointercancel',e=>{ptrs.delete(e.pointerId);down=null;liftT=1;if(ptrs.size<2)pinch=null;});
+// скорость в момент, когда палец отпустил; если перед этим он постоял — фигура остаётся на месте
+function flick(){
+  const a=(lastMv||[])[0],b=(lastMv||[])[(lastMv||[]).length-1],lim=v=>Math.max(-V_MAX,Math.min(V_MAX,v));vYaw=vPitch=0;
+  if(!a||a===b||performance.now()-b.t>60||b.t-a.t<12)return;
+  vYaw=lim((b.y-a.y)/(b.t-a.t));vPitch=lim((b.p-a.p)/(b.t-a.t));
+}
+const dropTouch=e=>{if(!ptrs.has(e.pointerId))return;ptrs.delete(e.pointerId);down=null;vYaw=vPitch=0;if(ptrs.size<2)pinch=null;draw();};
+cv.addEventListener('pointercancel',dropTouch);cv.addEventListener('lostpointercapture',dropTouch);
 cv.addEventListener('pointerleave',()=>{mouse=null;if(hover||hoverCross){hover=null;hoverCross=null;draw();}});
 cv.addEventListener('wheel',e=>{e.preventDefault();zoomAt(zoom*Math.exp(-e.deltaY*0.0015),e.offsetX,e.offsetY);},{passive:false});
 // some phone browsers still scroll the page under a canvas with touch-action:none, so block it explicitly
@@ -3113,6 +3134,7 @@ const sbxHit=(x,y,touch)=>{let best=-1,bd=touch?30:16;
   for(const p of screenPts){if(p.hid||st.points[p.i].kind!=='given')continue;const d=Math.hypot(p.x-x,p.y-y);if(d<bd){bd=d;best=p.i;}}return best;};
 cv.addEventListener('pointerdown',e=>{
   if(!sbx||!st)return;
+  if(e.isPrimary){ptrs.clear();if(sbDrag&&sbDrag.id!==e.pointerId)sbDrag=null;} // касания, которые система оборвала
   if(sbDrag){e.stopImmediatePropagation();return;}
   if(ptrs.size)return; // второй палец — масштаб, как обычно
   const i=sbxHit(e.offsetX,e.offsetY,e.pointerType!=='mouse');if(i<0)return; // мимо точки — вращение
