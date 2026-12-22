@@ -615,7 +615,7 @@ function judgeBuild(st,snap){
   const ext=st.ext.filter(e=>!snap.ext.includes(e)).map(e=>st.lines.find(l=>l.kind==='edge'&&l.edge===e));
   if(newP.some(q=>onPlane(st,q.p)))return {good:true,note:''};
   const own=newL.find(inPl);
-  if(own)return {good:true,note:sharedPlanes(st,own.p,add(own.p,own.d)).length?'':' Это вспомогательная прямая: она лежит в плоскости сечения, но проходит внутри фигуры — её можно пересекать с другими прямыми.'};
+  if(own){const inner=!sharedPlanes(st,own.p,add(own.p,own.d)).length;return {good:true,inner,note:inner?' Она лежит в плоскости сечения, но идёт внутри фигуры: стороной сечения не будет, а как вспомогательная пригодится — её можно пересекать с другими прямыми.':''};}
   if(newP.length)return {good:false,note:' Это вспомогательная точка: в плоскости сечения она не лежит, но через неё можно найти нужную.'};
   const sec=st.lines.slice(0,snap.nl).filter(inPl);
   for(const l of [...newL,...ext]){

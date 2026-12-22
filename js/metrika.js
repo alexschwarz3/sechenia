@@ -118,7 +118,8 @@
     const seo = (document.querySelector('script[src*="metrika.js"]').getAttribute('src') || '').startsWith('../');
     window.SECH_EV(/\/tarify\/?$/.test(location.pathname) ? 'tarify_open' : seo ? 'seo_open' : 'open');
     if (get() === 'yes') load();
-    else if (!get()) { setTimeout(showBanner, 1500); addEventListener('hashchange', () => setTimeout(() => { if (busy()) hideBanner(); else showBanner(); }, 300)); }
+    else if (!get()) { setTimeout(showBanner, 1500); const sync = () => setTimeout(() => { if (busy()) hideBanner(); else showBanner(); }, 300); addEventListener('hashchange', sync);
+      new MutationObserver(() => { if (ban && busy()) hideBanner(); else if (!ban && !busy()) sync(); }).observe(document.body, { attributes: true, attributeFilter: ['class'] }); }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();

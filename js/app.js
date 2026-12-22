@@ -618,7 +618,7 @@ function build(fn,byMe){
    st.ext.filter(e=>!snap.ext.includes(e)).forEach(e=>extBorn[e]=now);}
   const newPts=st.points.slice(snap.np),newLines=st.lines.slice(snap.nl),j=judgeBuild(st,snap);
   if(byMe){stepsDone++;setFeedback('ok','Сделано за тебя. '+res.msg);}
-  else if(j.good||targetMet(before)){stepsDone++;setFeedback('ok','Верно! '+res.msg+(targetMet(before)?'':j.note));}
+  else if(j.good||targetMet(before)){stepsDone++;if(j.inner&&!targetMet(before))setFeedback('',res.msg+j.note);else setFeedback('ok','Верно! '+res.msg+(targetMet(before)?'':j.note));}
   else setFeedback('',res.msg+j.note); // вспомогательное построение — не ошибка
   const wasSolved=solved;
   if(newLines.length)sfx('line');else if(newPts.length)sfx('tick');
@@ -1614,7 +1614,8 @@ function renderSettings(){
   document.querySelectorAll('[data-view-opt]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.viewOpt===cfg.view));
   $('set-reset-confirm').hidden=true;
 }
-$('btn-settings').onclick=e=>{e.stopPropagation();renderSettings();setPanel.hidden=!setPanel.hidden;$('btn-settings').setAttribute('aria-expanded',!setPanel.hidden);};
+addEventListener('hashchange',()=>{if(!setPanel.hidden){setPanel.hidden=true;$('btn-settings').setAttribute('aria-expanded','false');}}); // «назад» закрывает настройки
+$('btn-settings').onclick=e=>{e.stopPropagation();renderSettings();setPanel.hidden=!setPanel.hidden;setPanel.scrollTop=0;$('btn-settings').setAttribute('aria-expanded',!setPanel.hidden);};
 document.addEventListener('click',e=>{if(!setPanel.hidden&&!setPanel.contains(e.target)&&!$('btn-settings').contains(e.target)){setPanel.hidden=true;$('btn-settings').setAttribute('aria-expanded','false');}});
 $('set-close').onclick=()=>{setPanel.hidden=true;};
 const bindCheck=(id,key)=>$(id).onchange=e=>{cfg[key]=e.target.checked;saveCfg();renderAll();};
@@ -3042,7 +3043,7 @@ function startSandbox(key){
   sbx={key:SOLIDS[k]?k:'cube',n:0,kind:null,moved:false,okT:0};
   if(location.hash!=='#sandbox')history.replaceState(null,'','#sandbox');
   sbxSolid(sbx.key);
-  showView('train');sbxSolids();
+  renderSlide(null);showView('train');sbxSolids();
 }
 function sbxSolid(k){
   sbx.key=k;store.set('sech-sbx-solid',k);
@@ -3207,6 +3208,7 @@ function showView(v){
   document.body.classList.toggle('focus',v==='train'&&!!lesson);
   document.body.classList.toggle('in-train',v==='train');
   setTopH();
+  if(v!=='train')document.body.classList.remove('try-mode','demo-mode'); // меню прячет только вступление
   if(v==='learn')renderLearn();
   window.scrollTo(0,0);
   if(v==='train')requestAnimationFrame(draw);
@@ -3322,7 +3324,7 @@ window.SECH_DEMO={start(){form.solid='cube';form.labels=solidDefLabels('cube');f
     const b=buildTask({solid:form.solid,labels:form.labels,points:form.points});if(b.error)return 0;b.title='Куб ABCDA1B1C1D1';
     document.body.classList.add('try-mode','demo-mode');startWalk(b);return walk&&walk.solvable?walk.acts.length:0;},
   go(k){if(walk&&walk.solvable&&k!==walk.k)walkGo(k,k>walk.k);},
-  stop(){walk=null;document.body.classList.remove('demo-mode');}};
+  stop(){walk=null;document.body.classList.remove('demo-mode','try-mode');}};
 // the try-out of the welcome screen: a real drawing, a real (very easy) task, guided step by step
 window.SECH_TRY=onDone=>{
   const def={title:'Первое сечение',level:0,solid:'cube',given:[['B1','A1',[2,3],'K'],['B1','C1',[2,3],'L'],['B1','B',[1,3],'M']],

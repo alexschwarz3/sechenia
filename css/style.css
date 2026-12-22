@@ -2410,3 +2410,8 @@ a.logo:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
   html body.in-train:not(.x) .sheet>#goal-choices.guess:not([hidden]){position:static!important;order:2;flex:none!important;width:300px!important;height:100%!important;box-sizing:border-box;margin:0!important;padding:12px 14px!important;border-radius:0!important;
     grid-template-columns:1fr 1fr;align-content:center;box-shadow:-1px 0 0 var(--border)!important;overflow:auto}
 }
+
+/* v233: по отзыву первого посетителя — стрелки тем в один ряд; заголовок настроек с крестиком всегда на виду */
+.topic-head{width:100%;box-sizing:border-box}.topic-head .topic-main{flex:1 1 auto}.topic-head .topic-chev{margin-left:auto}
+body:has(#settings:not([hidden])) .stats-ban{display:none}
+#settings:not([hidden]) .set-head{position:sticky;top:-10px;z-index:3;background:var(--bg);margin:0 -16px;padding:8px 16px}

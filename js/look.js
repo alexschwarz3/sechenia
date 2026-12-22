@@ -51,7 +51,7 @@ const SOLIDLOOK=(()=>{
     function frame(now){
       raf=0;if(stopped)return;
       const W=cv.clientWidth,H=cv.clientHeight,dpr=Math.min(2,window.devicePixelRatio||1);if(!W||!H){raf=requestAnimationFrame(frame);return;}
-      if(cv.width!==Math.round(W*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);}
+      if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);}
       const e=dur?Math.min(1,(now-born)/dur):1,ease=1-Math.pow(1-e,3),tt=from+(t-from)*ease;
       cs=getComputedStyle(cv);for(const k in memo)delete memo[k];
       const dt=prev&&now-prev<120?now-prev:16.7;prev=now; // скорость — в рад/мс: одинаково при любой частоте кадров
