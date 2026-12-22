@@ -2415,3 +2415,29 @@ a.logo:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
 .topic-head{width:100%;box-sizing:border-box}.topic-head .topic-main{flex:1 1 auto}.topic-head .topic-chev{margin-left:auto}
 body:has(#settings:not([hidden])) .stats-ban{display:none}
 #settings:not([hidden]) .set-head{position:sticky;top:-10px;z-index:3;background:var(--bg);margin:0 -16px;padding:8px 16px}
+
+/* ===== установка как приложение (js/install.js): плашка на главной и шаги для iPhone ===== */
+.app-ban{position:fixed;z-index:58;left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));max-width:430px;margin:0 auto;
+  display:flex;align-items:center;gap:10px;padding:10px 12px 10px 4px;border-radius:20px;background:var(--panel);color:var(--ink);box-shadow:0 10px 34px rgba(0,0,0,.2),0 0 0 .5px var(--border);animation:app-in .4s cubic-bezier(.2,1.1,.3,1)}
+.app-ban img{flex:none;border-radius:11px}
+.app-ban p{flex:1;min-width:0;margin:0;display:flex;flex-direction:column;font-size:13px;line-height:1.3}
+.app-ban p b{font-size:15px}.app-ban p span{color:var(--muted)}
+.app-ban button{border:0;font:inherit;cursor:pointer;color:inherit}
+.app-x{flex:none;width:36px;height:44px;margin-right:-8px;background:none;color:var(--muted)!important;display:grid;place-items:center}.app-x .ic{width:16px;height:16px}
+.app-go{flex:none;min-height:44px;padding:0 14px;border-radius:999px;background:var(--accent-soft);color:var(--accent)!important;font-weight:600!important;font-size:14px!important}
+.app-ban button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (max-width:760px){.app-ban{bottom:calc(84px + env(safe-area-inset-bottom,0px))}}
+@keyframes app-in{from{opacity:0;transform:translateY(16px)}}
+.app-steps{border:0;padding:0;margin:auto auto 0;width:100%;max-width:440px;background:var(--panel);color:var(--ink);border-radius:24px 24px 0 0;animation:app-in .35s cubic-bezier(.32,.72,0,1)}
+.app-steps::backdrop{background:rgba(0,0,0,.45)}
+.app-steps-in{padding:24px 20px calc(16px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:12px}
+.app-steps h2{margin:0;font:700 22px/1.2 var(--f-display);letter-spacing:-.02em}
+.app-steps ol{list-style:none;margin:4px 0;padding:0;display:flex;flex-direction:column;gap:16px}
+.app-steps li{display:flex;gap:14px;align-items:center}
+.app-steps li>.ic{flex:none;box-sizing:border-box;width:44px;height:44px;padding:10px;border-radius:12px;background:var(--accent-soft);color:var(--accent)}
+.app-steps li p{margin:0;display:flex;flex-direction:column;font-size:14px;line-height:1.35}.app-steps li b{font-size:16px;font-weight:600}.app-steps li span,.app-note{color:var(--muted)}
+.app-note{margin:0;font-size:14px;line-height:1.4}
+.app-acc{border:0;background:none;padding:6px 0;font:inherit;font-weight:600;color:var(--accent);cursor:pointer}
+.app-steps .btn{width:100%;min-height:48px;justify-content:center}
+@media (min-width:761px){.app-steps{margin:auto;border-radius:24px}}
+@media (prefers-reduced-motion:reduce){.app-ban,.app-steps{animation:none}}
