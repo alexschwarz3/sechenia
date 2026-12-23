@@ -382,7 +382,7 @@ const guessable=()=>!lesson&&!walk&&!hwRun&&!revealed&&st&&st.truth&&st.truth.le
 function renderGuess(){
   const ch=$('goal-choices');
   if(!(guess&&guess.ask&&!solved&&!lesson&&!walk)){if(ch.classList.contains('guess')){ch.classList.remove('guess');ch.hidden=true;ch.innerHTML='';}return;}
-  ch.hidden=false;ch.classList.add('guess');
+  ch.hidden=false;ch.classList.remove('long-opts');ch.classList.add('guess');
   if(ch.querySelector('[data-guess]'))return;
   ch.innerHTML=`<p class="guess-q"><b>Сколько сторон будет у сечения?</b>Угадай, а потом построй и проверь.</p>`
     +[3,4,5,6].map(n=>`<button class="choice-btn guess-n" data-guess="${n}"><b>${n}</b><small>${sidesWord(n)}</small></button>`).join('')
@@ -776,6 +776,8 @@ function polyTitle(){
   return nm.includes('?')?kind:`${kind} ${nm}`;
 }
 function renderPanel(){
+  // вопрос «угадай форму» из практики не должен оставить свой вид уроку, тесту и разбору: он прячет строку с заданием
+  if(lesson||walk)$('goal-choices').classList.remove('guess');
   if(walk)return renderWalkPanel();
   ['btn-wprev','btn-wnext','btn-wedit'].forEach(id=>$(id).hidden=true);
   $('goal-actions').closest('.goalbar').classList.remove('walking');
