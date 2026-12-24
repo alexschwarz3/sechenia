@@ -829,6 +829,7 @@ const TIP={line:'Нажми одну точку, потом другую.',cross
 function plainQ(x){
   if(!x||x.type!=='choice'||x.pic||x.hl||x.given||x.gen||x.drill||x.justify||!lesson||lesson.placement||lesson.review||lesson.def.exam||!(lesson.def.quiz||lesson.def.hideGivens))return false;
   const lv=lesson.def.quiz?x.level:lesson.def.level;
+  if((LEVELS[lv]||{}).course)return true; // в планиметрии куба под вопросом не бывает
   return lv>=7&&!/куб|₁|1\b|тетраэдр|на чертеже|на рисунке/i.test(x.text+' '+x.options.map(o=>o.t).join(' '));
 }
 function renderLessonPanel(){
@@ -1588,7 +1589,7 @@ $('btn-demo').onclick=()=>{
 // accepts 4,5√3 · 9√3/2 · 7.79 · 3*sqrt(2) · 18^(1/2)
 function parseAnswer(raw){
   // «12 см», «45°»: единицы не мешают
-  let e=String(raw).trim().toLowerCase().replace(/\s*((см|дм|мм|м)\s*[²³23]?|°|град[а-яё]*\.?|ед\.?)\.?$/,'').trim().replace(/,/g,'.').replace(/\s+/g,'').replace(/×|·/g,'*').replace(/:/g,'/');
+  let e=String(raw).trim().toLowerCase().replace(/[−–—]/g,'-').replace(/\s*((см|дм|мм|м)\s*[²³23]?|°|град[а-яё]*\.?|ед\.?)\.?$/,'').trim().replace(/,/g,'.').replace(/\s+/g,'').replace(/×|·/g,'*').replace(/:/g,'/');
   if(!e||!/^[0-9.+\-*/()√^sqrt]+$/.test(e))return NaN;
   e=e.replace(/sqrt/g,'√').replace(/√\(/g,'Math.sqrt(').replace(/√([0-9.]+)/g,'Math.sqrt($1)');
   e=e.replace(/([0-9.)])(Math)/g,'$1*$2').replace(/\)\(/g,')*(').replace(/\^/g,'**');
