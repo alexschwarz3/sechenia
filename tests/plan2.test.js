@@ -91,6 +91,18 @@ const CHK={
   pb_line:c=>{const P=(k,b)=>[[0,b],[1,k+b]];if(c.t==='on')return meet(...P(c.k,c.b),[c.x,0],[c.x,1])[1];if(c.t==='cross')return meet(...P(c.k1,c.b1),...P(c.k2,c.b2))[c.w?0:1];if(c.t==='k'){const p=meet(c.A,c.B,[0,0],[0,1]),q=meet(c.A,c.B,[1,0],[1,1]);return q[1]-p[1];}return meet(c.M,add(c.M,[1,c.k]),[0,0],[0,1])[1];},
   pb_circEq:c=>c.t==='r'?root(R=>R*R-c.R2,0,1e3):c.t==='cen'?c.a+c.b:c.t==='thr'?d(c.C,c.A):(()=>{const f=x=>(x-c.a)**2+c.b**2-25;return root(f,c.a,c.a+50)-root(x=>f(x),c.a-50,c.a);})(),
   pb_move:c=>{const [x,y]=c.A,B=c.t==='v'?add(c.A,c.v):c.t==='rot'?pol(len(c.A),Math.atan2(y,x)/RD+90):c.t==='o'?pol(len(c.A),Math.atan2(y,x)/RD+180):c.t==='ox'?[x,-y]:[-x,y];return B[c.w];},
+  // ---------- задание 1 ЕГЭ ----------
+  pb_zExt:c=>{if(c.t==='ext'){const B=[1,0],C=meet([0,0],pol(1,c.A),B,add(B,pol(1,c.e)));need(C[1]>0,'треугольника нет');return ang([0,0],C,B);}if(c.t==='iso'){const C=[0,0],A=[1,0],B=pol(1,c.g);return ang(C,B,add(B,sub(B,A)));}const B=[1,0],C=add(B,pol(3,c.e)),A=[2*C[0]-1,0];return ang(A,C,B);},
+  pb_zAltBis:c=>{const F=f=>{const C=[0,0],A=[Math.cos(f*RD),0],B=[0,Math.sin(f*RD)],H=mul([B[1],A[0]],A[0]*B[1]);need(Math.abs(ang(A,B,H))<1e-4&&Math.abs(ang(A,H,C)-90)<1e-6,'высота');return {C,H,M:lerp(A,B,.5),L:meet(C,[1,1],A,B)};};const g=(f,a,b)=>{const q=F(f);return ang(q[a],q.C,q[b]);};return c.t==='hb'?g(c.f,'H','L'):c.t==='hm'?g(c.f,'H','M'):c.t==='mb'?g(c.f,'M','L'):root(f=>g(f,'H','L')-c.d,.01,44.99);},
+  pb_zPara:c=>{if(c.t==='bis'){const f=70,k=ab=>{const B=pol(ab,f),K=meet([0,0],pol(1,f/2),B,add(B,[1,0]));return d(B,K);},ab=root(x=>k(x)-c.b,.01,1e3);return 2*(ab+c.b+c.c);}if(c.t==='h'){const B=pol(c.b,Math.asin(c.h1/c.b)/RD);return toLine([c.a,0],[0,0],B);}return root(x=>x-(180-x)-c.u,90,180);},
+  pb_zTrap:c=>{if(c.t==='S'||c.t==='ang'){const x=(c.a-c.b)/2,h=root(h=>Math.hypot(x,h)-c.c,0,1e3),q=[[0,0],[x,h],[x+c.b,h],[c.a,0]];if(c.t==='S')return area(q);const f=ang(q[1],q[0],q[3])*RD;return c.s?Math.sin(f):Math.cos(f);}const G=(a,b)=>{const q=[[0,0],[1,4],[1+b,4],[a,0]];return {K:lerp(q[0],q[1],.5),M:lerp(q[2],q[3],.5),q};};if(c.t==='mid')return root(a=>d(G(a,c.b).K,G(a,c.b).M)-c.m,c.b,1e3);const g=G(c.a,c.b),E=meet(g.K,g.M,g.q[0],g.q[2]);return Math.max(d(g.K,E),d(E,g.M));},
+  pb_zRhomb:c=>{if(c.t==='S30')return area([[0,0],[c.a,0],add([c.a,0],pol(c.a,30)),pol(c.a,30)]);const A=[-c.p,0],B=[0,c.q],D=[0,-c.q];return c.t==='s'?d(A,B):toLine(D,A,B);},
+  pb_zArcs:c=>{const O=(p,q)=>{const A=pol(1,180-q/2),D=pol(1,180+q/2),B=pol(1,p/2),C=pol(1,-p/2);return ang(B,meet(A,B,D,C),C);};if(c.t==='out')return O(c.p,c.q);if(c.t==='arc')return root(q=>O(c.p,q)-c.m,.01,c.p-.01);const s=(360-c.p-c.q)/2+7,B=pol(1,0),C=pol(1,c.p),D=pol(1,c.p+s),A=pol(1,c.p+s+c.q);return ang(B,meet(A,C,B,D),C);},
+  pb_zQuad:c=>{const A=pol(1,0),B=pol(1,c.ab),C=pol(1,c.ab+c.bc),D=pol(1,c.ab+c.bc+c.cd),e=(x,y)=>x===undefined||Math.abs(x-y)<1e-6;need(e(c.B,ang(A,B,C))&&e(c.CAD,ang(C,A,D))&&e(c.D,ang(A,D,C))&&e(c.CBD,ang(C,B,D)),'данные');return ang(A,B,D);},
+  pb_zGridS:c=>{let I=0,B=0;const p=c.p,n=p.length;for(let x=0;x<8;x++)for(let y=0;y<6;y++){const s=p.map((a,i)=>cr(sub(p[(i+1)%n],a),sub([x,y],a)));if(s.every(v=>v>0)||s.every(v=>v<0))I++;else if(s.every(v=>v>=0)||s.every(v=>v<=0))B++;}return I+B/2-1;},
+  pb_zGridL:c=>c.t==='mid'?d(lerp(c.A,c.C,.5),lerp(c.B,c.C,.5)):c.t==='med'?d(c.C,lerp(c.A,c.B,.5)):toLine(c.C,c.A,c.B),
+  pb_zMid:c=>{const A=[0,0],B=[2,5],C=[7,1];if(c.t==='par'){const D=add(A,sub(C,B)),K=lerp(B,C,.5),S=area([A,B,C,D]);return c.S*area(c.w?[A,B,K]:[A,K,C,D])/S;}const k=area([lerp(A,B,.5),B,lerp(B,C,.5)])/area([A,B,C]);return c.t==='S'?c.s/k:c.t==='s'?c.S*k:c.S*(1-k);},
+  pb_zIso:c=>{const ab=c.ab||root(x=>{const [A,B,C]=tri(c.c,c.c,x);return Math.cos(ang(B,A,C)*RD)-c.cos;},.01,2*c.c-.01),[A,B,C]=tri(c.c,c.c,ab);return c.t==='ab'?ab:c.t==='h'?toLine(C,A,B):Math[c.t](ang(B,A,C)*RD);},
 //CHK//
 };
 
@@ -115,6 +127,8 @@ for(const k of kinds){
       need(r&&r.q&&r.sol.length>1&&r.chk,'пустая задача');
       need(!/undefined|NaN|null|\d{6,}|\d\.\d{3,}/.test(r.q+r.sol.join(' ')+r.hints.join(' ')),'мусор в тексте: '+r.q);
       need(nice(r.value),'некрасивый ответ '+r.value);
+      // задание 1 ЕГЭ: ответ — целое число или конечная десятичная дробь
+      if(P3G.pb_ege1.includes(k))need(Math.abs(r.value*1000-Math.round(r.value*1000))<1e-9,'не для бланка: '+r.value);
       const v=f(r.chk,r);need(Number.isFinite(v),'проверка не посчиталась');need(Math.abs(v-r.value)<=1e-6*Math.max(1,Math.abs(v)),`ответ ${r.value}, проверка ${v}: ${r.q}`);
       if(TEXT[k])need(TEXT[k](r.q,r.chk),'уравнение в тексте не то: '+r.q);
       need(!/\d\.\d/.test(r.q+r.sol.join(' ')+(r.pic||'').replace(/<[^>]*>/g,' ')),'точка вместо запятой: '+r.q+r.sol.join(' '));
