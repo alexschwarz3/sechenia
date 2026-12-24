@@ -1,7 +1,9 @@
 // Прогон курса без браузера: каждый сценарный шаг выполним, каждое построение решается.
 // Запуск: node tests/lessons.test.js
 const C=require('../js/core.js');
-const {LESSONS,LEVELS,PLACEMENT,PICS,QUIZ}=require('../js/lessons.js');
+// «Нет урока» и «Урок вне курса» печатает сам lessons.js — здесь это ошибка (часто повтор названия)
+const lost=[];{const e=console.error;console.error=(...x)=>{lost.push(x.join(' '));e(...x);};}
+const {LESSONS,LEVELS,PLACEMENT,PICS,QUIZ,COURSE}=require('../js/lessons.js');
 // упражнения-вопросы из js/drills.js: в браузере они видят core.js как общие глобальные имена, здесь — через vm
 const vm=require('vm'),fs=require('fs'),path=require('path');
 const {CALC}=require('../js/calc.js');
@@ -73,6 +75,8 @@ function run(def,name){
     }
   });
 }
+for(const x of lost)fail('порядок курса',x);
+{const t=LESSONS.map(l=>l.title);for(const x of new Set(t.filter((v,i)=>t.indexOf(v)!==i)))fail(x,'название урока повторяется');}
 // theory question banks
 for(const lv in QUIZ)QUIZ[lv].forEach((q,k)=>{if(!(q.correct>=0&&q.correct<q.options.length))fail(`вопрос ${lv}.${k}`,'неверный индекс');if(new Set(q.options.map(o=>o.t)).size!==q.options.length)fail(`вопрос ${lv}.${k}`,'повтор варианта');});
 LESSONS.forEach((l,i)=>{

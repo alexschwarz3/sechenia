@@ -23,6 +23,8 @@ const toLine=(p,a,b)=>len(cr(sub(p,a),sub(b,a)))/dist(a,b);
 const area=p=>len(p.slice(1,-1).reduce((s,x,i)=>add(s,cr(sub(x,p[0]),sub(p[i+2],p[0]))),[0,0,0]))/2;
 // правильный n-угольник со стороной a, центр в начале координат
 const ngon=(n,a,z=0)=>{const r=a/2/Math.sin(Math.PI/n);return Array.from({length:n},(_,k)=>[r*Math.cos(2*Math.PI*k/n),r*Math.sin(2*Math.PI*k/n),z]);};
+// призма: основание B и вектор бокового ребра; пирамида: основание и вершина. Объём — суммой тетраэдров от центра
+const prism=(B,e)=>{const U=B.map(p=>add(p,e)),n=B.length,lat=B.reduce((s,p,i)=>s+area([p,B[(i+1)%n],U[(i+1)%n],U[i]]),0);return {lat,base:area(B),V:Math.abs(dot(B.slice(1,-1).reduce((s,x,i)=>add(s,cr(sub(x,B[0]),sub(B[i+2],B[0]))),[0,0,0]),e))/2};};
 // корень функции на отрезке (деление пополам)
 const root=(f,a,b)=>{let fa=f(a);need(fa*f(b)<=0,'нет корня');for(let i=0;i<200;i++){const m=(a+b)/2,fm=f(m);if(fa*fm<=0)b=m;else{a=m;fa=fm;}}return (a+b)/2;};
 
@@ -80,7 +82,19 @@ const CHECK={
   boxDim(c){return root(x=>dist([0,0,0],[c.a,c.b,x])-c.d,0,1e3);},
   boxAng(c){const ang=h=>angLP([0,0,0],[c.a,c.b,h],[0,0,1]);if(c.t==='ang')return ang(c.c)/RD;const h=root(x=>ang(x)-c.f*RD,1e-9,1e5);return c.t==='c'?h:dist([0,0,0],[c.a,c.b,h]);},
   boxPl(c){const ang=h=>angP([[0,0,0],[0,c.ad,0],[c.a,0,h]],[[0,0,0],[0,c.ad,0],[c.a,0,0]]);if(c.t==='ang')return ang(c.h)/RD;if(c.t==='tg')return Math.tan(ang(c.h));
-    const h=root(x=>ang(x)-c.f*RD,1e-9,1e5);return area([[0,0,0],[c.a,0,h],[c.a,c.ad,h],[0,c.ad,0]]);}
+    const h=root(x=>ang(x)-c.f*RD,1e-9,1e5);return area([[0,0,0],[c.a,0,h],[c.a,c.ad,h],[0,c.ad,0]]);},
+  // ---------- призма: строим вершины, площадь и объём считаем по граням ----------
+  prismS(c){const B=[[0,0,0],[c.a,0,0],[0,c.b,0]],f=h=>prism(B,[0,0,h]);if(c.t==='h')return root(h=>f(h).lat-c.S,1e-6,1e4);const p=f(c.h);return c.t==='lat'?p.lat:p.lat+2*p.base;},
+  regPrism(c){const f=(a,h)=>prism(ngon(c.n,a),[0,0,h]);if(c.t==='v')return f(c.a,c.h).V;
+    if(c.t==='a')return root(a=>f(a,c.h).lat-c.S,1e-6,1e4);const h=root(h=>{const B=ngon(c.n,c.a);return dist(B[0],add(B[1],[0,0,h]))-c.d;},1e-6,1e4);return f(c.a,h).lat;},
+  rhombPr(c){const B=[[-c.p,0,0],[0,-c.q,0],[c.p,0,0],[0,c.q,0]],p=prism(B,[0,0,c.h]);return c.t==='lat'?p.lat:c.t==='v'?p.V:dist(B[0],add(B[2],[0,0,c.h]));},
+  oblPr(c){const d=R()*6,f=c.f*RD,edge=l=>[l*Math.cos(f)*Math.cos(d),l*Math.cos(f)*Math.sin(d),l*Math.sin(f)];
+    if(c.t==='h')return edge(c.l)[2];if(c.t==='l')return root(l=>edge(l)[2]-c.h,1e-6,1e4);
+    const k=Math.sqrt(2*c.S/12);return prism([[0,0,0],[3*k,0,0],[k,4*k,0]].map(p=>mul(p,Math.SQRT2/Math.SQRT2)),edge(c.l)).V;},
+  perpSec(c){
+    // строим перпендикулярное сечение, а основание режем наклонной плоскостью: площадь и объём — по граням самой призмы
+    const T0=tri(...c.s),n=[R()-.5,R()-.5,1],low=P=>[P[0],P[1],-(n[0]*P[0]+n[1]*P[1])/n[2]],B=T0.map(low),f=l=>prism(B,[0,0,l]);
+    return c.t==='lat'?f(c.l).lat:c.t==='v'?f(c.l).V:root(l=>f(l).lat-c.S,1e-6,1e4);}
 };
 
 // подсказки-ступени: 2–3 разных, ответа в них нет
