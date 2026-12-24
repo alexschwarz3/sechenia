@@ -857,37 +857,50 @@ function renderLessonPanel(){
   const f=$('goal-fb');f.className='goal-fb'+(tip?' tip':fb.kind?' '+fb.kind:'');f.innerHTML=mt(tip||fb.text);
   // a "look" step explains what is highlighted on the drawing
   if(x&&x.type==='look'&&fb.kind!=='err'&&!lesson.pending){f.className='goal-fb look';f.textContent=x.body||'';}
-  renderSlide(x&&(x.type==='theory'||((x.type==='number'||x.type==='choice')&&x.pic))&&!lesson.pending?x:null);
+  const peeking=lesson.peek!=null&&!lesson.finished;
+  renderSlide(peeking?d.steps[lesson.peek]:x&&(x.type==='theory'||((x.type==='number'||x.type==='choice')&&x.pic))&&!lesson.pending?x:null);
   // answer options for questions
-  const ch=$('goal-choices');
-  if(x&&x.type==='choice'){
+  const ch=$('goal-choices'),toTheory=theoryBefore(lesson.step)>=0;
+  if(peeking){ch.hidden=true;}
+  else if(x&&x.type==='choice'){
     ch.hidden=false;
     // long answers (justification phrases) read better in one column
     ch.classList.toggle('long-opts',x.options.some(o=>String(o.t).length>60));
     // both verdicts are shown above the options; the bar keeps one fixed line, so nothing moves
-    const why=(fb.kind==='err'||fb.kind==='ok')&&fb.text?`<p class="choice-why${fb.kind==='ok'?' ok':''}">${mt(fb.text)}</p>`:'';
+    const why=(fb.kind==='err'||fb.kind==='ok'&&lesson.answered)&&fb.text?`<p class="choice-why${fb.kind==='ok'?' ok':''}">${mt(fb.text)}</p>`:'';
     const ans=lesson.answered;
     ch.innerHTML=why+x.options.map((o,k)=>{
       const cls=ans?(k===x.correct?' is-right':k===ans.k?' is-wrong':' is-other'):'';
       return `<button class="choice-btn${cls}" data-k="${k}"${ans||(lesson.tried||[]).includes(k)?' disabled':''}>${mt(o.t)}</button>`;}).join('')
       // «Дальше» lives in the answer panel, so the bar above the drawing keeps its height
-      +(ans?'<button class="btn primary choice-next" id="choice-next">Дальше'+ICON_ARROW+'</button>':'');
+      +(ans?'<button class="btn primary choice-next" id="choice-next">Дальше'+ICON_ARROW+'</button>':toTheory?'<button class="textbtn to-theory" type="button">Посмотреть правило</button>':'');
+    {const b=ch.querySelector('.to-theory');if(b)b.onclick=peekTheory;}
     f.className='goal-fb tip';f.textContent=lesson.answered?'Нажми «Дальше», когда прочитаешь.':'Выбери ответ на панели внизу.';
     ch.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>handleChoice(+b.dataset.k));
     const nx=ch.querySelector('#choice-next');if(nx)nx.onclick=()=>advanceStep(true);
   }else if(x&&x.type==='number'&&!lesson.pending){
     ch.hidden=false;
     if(!ch.querySelector('form')){
-      ch.innerHTML=`<form class="num-form" autocomplete="off"><label for="num-in">${esc(x.label||'Ответ')}</label><input id="num-in" inputmode="text" placeholder="например, 4,5√3 или 7.79"><button class="btn primary" type="submit">Проверить</button><p class="num-help">Можно писать дробь 9/2, корень √3 или 9√3/2, десятичную дробь.</p></form>`;
+      ch.innerHTML=`<form class="num-form" autocomplete="off"><label for="num-in">${esc(x.label||'Ответ')}</label><input id="num-in" inputmode="text" placeholder="например, 4,5√3 или 7.79"><button class="btn primary" type="submit">Проверить</button><p class="num-fb" aria-live="polite" hidden></p><p class="num-help">Можно писать дробь 9/2, корень √3 или 9√3/2, десятичную дробь.</p><div class="num-more"><button class="textbtn" type="button" data-num="hint">Подсказка</button><button class="textbtn" type="button" data-num="sol">Показать решение</button><button class="textbtn" type="button" data-num="rule">Правило</button></div></form>`;
+      ch.querySelector('[data-num="hint"]').onclick=numHint;ch.querySelector('[data-num="sol"]').onclick=()=>numSolution(false);ch.querySelector('[data-num="rule"]').onclick=peekTheory;
       ch.querySelector('form').onsubmit=e=>{e.preventDefault();checkNumber(ch.querySelector('input').value);};
     }
     // the form stays between number steps: its label is this step's condition, the old answer goes away
-    const lb=ch.querySelector('label');if(lb.textContent!==(x.label||'Ответ')){lb.textContent=x.label||'Ответ';ch.querySelector('input').value='';}
+    const lb=ch.querySelector('label');if(lb.textContent!==(x.label||'Ответ')){lb.textContent=x.label||'Ответ';}
+    if(lesson.numAt!==lesson.step){lesson.numAt=lesson.step;ch.querySelector('input').value='';}
+    // ответ тренажёра — прямо под полем: слайд с задачей закрывает строку над чертежом
+    const nf=ch.querySelector('.num-fb');nf.hidden=!fb.text||fb.kind==='ok';nf.className='num-fb '+(fb.kind||'');nf.innerHTML=nf.hidden?'':mt(fb.text);
+    if(!nf.hidden){f.className='goal-fb';f.textContent='';}
+    const ex=!!d.exam;
+    ch.querySelector('[data-num="hint"]').hidden=ex||numHints(x).length<=(lesson.hintN||0);
+    ch.querySelector('[data-num="sol"]').hidden=ex||!hasSolution()||!((lesson.tried||[]).length||lesson.hintN);
+    ch.querySelector('[data-num="rule"]').hidden=!toTheory;
   }else{ch.hidden=true;ch.innerHTML='';}
+  fitSlide();
   const busy=!lesson.finished&&!lesson.pending;
   const watching=x&&x.type==='demo';
   const reading=x&&(x.type==='theory'||x.type==='look');
-  $('btn-hint').hidden=!busy||kind==='test'||kind==='exam'||!x||x.type==='choice'||watching||reading;
+  $('btn-hint').hidden=!busy||kind==='test'||kind==='exam'||!x||x.type==='choice'||x.type==='number'||watching||reading;
   $('btn-undo').hidden=!busy||!x||['choice','rotate','vertex','edge','skew','number'].includes(x.type)||watching||reading;
   $('btn-continue').hidden=!(busy&&x&&x.type==='look');
   // on a question the buttons row keeps its place but is not shown
@@ -1570,20 +1583,67 @@ function checkNumber(raw){
   if(lesson.def.exam){lesson.examAnswer=v;return advanceStep(Math.abs(v-want)<=Math.max(0.015*Math.abs(want),0.01));}
   if(Math.abs(v-want)<=Math.max(0.015*Math.abs(want),0.01)){lessonCheck('number');return;}
   stepHelp=true;(lesson.tried=lesson.tried||[]).push(v);
-  if(lesson.tried.length>=3&&lesson.def.steps[lesson.step+1]&&lesson.def.steps[lesson.step+1].title==='Решение'){
-    lessonCheck('number');setFeedback('warn',`Не сошлось три раза — разберём решение. Правильный ответ: ${String(Math.round(x.value*1000)/1000).replace('.',',')}.`);return renderAll();
-  }
-  setFeedback('err',`Не сходится: ${String(Math.round(v*1000)/1000).replace('.',',')}. ${x.hint||'Проверь длины сторон и формулу площади.'}`);renderAll();
+  if(lesson.tried.length>=3&&hasSolution())return numSolution(true);
+  const left=hasSolution()?3-lesson.tried.length:0,h=numHints(x).length>(lesson.hintN||0);
+  setFeedback('err',`${String(Math.round(v*1000)/1000).replace('.',',')} — не подходит. ${h?'Нажми «Подсказка» — покажу, с чего начать.':x.calcTask?'Проверь вычисления или посмотри решение.':x.hint||'Проверь длины сторон и формулу площади.'}${left===1?' Осталась одна попытка.':''}`);renderAll();
 }
+// подсказки числовой задачи по ступеням: свои у задачи (hints), иначе — первые строки её решения, без ответа
+const hasSolution=()=>{const n=lesson&&lesson.def.steps[lesson.step+1];return !!(n&&n.type==='theory'&&n.title==='Решение');};
+function numHints(x){
+  if(x.hints&&x.hints.length)return x.hints;
+  if(hasSolution()){
+    // «… = 94»: сам ответ из строки решения убираем
+    const own=t=>Math.abs(parseAnswer(t.replace(/\([^()0-9]*\)|см|°|≈.*$/g,''))-x.value)<=1e-3*Math.max(1,Math.abs(x.value));
+    const t=lesson.def.steps[lesson.step+1].text.map(l=>l.replace(/^[•!] /,'').replace(/\s*=\s*([^=;:]+?)(?=\s*=|[;:]|[.,](?:\s|$)|\s*$)/g,(m,v)=>own(v)?'':m));
+    return t.slice(0,Math.min(2,Math.max(1,t.length-1))).filter(l=>l.length>8);
+  }
+  return x.hint?[x.hint]:[];
+}
+function numHint(){
+  const x=curStep();if(!x||x.type!=='number')return;
+  const H=numHints(x),k=lesson.hintN||0;if(k>=H.length)return;
+  stepHelp=true;lesson.hintN=k+1;
+  setFeedback('hint',(H.length>1?`Подсказка ${k+1} из ${H.length}. `:'')+H[k]);renderAll();
+}
+function numSolution(tried){
+  const x=curStep();if(!x||x.type!=='number'||!hasSolution())return;
+  stepHelp=true;advanceStep(true);
+  setFeedback('warn',`${tried?'Не сошлось три раза — разберём решение. ':''}Правильный ответ: ${String(Math.round(x.value*1000)/1000).replace('.',',')}.`);renderAll();
+}
+// прошлый слайд теории этого урока — чтобы подсмотреть правило, не начиная урок заново; в тестах и на экзамене нельзя
+let slideOf=null;
+function theoryBefore(k){
+  if(!lesson||lesson.finished||lesson.placement||lesson.review||lesson.def.quiz||lesson.def.exam)return -1;
+  for(let i=k-1;i>=0;i--){const t=lesson.def.steps[i];if(t&&t.type==='theory'&&t.title!=='Решение')return i;}
+  return -1;
+}
+// слайд с задачей заканчивается над полем ответа: условие можно прокрутить, и ничего его не закрывает
+function fitSlide(){
+  const el=$('slide'),ch=$('goal-choices');
+  el.style.top='0px';el.style.bottom='';
+  if(el.hidden||ch.hidden||!el.classList.contains('slide-task')||!el.offsetParent)return;
+  const p=el.offsetParent.getBoundingClientRect(),c=ch.getBoundingClientRect();
+  if(!c.height)return;
+  // на телефоне поле внизу, на широком экране — сверху
+  if(c.top-p.top<p.height/3)el.style.top=Math.max(0,c.bottom-p.top)+'px';
+  else el.style.bottom=Math.max(0,p.bottom-c.top)+'px';
+}
+addEventListener('resize',()=>{if(lesson&&!$('slide').hidden)fitSlide();});
+function peekTheory(){const k=theoryBefore(lesson.peek!=null?lesson.peek:lesson.step);if(k<0)return;lesson.peek=k;renderAll();}
 // theory slide: covers the drawing below the goal bar
 function renderSlide(x){
   const el=$('slide');
-  if(!x){el.hidden=true;return;}
-  el.hidden=false;
+  if(!x){el.hidden=true;slideOf=null;return;}
+  const prev=theoryBefore(lesson&&lesson.peek!=null?lesson.peek:lesson?lesson.step:0),peek=!!(lesson&&lesson.peek!=null);
+  $('slide-back').hidden=prev<0||x.type==='number'||x.type==='choice';
+  $('slide-next').firstChild.textContent=peek?'Вернуться':'Дальше';
+  // тот же слайд (неверный ответ, подсказка): рисунок не стирается и не рисуется заново
+  if(slideOf===x&&!el.hidden)return;
+  slideOf=x;el.hidden=false;
   el.style.top='0px';
   $('slide-kicker').textContent=`${$('goal-step').textContent} · ${x.type==='number'?'задача':x.type==='choice'?'вопрос':'теория'}`;
   const task=x.type==='number'||x.type==='choice';
-  $('slide').classList.toggle('slide-task',task);$('slide-next').hidden=task;
+  el.classList.toggle('slide-task',task);$('slide-next').hidden=task;
   if(task)x=x.type==='choice'?{title:'Вопрос',pic:x.pic,text:[x.text]}:{title:'Задача',pic:x.pic,text:[x.cond]};
   $('slide-title').textContent=x.title;
   // the figures themselves are live: on «what a cube / prism / pyramid is» the solid turns under the finger
@@ -1595,7 +1655,8 @@ function renderSlide(x){
   $('slide-text').innerHTML=x.text.map(t=>t.startsWith('• ')?`<p class="slide-li">${mt(t.slice(2))}</p>`:t.startsWith('! ')?`<p class="slide-rule">${mt(t.slice(2))}</p>`:`<p>${mt(t)}</p>`).join('');
   el.scrollTop=0;
 }
-$('slide-next').onclick=()=>lessonCheck('continue');
+$('slide-next').onclick=()=>{if(lesson&&lesson.peek!=null){lesson.peek=null;return renderAll();}lessonCheck('continue');};
+$('slide-back').onclick=peekTheory;
 $('btn-continue').onclick=()=>{if(lesson&&lesson.answered)return advanceStep(true);lessonCheck('continue');};
 $('btn-skip').onclick=()=>{if(lesson&&(lesson.placement||lesson.def.exam)&&!lesson.finished)advanceStep(false);};
 $('btn-cond').onclick=()=>{const c=$('cond');c.hidden=!c.hidden;$('btn-cond').setAttribute('aria-expanded',!c.hidden);};
@@ -1765,7 +1826,7 @@ function plainGiven(key){
 function enterStep(){
   const x=curStep();stepHelp=false;
   if(!x)return;
-  lesson.tried=[];
+  lesson.tried=[];lesson.hintN=0;lesson.peek=null;
   if(x.given||x.gen){
     let solid=x.solid||lesson.def.solid,given;
     if(x.gen){const t=makeSkillTask(x.gen);if(t){solid=t.solid;given=t.given;}}
@@ -1783,12 +1844,12 @@ function enterStep(){
   if(x.calc&&typeof CALC!=='undefined'){
     const names=[].concat(x.calc);let g=null;
     for(let t=0;t<5&&!g;t++)g=CALC.make(names[Math.floor(Math.random()*names.length)],Math.random,x.kinds);
-    if(g&&g.options){lesson.def.steps[lesson.step]={...x,...g,type:'choice',calc:undefined};hintHL=null;recompute();renderAll();return;}
+    if(g&&g.options){lesson.def.steps[lesson.step]=mixOptions({...x,...g,type:'choice',calc:undefined});hintHL=null;recompute();renderAll();return;}
     if(g){
       const model=g.model||lesson.def.solid;
       if(model!==solidKey){solidKey=model;loadTask(plainGiven(model));}
       lesson.def.steps[lesson.step]={...x,type:'number',calc:undefined,cond:g.q,label:g.pic?'Ответ':g.q,text:x.text||'Реши задачу',value:g.value,draw:g.draw,pic:g.pic,
-        hint:'Три попытки — и покажу решение. Ответ можно писать так: √6/3, 2√3, 4/3 или 0,816.',ok:'Верно! Сверь своё решение с разобранным.'};
+        hints:g.hints,calcTask:true,ok:'Верно! Сверь своё решение с разобранным.'};
       lesson.def.steps.splice(lesson.step+1,0,{type:'theory',title:'Решение',pic:g.pic,text:g.sol});
       hintHL=null;recompute();return;
     }
@@ -1804,8 +1865,15 @@ function enterStep(){
     lesson.def.steps[lesson.step]=d?{...x,...d,type:'choice',drill:x.type,given:undefined,gen:undefined}:{...x,type:'solve',text:'Построй сечение',given:undefined,gen:undefined};
     recompute();renderAll();return;
   }
+  if(x.type==='choice'&&!x.mixed)lesson.def.steps[lesson.step]=mixOptions(x);
   hintHL=(x.type==='choice'||x.type==='look')?resolveHL(x.hl):null;
   recompute();
+}
+// варианты каждый раз в новом порядке: в данных верный почти всегда первый. «Да» и «Нет», ряд чисел остаются на местах
+function mixOptions(x){
+  const o=x.options;if(!o||o.length<2||o.some(v=>/^(да|нет)([ ,.—]|$)/i.test(String(v.t)))||o.every(v=>/^\d+$/.test(String(v.t))))return {...x,mixed:true};
+  const p=o.map((_,i)=>i);for(let i=p.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[p[i],p[j]]=[p[j],p[i]];}
+  return {...x,mixed:true,options:p.map(i=>o[i]),correct:p.indexOf(x.correct)};
 }
 function lessonCheck(ev,data){
   const x=curStep();

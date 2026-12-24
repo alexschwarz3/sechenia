@@ -2441,3 +2441,20 @@ body:has(#settings:not([hidden])) .stats-ban{display:none}
 .app-steps .btn{width:100%;min-height:48px;justify-content:center}
 @media (min-width:761px){.app-steps{margin:auto;border-radius:24px}}
 @media (prefers-reduced-motion:reduce){.app-ban,.app-steps{animation:none}}
+
+/* ---------- уроки: ответ тренажёра под полем, подсказки по ступеням, «Назад» к правилу ---------- */
+.num-fb{grid-column:1/-1;margin:0;padding:10px 12px;border-radius:12px;font-size:15px;line-height:1.45;background:var(--chip);color:var(--ink);max-height:34vh;overflow-y:auto}
+.num-fb.err{background:color-mix(in srgb,var(--err,#c62828) 10%,var(--panel))}
+.num-fb.hint{background:color-mix(in srgb,var(--accent) 11%,var(--panel))}
+.num-more{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 18px}
+.num-more .textbtn,.to-theory{min-height:40px;padding:4px 0}
+.to-theory{grid-column:1/-1;justify-self:start}
+.num-more [hidden],.num-fb[hidden]{display:none}
+.slide-nav{display:flex;gap:10px;position:sticky;bottom:14px;margin-top:4px}
+.slide-nav .btn.primary{position:static;flex:1 1 auto}
+.slide-nav #slide-back{min-height:50px;background:var(--chip)}
+.slide-nav [hidden]{display:none}
+.slide.slide-task{padding-bottom:12px}
+.num-form:has(.num-fb:not([hidden])) .num-help{display:none}
+@media (max-height:620px){.num-help{display:none}.num-fb{max-height:26vh}}
+.m-sub{font-size:.68em;vertical-align:-.28em;line-height:0}

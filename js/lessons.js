@@ -1410,8 +1410,9 @@ const mix3=(a,b,t)=>a.map((x,i)=>x+(b[i]-x)*t);
 // короткая запись шагов: теория, вопрос (верный ответ — первый, при показе ответы перемешиваются), вычисление с подсказкой, урок
 const TH=(title,pic,...text)=>({type:'theory',title,pic:pic||undefined,text});
 const QQ=(text,pic,ok,right,...wrong)=>({type:'choice',text,pic:pic||undefined,options:[{t:right},...wrong.map(([t,why])=>({t,why}))],correct:0,ok});
-const CALCN=(cond,pic,label,value,hint,ok)=>({type:'number',text:'Реши вместе с подсказкой',cond,pic,label,value,hint,ok});
-const LSN=(title,sub,intro,steps,outro)=>({title,sub,solid:'cube',hideGivens:true,given:CUBE_HIDDEN,intro:[].concat(intro),steps,outro});
+// вычисление: задача и сразу за ней слайд «Решение» (по нему интерфейс даёт кнопку «Показать решение»)
+const CALCN=(cond,pic,label,value,hint,...sol)=>[{type:'number',text:'Реши вместе с подсказкой',cond,pic,label,value,hints:[].concat(hint),ok:'Верно!'},{type:'theory',title:'Решение',pic,text:sol}];
+const LSN=(title,sub,intro,steps,outro)=>({title,sub,solid:'cube',hideGivens:true,given:CUBE_HIDDEN,intro:[].concat(intro),steps:steps.flat(),outro});
 // смешанный урок: вид задачи не повторяется, пока не прошли остальные (мешок видов — в CALC.make)
 const MIX=(group,n)=>Array.from({length:n},()=>N(group));
 const ACC='var(--accent)',GVN='var(--given)',SCT='var(--section)';
