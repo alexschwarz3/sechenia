@@ -20,6 +20,8 @@ const root=(f,lo,hi)=>{const up=f(hi)>f(lo);for(let i=0;i<200;i++){const m=(lo+h
 const inc=(A,B,C)=>{const a=d(B,C),b=d(A,C),c=d(A,B),s=a+b+c;return [(a*A[0]+b*B[0]+c*C[0])/s,(a*A[1]+b*B[1]+c*C[1])/s];};
 const circ=(A,B,C)=>{const m=lerp(A,B,.5),n=lerp(A,C,.5),p=sub(B,A),q=sub(C,A);return meet(m,add(m,[-p[1],p[0]]),n,add(n,[-q[1],q[0]]));};
 
+// длина дуги и площадь сектора, делённые на π: сумма миллиона хорд и треугольников
+const LEN=(r,w)=>1e6*2*r*Math.sin(w*RD/2e6)/Math.PI,SEC=(r,w)=>1e6*r*r*Math.sin(w*RD/1e6)/2/Math.PI;
 const CHK={
   // ---------- подобие ----------
   pb_prop:c=>c.t==='f'?c.x*c.a1/c.a:c.x*c.a/c.a1,
@@ -63,6 +65,23 @@ const CHK={
   pb_inR:c=>{if(c.t==='r')return toLine(inc([0,0],[c.a,0],[0,c.b]),[0,0],[1,0]);if(c.t==='R')return d(circ([0,0],[c.a,0],[0,c.b]),[0,0]);return c.t==='S'?c.P*c.r/2:2*c.S/c.P;},
   pb_quadIn:c=>{if(c.t==='two'){need(c.A+c.B!==180,'сумма 180');return Math.max(180-c.A,180-c.B);}const w=2*c.g,B=[1,0],D=pol(1,w);return ang(B,pol(1,w/2),D);},
   pb_quadOut:c=>c.t==='side'?c.a+c.c-c.b:c.t==='per'?2*(c.a+c.c):c.P*c.r/2,
+  // ---------- теоремы синусов и косинусов ----------
+  pb_obt:c=>{if(c.t==='tab')return c.w==='sin'?pol(1,c.f)[1]:pol(1,c.f)[0];if(c.t==='cos')return pol(1,root(f=>-pol(1,f)[1]+c.x/c.z,90,180))[0];const f=ang([-5,0],[0,0],[c.b,c.a]);return pol(1,f)[c.w==='cos'?0:1];},
+  pb_areaSin:c=>{const S=(b,k)=>area([[0,0],[k,0],pol(b,c.f)]);return c.t==='S'?S(c.b,c.c):c.t==='par'?area([[0,0],[c.c,0],add([c.c,0],pol(c.b,c.f)),pol(c.b,c.f)]):root(b=>S(b,c.c)-c.S,.01,1e4);},
+  pb_sinLaw:c=>{const B=c.B||180-c.A-c.C,X=[1,0],Y=meet([0,0],pol(1,c.A),X,add(X,pol(1,180-B)));return c.a*d([0,0],Y)/d(X,Y);},
+  pb_2R:c=>{const f=R=>d(pol(R,0),pol(R,2*c.A));return c.t==='a'?f(c.R):root(R=>f(R)-c.a,.01,1e4);},
+  pb_cosLaw:c=>{const A=c.t==='d'?c.A:Math.acos(c.cos)/RD;return d([c.c,0],pol(c.b,A));},
+  pb_cosAng:c=>{const [A,B,C]=tri(c.a,c.b,c.c),f=ang(B,A,C);return c.t==='d'?f:Math.cos(f*RD);},
+  pb_parDiag:c=>{if(c.t==='d'){const [A,D,B]=tri(c.g,c.a,c.b);return d(A,add(B,D));}const O=[0,0],A=[c.x/2,0],[P,Q,T]=tri(c.a,c.y/2,c.x/2);return d(mul(Q,-1),T);},
+  pb_areaR:c=>{const T=tri(c.a,c.b,c.c),S=area(T);if(c.S)need(Math.abs(S-c.S)<1e-6,'площадь');const R=d(circ(...T),T[0]);if(c.R)need(Math.abs(R-c.R)<1e-6,'радиус');return c.t==='R'?R:S;},
+  // ---------- правильные многоугольники и круг (дуги и площади — ломаной из миллиона звеньев) ----------
+  pb_polyAng:c=>{const f=n=>ang(pol(1,-360/n),pol(1,0),pol(1,360/n));if(c.t==='in')return f(c.n);if(c.t==='cen')return ang(pol(1,0),[0,0],pol(1,360/c.n));for(let n=3;n<100;n++)if(Math.abs(f(n)-(c.t==='n'?c.A:180-c.e))<1e-6)return n;},
+  pb_polyR:c=>{const s=d(pol(1,0),pol(1,360/c.n)),r=toLine([0,0],pol(1,0),pol(1,360/c.n));return c.t==='R'?c.a/s:c.t==='r'?c.a*r/s:c.t==='aR'?c.R*s:c.r*s/r;},
+  pb_len:c=>c.t==='C'?LEN(c.r,360):c.t==='r'?root(r=>LEN(r,360)-c.C,0,1e3):c.t==='sq'?LEN(d([0,0],[c.r,c.r])/2,360):LEN(c.r,360),
+  pb_arc:c=>c.t==='l'?LEN(c.r,c.w):c.t==='w'?root(w=>LEN(c.r,w)-c.l,0,360):root(r=>LEN(r,c.w)-c.l,0,1e3),
+  pb_disk:c=>c.t==='S'?SEC(c.d/2,360):c.t==='C'?SEC(root(r=>LEN(r,360)-c.C,0,1e3),360):c.t==='ring'?SEC(c.R,360)-SEC(c.r,360):SEC(c.a/2,360),
+  pb_sector:c=>c.t==='S'?SEC(c.r,c.w):c.t==='w'?root(w=>SEC(c.r,w)-c.S,0,360):SEC(c.r,360)-SEC(c.r,c.w),
+  pb_shade:c=>{if(c.t==='two')return SEC(Math.hypot(c.a,c.a)/2,360)-SEC(c.a/2,360);if(c.t==='tri'){const T=tri(c.a,c.a,c.a);return SEC(c.big?d(circ(...T),T[0]):toLine(inc(...T),T[0],T[1]),360);}const H=x=>SEC(x/2,180);return c.t==='half'?H(c.a)+H(c.b):c.a*c.b/2+(H(c.a)+H(c.b)-H(Math.hypot(c.a,c.b)))*Math.PI;},
 //CHK//
 };
 
