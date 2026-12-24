@@ -48,6 +48,21 @@ const CHK={
   pb_ident:c=>{const v=Math.sqrt(c.u/c.w),f=c.t==='sin'?Math.asin(v):Math.acos(v);return c.ask==='tg'?Math.tan(f):Math[c.ask](f);},
   pb_grid:c=>{const f=ang(c.A,[0,0],c.B)*RD;need(f<Math.PI/2,'угол не острый');return c.ask==='tg'?Math.tan(f):Math[c.ask](f);},
   pb_altTrig:c=>{const f=Math.asin(c.x/c.z);need(Math.abs(Math.cos(f)-c.y/c.z)<1e-9,'данные');const AB=c.ab||c.ac/Math.cos(f),A=[0,0],B=[AB,0],C=pol(AB*Math.cos(f),f/RD),h=toLine(C,A,B);return c.t==='ch'?h:c.t==='ah'?Math.sqrt(d(A,C)**2-h*h):Math.sqrt(d(B,C)**2-h*h);},
+  // ---------- окружность ----------
+  pb_tanLen:c=>{const r=c.t==='r'?Math.sin(Math.acos(c.a/c.m))*c.m:c.r,m=c.m||Math.hypot(r,c.a),M=[m,0];
+    // точка касания: у прямой MA расстояние до центра равно радиусу
+    const f=root(t=>toLine([0,0],M,add(M,pol(1,180-t)))-r,0,90),am=dot(sub([0,0],M),pol(1,180-f));if(c.a)need(Math.abs(am-c.a)<1e-6,'касательная');return c.t==='am'?am:c.t==='om'?m:c.t==='near'?m-r:r;},
+  pb_tanTwo:c=>{const g=c.t==='om'?60:c.t==='amb'?root(x=>180-x-c.g,0,180):c.g,R=c.R||1,M=[R/Math.sin(g/2*RD),0],A=pol(R,90-g/2),B=pol(R,g/2-90),O=[0,0];need(Math.abs(ang(O,A,M)-90)<1e-6&&Math.abs(ang(A,M,B)-g)<1e-6,'касание');if(c.t==='amb')need(Math.abs(ang(A,O,B)-c.g)<1e-6,'угол');return c.t==='om'?(c.x?d(O,M):d(M,A)):c.t==='aob'?ang(A,O,B):c.t==='amb'?g:ang(M,A,B);},
+  pb_chord:c=>{const ch=(R,x)=>{const f=Math.acos(x/R)/RD;return d(pol(R,f),pol(R,-f));};return c.t==='ab'?ch(c.R,c.d):c.t==='d'?root(x=>ch(c.R,x)-c.ab,0,c.R):root(R=>ch(R,c.d)-c.ab,c.d,1000);},
+  pb_insc:c=>{const f=w=>ang(pol(1,-90-w/2),pol(1,c.c),pol(1,-90+w/2)),O=[0,0];if(c.t==='in')return f(c.w);if(c.t==='cen')return root(w=>f(w)-c.a,1,179);if(c.t==='iso')return f(root(w=>ang(O,pol(1,-90-w/2),pol(1,-90+w/2))-c.o,1,179));return f(root(w=>f(w)+w-c.s,1,179));},
+  pb_diam:c=>{if(c.t==='r')return d(circ([0,0],[c.b,0],[0,c.a]),[0,0]);if(c.t==='bc'){const A=[-c.R,0],f=root(t=>d(A,pol(c.R,t))-c.b,0,180);return d(pol(c.R,f),[c.R,0]);}const A=[-1,0],B=[1,0];if(c.t==='ang')return ang(A,B,pol(1,root(t=>ang(B,A,pol(1,t))-c.g,.01,179.9)));const C=pol(1,root(t=>ang(A,B,pol(1,t))-c.g,.01,179.9));return ang(B,pol(1,-110),C);},
+  pb_tanChord:c=>{const A=[0,-1],T=[1,-1],f=w=>ang(pol(1,-90+w),A,T);if(c.t==='w')return f(c.w);const w=root(x=>f(x)-c.a,1,179);return c.t==='oab'?ang([0,0],A,pol(1,-90+w)):ang(A,pol(1,-90+w+(360-w)*.6),pol(1,-90+w));},
+  pb_chords:c=>{const u=pol(1,47),O=circ([-c.a,0],[c.b,0],mul(u,-c.c)),R=d(O,[c.b,0]);return root(t=>d(mul(u,t),O)-R,dot(u,O),1000);},
+  pb_secant:c=>{if(c.t==='md'){const O=circ([c.a,0],[c.b,0],pol(c.c,31)),R=d(O,[c.a,0]),u=pol(1,31),p=dot(u,O);return 2*p-c.c;}
+    const a=c.a,f=b=>{const O=[(a+b)/2,2.3],R=d(O,[a,0]);return Math.sqrt(dot(O,O)-R*R);};return c.t==='mk'?f(a+c.ab):root(b=>f(b)-c.k,a,1000);},
+  pb_inR:c=>{if(c.t==='r')return toLine(inc([0,0],[c.a,0],[0,c.b]),[0,0],[1,0]);if(c.t==='R')return d(circ([0,0],[c.a,0],[0,c.b]),[0,0]);return c.t==='S'?c.P*c.r/2:2*c.S/c.P;},
+  pb_quadIn:c=>{if(c.t==='two'){need(c.A+c.B!==180,'сумма 180');return Math.max(180-c.A,180-c.B);}const w=2*c.g,B=[1,0],D=pol(1,w);return ang(B,pol(1,w/2),D);},
+  pb_quadOut:c=>c.t==='side'?c.a+c.c-c.b:c.t==='per'?2*(c.a+c.c):c.P*c.r/2,
 //CHK//
 };
 
