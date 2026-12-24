@@ -153,7 +153,7 @@ for(const k of kinds){
       const v=f(r.chk,r);need(Number.isFinite(v),'проверка не посчиталась');need(Math.abs(v-r.value)<=1e-6*Math.max(1,Math.abs(v)),`ответ ${r.value}, проверка ${v}: ${r.q}`);
       if(TEXT[k])need(TEXT[k](r.q,r.chk),'уравнение в тексте не то: '+r.q);
       need(!/\d\.\d/.test(r.q+r.sol.join(' ')+(r.pic||'').replace(/<[^>]*>/g,' ')),'точка вместо запятой: '+r.q+r.sol.join(' '));
-      if(r.pic){need(r.pic[0]==='<'||PICS[r.pic],'нет рисунка');need(!/NaN|undefined/.test(r.pic),'рисунок с NaN');
+      need(r.pic,'задача без рисунка');{need(r.pic[0]==='<'||PICS[r.pic],'нет рисунка');need(!/NaN|undefined/.test(r.pic),'рисунок с NaN');
         // каждое число с рисунка есть в условии
         const Q=nums(r.q.replace(/\u00a0/g,' '));for(const m of r.pic.matchAll(/<text[^>]*>([^<]*)<\/text>/g)){if(/^[A-Z][₀-₉\d]*$/.test(m[1])||(r.free&&r.free.test(m[1])))continue;for(const n of nums(m[1]))need(Q.includes(n),`на рисунке ${m[1]}, в условии нет: ${r.q}`);}}
       const a=CALC.ex(r.value),re=new RegExp('= '+a.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![\\d,/√])');if(r.hints.some(h=>re.test(h)))leak++;
@@ -285,7 +285,7 @@ mine.forEach(l=>{
       T.forEach(id=>{if(!x.right.includes(id)&&!x.why[id]&&!x.no)fail(w,`нет ответа на «${id}»`);});x.right.forEach(id=>{if(x.why[id])fail(w,'верный ответ объяснён как ошибка');});}
     else if(x.type==='number'){
       if(x.calc){cnt.calc++;const list=P3G[x.calc]||[x.calc];list.forEach(k=>{if(!P3[k])fail(w,'нет вида '+k);used.add(k);});}
-      else{cnt.number++;if(!isFinite(x.value)||!x.cond||!x.hints.length)fail(w,'число');const n=l.steps[i+1];if(!n||n.title!=='Решение')fail(w,'нет решения');
+      else{cnt.number++;if(!x.pic)fail(w,'задача без рисунка');if(!isFinite(x.value)||!x.cond||!x.hints.length)fail(w,'число');const n=l.steps[i+1];if(!n||n.title!=='Решение')fail(w,'нет решения');
         // последнее число решения — ответ
         const t=n.text.join(' ').replace(/\u00a0/g,' '),a=CALC.ex(x.value),dec=String(Math.round(x.value*1000)/1000).replace('.',',').replace('-','−');if(!t.includes(a)&&!t.includes(dec))fail(w,'в решении нет ответа '+a);
         if(x.hints.some(h=>new RegExp('= '+a.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![\\d,/√])').test(h)))fail(w,'подсказка выдаёт ответ');}}
