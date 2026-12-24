@@ -26,7 +26,7 @@ function ex(v){
   return (neg?'−':'')+s;
 }
 // ответ: точный вид и десятичное приближение
-const exd=v=>{const e=exact(v);return e&&(e.r!==1||e.q!==1)?`${ex(v)} ≈ ${dec(v)}`:ex(v);};
+const exd=v=>{const e=exact(v);return e&&(e.r!==1||e.q!==1)?`${ex(v)} ${e.r===1&&Number.isInteger(Math.round(v*1e9)/1e6)?'=':'≈'} ${dec(v)}`:ex(v);};
 const vec=a=>`(${a.map(ex).join('; ')})`;
 // ответы как в ЕГЭ: небольшие корни и знаменатели
 const niceOk=v=>{const e=exact(v);return !!e&&e.q<=30&&e.r<=70&&Math.abs(e.p)<=500;};
