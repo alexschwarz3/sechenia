@@ -39,6 +39,15 @@ const CHK={
     if(c.t==='perp'){const A=[0,0],q=T([0,0],[3,7],[8,1]);const rA=d(q.A,q.O)/d(q.A,q.N),rB=d(q.B,q.O)/d(q.B,q.M);return Math.hypot(c.an*rA,c.bm*rB);}
     const q=T([0,0],[3,7],[8,1]),bm=d(q.B,q.M);return c.t==='bo'?c.x*d(q.B,q.O)/bm:c.t==='om'?c.x*d(q.O,q.M)/d(q.B,q.O):c.x*bm/d(q.O,q.M);},
   pb_alt:c=>{const cy=(p,q)=>root(h=>ang([0,0],[p,h],[p+q,0])-90,1000,1e-6);if(c.t==='h')return cy(c.a,c.b);if(c.t==='hb')return root(q=>cy(c.a,q)-c.h,.001,1000);return Math.hypot(c.a,cy(c.a,c.c-c.a));},
+  // ---------- синус, косинус, тангенс ----------
+  pb_sinFind:c=>{const C=[0,0],A=[c.b,0],B=[0,c.a];need(Math.abs(d(A,B)-c.c)<1e-9,'не прямоугольный');return Math[c.t](ang(...(c.V==='A'?[B,A,C]:[A,B,C]))*RD);},
+  pb_sinPif:c=>{const a=c.a||Math.sqrt(c.c**2-c.b**2),b=c.b||Math.sqrt(c.c**2-c.a**2);return Math[c.t](ang([0,a],[b,0],[0,0])*RD);},
+  pb_tgFind:c=>c.c?Math.tan(Math.acos(c.g/c.c)):Math.tan(ang(...(c.V==='A'?[[0,c.a],[c.b,0],[0,0]]:[[c.b,0],[0,c.a],[0,0]]))*RD),
+  pb_spec:c=>{const T={AB:1,BC:Math.sin(c.f*RD),AC:Math.cos(c.f*RD)};return c.v*T[c.s]/T[c.g];},
+  pb_sideTrig:c=>{const v=c.fr[0]/c.fr[1],f=c.t==='sin'?Math.asin(v):c.t==='cos'?Math.acos(v):Math.atan(v),T={sin:Math.sin(f),cos:Math.cos(f),tg:Math.tan(f)}[c.t];return c.mul?c.g*T:c.g/T;},
+  pb_ident:c=>{const v=Math.sqrt(c.u/c.w),f=c.t==='sin'?Math.asin(v):Math.acos(v);return c.ask==='tg'?Math.tan(f):Math[c.ask](f);},
+  pb_grid:c=>{const f=ang(c.A,[0,0],c.B)*RD;need(f<Math.PI/2,'угол не острый');return c.ask==='tg'?Math.tan(f):Math[c.ask](f);},
+  pb_altTrig:c=>{const f=Math.asin(c.x/c.z);need(Math.abs(Math.cos(f)-c.y/c.z)<1e-9,'данные');const AB=c.ab||c.ac/Math.cos(f),A=[0,0],B=[AB,0],C=pol(AB*Math.cos(f),f/RD),h=toLine(C,A,B);return c.t==='ch'?h:c.t==='ah'?Math.sqrt(d(A,C)**2-h*h):Math.sqrt(d(B,C)**2-h*h);},
 //CHK//
 };
 
@@ -57,13 +66,13 @@ for(const k of kinds){
       need(r&&r.q&&r.sol.length>1&&r.chk,'пустая задача');
       need(!/undefined|NaN|null|\d{6,}|\d\.\d{3,}/.test(r.q+r.sol.join(' ')+r.hints.join(' ')),'мусор в тексте: '+r.q);
       need(nice(r.value),'некрасивый ответ '+r.value);
-      const v=f(r.chk,r);need(Math.abs(v-r.value)<=1e-6*Math.max(1,Math.abs(v)),`ответ ${r.value}, проверка ${v}: ${r.q}`);
+      const v=f(r.chk,r);need(Number.isFinite(v),'проверка не посчиталась');need(Math.abs(v-r.value)<=1e-6*Math.max(1,Math.abs(v)),`ответ ${r.value}, проверка ${v}: ${r.q}`);
       need(!/\d\.\d/.test(r.q+r.sol.join(' ')+(r.pic||'').replace(/<[^>]*>/g,' ')),'точка вместо запятой: '+r.q+r.sol.join(' '));
       if(r.pic){need(r.pic[0]==='<'||PICS[r.pic],'нет рисунка');need(!/NaN|undefined/.test(r.pic),'рисунок с NaN');
         // каждое число с рисунка есть в условии
         const Q=nums(r.q.replace(/\u00a0/g,' '));for(const m of r.pic.matchAll(/<text[^>]*>([^<]*)<\/text>/g)){if(/^[A-Z][₀-₉\d]*$/.test(m[1])||(r.free&&r.free.test(m[1])))continue;for(const n of nums(m[1]))need(Q.includes(n),`на рисунке ${m[1]}, в условии нет: ${r.q}`);}}
       const a=CALC.ex(r.value),re=new RegExp('= '+a.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![\\d,/√])');if(r.hints.some(h=>re.test(h)))leak++;
-      vals.add(r.q);
+      vals.add(r.q+(r.pic||''));
     }catch(e){fail(k,e.message);}
   }
   if(leak>NN*.35)fail(k,`подсказка выдаёт ответ (${leak} из ${NN})`);
