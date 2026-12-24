@@ -825,6 +825,12 @@ function renderPanel(){
   if(hwRun)hwPanel();
 }
 const TIP={line:'Нажми одну точку, потом другую.',cross:'Нажми туда, где линии пересекаются.',ext:'Нажми на нужное ребро.',par:'Нажми точку, потом прямую, которой новая будет параллельна.'};
+// вопрос не про фигуру на чертеже (темы с расчётами): куб рядом только сбивает, поэтому показываем один текст
+function plainQ(x){
+  if(!x||x.type!=='choice'||x.pic||x.hl||x.given||x.gen||x.drill||x.justify||!lesson||lesson.placement||lesson.review||lesson.def.exam||!(lesson.def.quiz||lesson.def.hideGivens))return false;
+  const lv=lesson.def.quiz?x.level:lesson.def.level;
+  return lv>=7&&!/куб|₁|1\b|тетраэдр|на чертеже|на рисунке/i.test(x.text+' '+x.options.map(o=>o.t).join(' '));
+}
 function renderLessonPanel(){
   const d=lesson.def,n=d.steps.length,x=curStep(),hideG=givensHidden();
   const kind=lesson.placement?'test':lesson.review?'review':d.exam?'exam':d.justifyRun?'justify':'lesson';
@@ -858,7 +864,7 @@ function renderLessonPanel(){
   // a "look" step explains what is highlighted on the drawing
   if(x&&x.type==='look'&&fb.kind!=='err'&&!lesson.pending){f.className='goal-fb look';f.textContent=x.body||'';}
   const peeking=lesson.peek!=null&&!lesson.finished;
-  renderSlide(peeking?d.steps[lesson.peek]:x&&(x.type==='theory'||((x.type==='number'||x.type==='choice')&&x.pic))&&!lesson.pending?x:null);
+  renderSlide(peeking?d.steps[lesson.peek]:x&&(x.type==='theory'||((x.type==='number'||x.type==='choice')&&x.pic)||plainQ(x))&&!lesson.pending?x:null);
   // answer options for questions
   const ch=$('goal-choices'),toTheory=theoryBefore(lesson.step)>=0;
   if(peeking){ch.hidden=true;}
@@ -881,7 +887,8 @@ function renderLessonPanel(){
   }else if(x&&x.type==='number'&&!lesson.pending){
     ch.hidden=false;
     if(!ch.querySelector('form')){
-      ch.innerHTML=`<form class="num-form" autocomplete="off"><label for="num-in">${esc(x.label||'Ответ')}</label><input id="num-in" inputmode="text" placeholder="например, 4,5√3 или 7.79"><button class="btn primary" type="submit">Проверить</button><p class="num-fb" aria-live="polite" hidden></p><p class="num-help">Можно писать дробь 9/2, корень √3 или 9√3/2, десятичную дробь.</p><div class="num-more"><button class="textbtn" type="button" data-num="hint">Подсказка</button><button class="textbtn" type="button" data-num="sol">Показать решение</button><button class="textbtn" type="button" data-num="rule">Правило</button></div></form>`;
+      ch.innerHTML=`<form class="num-form" autocomplete="off"><label for="num-in">${esc(x.label||'Ответ')}</label><input id="num-in" inputmode="text" placeholder="например, 4,5√3 или 7.79"><button class="btn primary" type="submit">Проверить</button><p class="num-fb" aria-live="polite" hidden></p><p class="num-help">Можно писать дробь 9/2, корень √3 или 9√3/2, десятичную дробь.</p><div class="num-more"><button class="textbtn" type="button" data-num="hint">Подсказка</button><button class="textbtn" type="button" data-num="sol">Показать решение</button><button class="textbtn" type="button" data-num="rule">Правило</button><button class="textbtn" type="button" data-num="tab" aria-expanded="false">Таблица</button></div><div class="num-tab" hidden>${trigTable()}</div></form>`;
+      ch.querySelector('[data-num="tab"]').onclick=e=>{const t=ch.querySelector('.num-tab');t.hidden=!t.hidden;e.currentTarget.setAttribute('aria-expanded',!t.hidden);fitSlide();};
       ch.querySelector('[data-num="hint"]').onclick=numHint;ch.querySelector('[data-num="sol"]').onclick=()=>numSolution(false);ch.querySelector('[data-num="rule"]').onclick=peekTheory;
       ch.querySelector('form').onsubmit=e=>{e.preventDefault();checkNumber(ch.querySelector('input').value);};
     }
@@ -895,6 +902,9 @@ function renderLessonPanel(){
     ch.querySelector('[data-num="hint"]').hidden=ex||numHints(x).length<=(lesson.hintN||0);
     ch.querySelector('[data-num="sol"]').hidden=ex||!hasSolution()||!((lesson.tried||[]).length||lesson.hintN);
     ch.querySelector('[data-num="rule"]').hidden=!toTheory;
+    // таблица sin, cos, tg — там, где в задаче или её решении есть углы
+    {const n=d.steps[lesson.step+1],w=[x.cond,x.label,x.text,x.hint,...(x.hints||[]),...(hasSolution()?n.text:[])].join(' '),on=!ex&&/sin|cos|tg|[346][05]°/.test(w);
+    ch.querySelector('[data-num="tab"]').hidden=!on;if(!on)ch.querySelector('.num-tab').hidden=true;}
   }else{ch.hidden=true;ch.innerHTML='';}
   fitSlide();
   const busy=!lesson.finished&&!lesson.pending;
@@ -1568,7 +1578,8 @@ $('btn-demo').onclick=()=>{
 // ---------- numeric answers (task 14: area of a section) ----------
 // accepts 4,5√3 · 9√3/2 · 7.79 · 3*sqrt(2) · 18^(1/2)
 function parseAnswer(raw){
-  let e=String(raw).trim().toLowerCase().replace(/,/g,'.').replace(/\s+/g,'').replace(/×|·/g,'*').replace(/:/g,'/');
+  // «12 см», «45°»: единицы не мешают
+  let e=String(raw).trim().toLowerCase().replace(/\s*((см|дм|мм|м)\s*[²³23]?|°|град[а-яё]*\.?|ед\.?)\.?$/,'').trim().replace(/,/g,'.').replace(/\s+/g,'').replace(/×|·/g,'*').replace(/:/g,'/');
   if(!e||!/^[0-9.+\-*/()√^sqrt]+$/.test(e))return NaN;
   e=e.replace(/sqrt/g,'√').replace(/√\(/g,'Math.sqrt(').replace(/√([0-9.]+)/g,'Math.sqrt($1)');
   e=e.replace(/([0-9.)])(Math)/g,'$1*$2').replace(/\)\(/g,')*(').replace(/\^/g,'**');
@@ -1584,9 +1595,12 @@ function checkNumber(raw){
   if(Math.abs(v-want)<=Math.max(0.015*Math.abs(want),0.01)){lessonCheck('number');return;}
   stepHelp=true;(lesson.tried=lesson.tried||[]).push(v);
   if(lesson.tried.length>=3&&hasSolution())return numSolution(true);
-  const left=hasSolution()?3-lesson.tried.length:0,h=numHints(x).length>(lesson.hintN||0);
-  setFeedback('err',`${String(Math.round(v*1000)/1000).replace('.',',')} — не подходит. ${h?'Нажми «Подсказка» — покажу, с чего начать.':x.calcTask?'Проверь вычисления или посмотри решение.':x.hint||'Проверь длины сторон и формулу площади.'}${left===1?' Осталась одна попытка.':''}`);renderAll();
+  const left=hasSolution()?3-lesson.tried.length:0,H=numHints(x),k=lesson.hintN||0;
+  // открытая подсказка остаётся на экране
+  const tip=k<H.length?(k?'Открой следующую подсказку.':'Нажми «Подсказка» — покажу, с чего начать.'):hasSolution()?'Проверь вычисления или посмотри решение.':k?'Проверь вычисления.':x.hint||'Проверь вычисления.';
+  setFeedback('err',`${String(Math.round(v*1000)/1000).replace('.',',')} — не подходит. ${tip}${left===1?' Осталась одна попытка.':''}${k&&H[k-1]?` Подсказка была такая: ${H[k-1]}`:''}`);renderAll();
 }
+const trigTable=()=>`<table><tr><th></th><th>30°</th><th>45°</th><th>60°</th></tr>${[['sin','1/2','√2/2','√3/2'],['cos','√3/2','√2/2','1/2'],['tg','√3/3','1','√3']].map(r=>'<tr><th>'+r[0]+'</th>'+r.slice(1).map(c=>'<td>'+mt(c)+'</td>').join('')+'</tr>').join('')}</table>`;
 // подсказки числовой задачи по ступеням: свои у задачи (hints), иначе — первые строки её решения, без ответа
 const hasSolution=()=>{const n=lesson&&lesson.def.steps[lesson.step+1];return !!(n&&n.type==='theory'&&n.title==='Решение');};
 function numHints(x){

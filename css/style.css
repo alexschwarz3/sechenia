@@ -2458,3 +2458,8 @@ body:has(#settings:not([hidden])) .stats-ban{display:none}
 .num-form:has(.num-fb:not([hidden])) .num-help{display:none}
 @media (max-height:620px){.num-help{display:none}.num-fb{max-height:26vh}}
 .m-sub{font-size:.68em;vertical-align:-.28em;line-height:0}
+.num-tab{grid-column:1/-1}
+.num-tab table{width:100%;border-collapse:collapse;background:var(--chip);border-radius:12px;font-size:15px}
+.num-tab th,.num-tab td{padding:5px 6px;text-align:center;font-weight:500}
+.num-tab th{font-weight:600}
+.num-tab[hidden]{display:none}
