@@ -28,6 +28,11 @@ const FEET=f=>{const A=[0,0],C=[5,0],B=pol(5.4,f),E=meet(A,C,B,add(B,[0,1])),F=m
 const BTR=(u,v,s)=>{const ab=Math.hypot(u,v),al=2*Math.atan2(v,u)/RD,A=[0,0],B=pol(ab,al),C=[B[0]+s*ab,B[1]],K=meet(A,pol(1,al/2),B,add(B,pol(1,(al-180)/2))),D=meet(C,K,A,[1,0]);need(Math.abs(d(A,K)-u)<1e-6&&Math.abs(d(B,K)-v)<1e-6,'биссектрисы');need(D[0]>0&&K[1]>0&&K[1]<B[1],'трапеции нет');return {A,B,C,D,K};};
 // описанный четырёхугольник: x — отрезки касательных из вершин, центр окружности в (0; 0)
 const TANQ=x=>{const r=root(r=>x.reduce((s,t)=>s+Math.atan(t/r),0)-Math.PI,.001,1e3);let t=0;return x.map(v=>{const h=Math.atan(v/r)/RD;t+=h;const p=pol(Math.hypot(v,r),t);t+=h;return p;});};
+// векторы прямо с рисунка: начало линии и остриё стрелки, единица — по засечке на оси
+const ARROWS=p=>{const ax=p.match(/M([-\d.]+) ([-\d.]+)V[-\d.]+M([-\d.]+) ([-\d.]+)H[-\d.]+" fill="none" stroke="var\(--muted\)"/).slice(1).map(Number),O=[ax[2]+3,ax[1]+3],u=ax[0]-O[0];
+  return ['--accent','--given'].map(c=>{const m=p.match(new RegExp(`<path d="M([-\\d.]+) ([-\\d.]+)L[^"]*" fill="none" stroke="var\\(${c}\\)"[^>]*/><path d="M([-\\d.]+) ([-\\d.]+)L[^"]*Z" fill="var\\(${c}\\)"`)).slice(1).map(Number);return [(m[2]-m[0])/u,(m[1]-m[3])/u];});};
+// все подписи целиком внутри рисунка
+const inside=p=>{if(!p||p[0]!=='<')return '';const [x0,y0,w,h]=p.match(/viewBox="([^"]+)"/)[1].split(' ').map(Number);for(const m of p.matchAll(/<text x="([-\d.]+)" y="([-\d.]+)"[^>]*?font-size="([\d.]+)"[^>]*>([^<]*)</g)){const [x,y,s]=m.slice(1,4).map(Number),q=m[4].length*s*.31;if(x-q<x0-.5||x+q>x0+w+.5||y-s*.8<y0-.5||y+s*.25>y0+h+.5)return `подпись «${m[4]}» обрезана`;}return '';};
 const CHK={
   // ---------- подобие ----------
   pb_prop:c=>c.t==='f'?c.x*c.a1/c.a:c.x*c.a/c.a1,
@@ -94,6 +99,7 @@ const CHK={
   pb_vSum:c=>{if(c.t==='rect'){const A=[0,0],B=[c.b,0],v=[0,c.a];return len(c.mi?sub(B,v):add(B,v));}return len(add(mul(c.a,c.k),mul(c.b,c.m)));},
   pb_vLen:c=>{if(c.t==='d')return d(c.A,c.B);if(c.t==='mid')return lerp(c.A,c.B,.5)[c.w];const [a,b,m]=[d(c.B,c.C),d(c.A,c.C),d(c.A,c.B)];return Math.sqrt(2*b*b+2*m*m-a*a)/2;},
   pb_dot:c=>c.t==='c'?(len(add(c.a,c.b))**2-len(c.a)**2-len(c.b)**2)/2:c.t==='la'?dot(pol(c.x,20),pol(c.y,20+c.f)):root(y=>ang(c.a,[0,0],[c.x,y])-90,-500,500),
+  pb_vGrid:(c,r)=>{const [a,b]=ARROWS(r.pic);need(d(a,c.a)<.05&&d(b,c.b)<.05,`на рисунке ${a} и ${b}, в данных ${c.a} и ${c.b}`);const q=a.map(Math.round),w=b.map(Math.round);return c.t==='dot'?dot(q,w):c.t==='len'?len(add(q,w)):w[0]+w[1];},
   pb_vAng:c=>{const f=ang(c.a,[0,0],c.b);return c.deg?f:Math.cos(f*RD);},
   pb_line:c=>{const P=(k,b)=>[[0,b],[1,k+b]];if(c.t==='on')return meet(...P(c.k,c.b),[c.x,0],[c.x,1])[1];if(c.t==='cross')return meet(...P(c.k1,c.b1),...P(c.k2,c.b2))[c.w?0:1];if(c.t==='k'){const p=meet(c.A,c.B,[0,0],[0,1]),q=meet(c.A,c.B,[1,0],[1,1]);return q[1]-p[1];}return meet(c.M,add(c.M,[1,c.k]),[0,0],[0,1])[1];},
   pb_circEq:c=>c.t==='r'?root(R=>R*R-c.R2,0,1e3):c.t==='cen'?c.a+c.b:c.t==='thr'?d(c.C,c.A):(()=>{const f=x=>(x-c.a)**2+c.b**2-25;return root(f,c.a,c.a+50)-root(x=>f(x),c.a-50,c.a);})(),
@@ -158,7 +164,7 @@ for(const k of kinds){
       const LT=lang([r.q,...r.sol,...r.hints].join(' '));need(!LT,LT);need(!P3G.pb_ege1.includes(k)||!/Найди /.test(r.q),'в ЕГЭ — «Найдите»');
       if(TEXT[k])need(TEXT[k](r.q,r.chk),'уравнение в тексте не то: '+r.q);
       need(!/\d\.\d/.test(r.q+r.sol.join(' ')+(r.pic||'').replace(/<[^>]*>/g,' ')),'точка вместо запятой: '+r.q+r.sol.join(' '));
-      need(r.pic,'задача без рисунка');{need(r.pic[0]==='<'||PICS[r.pic],'нет рисунка');need(!/NaN|undefined/.test(r.pic),'рисунок с NaN');
+      need(r.pic,'задача без рисунка');{need(r.pic[0]==='<'||PICS[r.pic],'нет рисунка');need(!/NaN|undefined/.test(r.pic),'рисунок с NaN');need(!inside(r.pic),inside(r.pic));
         // каждое число с рисунка есть в условии
         const Q=nums(r.q.replace(/\u00a0/g,' '));for(const m of r.pic.matchAll(/<text[^>]*>([^<]*)<\/text>/g)){if(/^[A-Z][₀-₉\d]*$/.test(m[1])||(r.free&&r.free.test(m[1])))continue;for(const n of nums(m[1]))need(Q.includes(n),`на рисунке ${m[1]}, в условии нет: ${r.q}`);}}
       const a=CALC.ex(r.value),re=new RegExp('= '+a.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![\\d,/√])');if(r.hints.some(h=>re.test(h)))leak++;
@@ -181,7 +187,7 @@ const EX={
   'Свойство биссектрисы треугольника':['6 9 10',()=>CHK.pb_bis({t:'al',ab:6,bc:9,ac:10})],
   'Точка пересечения медиан':['18',()=>CHK.pb_med({t:'bo',x:18})],
   'Высота к гипотенузе':['2 8',()=>CHK.pb_alt({t:'h',a:2,b:8})],
-  'Синус и косинус острого угла':['6 8 10',()=>CHK.pb_sinFind({t:'cos',V:'B',a:6,b:8,c:10})],
+  'Синус и косинус острого угла':['20 21 29',()=>CHK.pb_sinFind({t:'cos',V:'B',a:20,b:21,c:29})],
   'Тангенс: крутизна подъёма':['3 4',()=>CHK.pb_tgFind({V:'B',a:3,b:4})],
   'Углы 30°, 45° и 60°':['60 12',()=>CHK.pb_spec({f:60,g:'AB',s:'AC',v:12})],
   'Найти сторону через угол':['2 5 15',()=>CHK.pb_sideTrig({t:'sin',fr:[2,5],g:15,mul:true})],
@@ -277,7 +283,7 @@ let rules=0;for(const [n,f] of Object.entries(RULE)){rules++;for(let i=0;i<200;i
 const mine=LESSONS.slice(before.S),used=new Set(),titles={};
 LESSONS.forEach(l=>{titles[l.title]=(titles[l.title]||0)+1;});
 Object.entries(titles).forEach(([t,n])=>{if(n>1)fail('название',`«${t}» — ${n} раза`);});
-const okPic=(w,p)=>{if(p&&p[0]!=='<'&&!PICS[p])fail(w,'нет рисунка '+p);if(p&&/NaN|undefined/.test(p))fail(w,'NaN в рисунке');};
+const okPic=(w,p)=>{if(p&&p[0]!=='<'&&!PICS[p])fail(w,'нет рисунка '+p);if(p&&/NaN|undefined/.test(p))fail(w,'NaN в рисунке');if(inside(p))fail(w,inside(p));};
 const junk=(w,t)=>{const L=lang(t);if(L)fail(w,L);if(/Найдите|Докажите/.test(t)&&!/^(Задач|Задани|Как устроено задание)/.test(w))fail(w,'на «ты»: '+t);if(/undefined|NaN|\d\.\d/.test(t))fail(w,'мусор: '+t);if(/\p{Extended_Pictographic}/u.test(t))fail(w,'эмодзи: '+t);};
 const opts=(w,x)=>{const o=x.options;if(!o||o.length<2||!o[x.correct])return fail(w,'нет вариантов');if(new Set(o.map(q=>q.t)).size!==o.length)fail(w,'повтор вариантов');o.forEach((q,i)=>{junk(w,q.t+(q.why||''));if(i!==x.correct&&!q.why)fail(w,'нет объяснения: '+q.t);});};
 let cnt={theory:0,choice:0,tap:0,number:0,calc:0};
@@ -300,6 +306,8 @@ mine.forEach(l=>{
 // урок без таблицы sin, cos, tg: в нём нет тригонометрии — ни в тексте, ни в задачах
 mine.filter(l=>l.noTrig).forEach(l=>l.steps.forEach((x,i)=>{let t=[].concat(x.text||'',x.cond||'',x.hints||[],x.ok||'').join(' ');if(x.calc)for(const k of P3G[x.calc]||[x.calc])for(let j=0;j<30;j++){const r=CALC.make(k);t+=r.q+r.sol.join(' ')+r.hints.join(' ');}
   if(/(?<![a-z])(sin|cos|tg)(?![a-z])/.test(t))fail(l.title,'noTrig, но есть тригонометрия, шаг '+(i+1));}));
+// пример не повторяется следом в задачах; в теме «Задание 1 ЕГЭ» ответы годятся для бланка
+{const nm=s=>(s.replace(/\u00a0/g,' ').match(/(?<![₀-₉A-Za-z])\d+(,\d+)?(√\d+)?/g)||[]).sort().join(' ');mine.forEach(l=>{const E=l.steps.filter(x=>x.type==='number'&&!x.calc),K=new Set(l.steps.filter(x=>x.calc).flatMap(x=>P3G[x.calc]||[x.calc])),z=LEVELS[l.level].title==='Задание 1 ЕГЭ';for(const k of K)for(let j=0;j<120;j++){const r=P3[k](Math.random);if(E.some(e=>Math.abs(e.value-r.value)<1e-9&&nm(e.cond)===nm(r.q))){fail(l.title,'задача повторяет пример: '+r.q);break;}if(z&&Math.abs(r.value*1000-Math.round(r.value*1000))>1e-9){fail(l.title,k+': не для бланка '+r.value);break;}}});}
 kinds.forEach(k=>{if(!/pb_eg_/.test(k)&&!used.has(k))fail(k,'вид нигде не используется');});
 for(let i=before.L;i<LEVELS.length;i++){const q=QUIZ[i];okPic('тема',LEVELS[i].pic);if(!q||q.length<14)fail(LEVELS[i].title,'вопросов теста '+(q||[]).length);q.forEach((x,j)=>{const w=`${LEVELS[i].title}: вопрос ${j+1}`;opts(w,x);okPic(w,x.pic);junk(w,x.text);});if(new Set(q.map(x=>x.text)).size!==q.length)fail(LEVELS[i].title,'повтор вопроса');}
 console.log(`Тем ${LEVELS.length-before.L}, уроков ${mine.length}, видов задач ${kinds.length} по ${NN}; примеров ${Object.keys(EX).length}, правил ${rules} по 200 случайных фигур; шаги: ${JSON.stringify(cnt)}`);
