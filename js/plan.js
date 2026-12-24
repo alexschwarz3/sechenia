@@ -25,7 +25,7 @@ const PLAN=(()=>{
       seg:(t,st='ink',q={})=>{const p=ids(t).map(g),d='M'+p.map(v=>v.join(' ')).join('L');return `<path${q.tap?` data-line="${q.tap===1?t:q.tap}"`:''} d="${d}" fill="none" ${line(st)}/>`+hit(q.tap&&(q.tap===1?t:q.tap),d);},
       // прямая: продолжена за концы на e клеток (единиц)
       ln:(t,st='ink',e=1,q={})=>{const [a,b]=ids(t).map(v=>P[v]),l=Math.hypot(b[0]-a[0],b[1]-a[1]),u=[(b[0]-a[0])/l*e,(b[1]-a[1])/l*e],A=g([a[0]-u[0],a[1]-u[1]]),Z=g([b[0]+u[0],b[1]+u[1]]),d=`M${A.join(' ')}L${Z.join(' ')}`;return `<path${q.tap?` data-line="${q.tap===1?t:q.tap}"`:''} d="${d}" fill="none" ${line(st)}/>`+hit(q.tap&&(q.tap===1?t:q.tap),d);},
-      poly:(t,st='ink',fill='blue',q={})=>`<path${q.tap?` data-tap="${q.tap===1?t:q.tap}"`:''} d="M${ids(t).map(g).map(v=>v.join(' ')).join('L')}Z" fill="${FILL[fill]||fill}" ${st==='no'?'stroke="none"':line(st)}/>`,
+      poly:(t,st='ink',fill='blue',q={})=>`<path${q.tap?` data-line="${q.tap===1?t:q.tap}" data-tap="${q.tap===1?t:q.tap}" pointer-events="all"`:''} d="M${ids(t).map(g).map(v=>v.join(' ')).join('L')}Z" fill="${FILL[fill]||fill}" ${st==='no'?'stroke="none"':line(st)}/>`,
       circ:(c,r,st='ink',fill='none')=>{const p=g(c);return `<circle cx="${p[0]}" cy="${p[1]}" r="${r1(r*s)}" fill="${FILL[fill]||fill}" ${line(st)}/>`;},
       // дуга окружности с центром O от A к B против часовой стрелки
       arc:(c,a,b,st='hot',q={})=>{const O=P[c],A=P[a],Z=P[b],r=Math.hypot(A[0]-O[0],A[1]-O[1]),t0=Math.atan2(A[1]-O[1],A[0]-O[0]);let dt=Math.atan2(Z[1]-O[1],Z[0]-O[0])-t0;while(dt<=0)dt+=2*Math.PI;const d=`M${g(A).join(' ')}A${r1(r*s)} ${r1(r*s)} 0 ${dt>Math.PI?1:0} 0 ${g(Z).join(' ')}`;
