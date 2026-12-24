@@ -24,9 +24,9 @@ const WELCOME=(()=>{
     el=document.createElement('div');el.className='welcome w-cover';el.setAttribute('role','dialog');el.setAttribute('aria-label','Знакомство с сайтом');
     el.innerHTML=`<div class="w-scroll"><div class="w-stage">
       <button class="w-skip">Пропустить</button>
-      <p class="w-kick"><span class="w-logo">${LOGO}</span><span class="w-kt">Тренажёр по стереометрии</span></p>
+      <p class="w-kick"><span class="w-logo">${LOGO}</span><span class="w-kt">Тренажёр по геометрии, 7–11 класс</span></p>
       <div class="w-word" aria-label="Сечения"><span class="w-half w-top">СЕЧЕНИЯ</span><span class="w-half w-bot">СЕЧЕНИЯ</span><i class="w-cut"></i><i class="w-plane"></i></div>
-      <div class="w-lead"><h2>Сечение — это след плоскости внутри фигуры</h2><p>Сайт научит строить любые сечения — шаг за шагом, с объяснением каждого хода. Смотри, как это выглядит</p>
+      <div class="w-lead"><h2>Геометрия по шагам: от углов до сечений</h2><p>Планиметрия, стереометрия и подготовка к ОГЭ и ЕГЭ — с объяснением каждого хода. Смотри, как это выглядит</p>
         <button class="btn primary w-try">Показать</button></div>
       <p class="w-hint">Листай вниз<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></p>
     </div><div class="w-track"></div></div>`;
@@ -114,9 +114,9 @@ const WELCOME=(()=>{
     <g class="wc-lab">${Object.entries(CUBE).map(([k,[x,y]])=>`<text x="${x+(x<100?-14:10)}" y="${y+(y>150?18:-6)}">${k[0]}${k[1]?'<tspan dy="4" font-size="10">1</tspan>':''}</text>`).join('')}</g></svg>`;
   const lerp2=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
   const CH=[
-    {k:'Курс',h:'Курс с нуля до ЕГЭ',t:'19 тем и 170 коротких уроков по 3–5 минут. Каждая тема — своя фигура: пройденное закрашивается сечением',
+    {k:'Курс',h:'Геометрия с 7 по 11 класс',t:'43 темы и больше 340 коротких уроков: планиметрия, стереометрия, ОГЭ. Каждая тема — своя фигура, пройденное закрашивается',
      build(v){const L=typeof LEVELS!=='undefined'?LEVELS:[];
-       v.innerHTML=`<div class="wc-course">${[0,1,2,3,4].map(k=>`<div class="wc-row"><span class="wc-fig" data-k="${k}"></span><span class="wc-tt"><b>Тема ${k+1}</b>${(L[k]||{}).title||''}</span><i class="wc-bar"><i></i></i></div>`).join('')}<p class="wc-more">и ещё 14 тем — до задания 14</p></div>`;
+       v.innerHTML=`<div class="wc-course">${[0,1,2,3,4].map(k=>`<div class="wc-row"><span class="wc-fig" data-k="${k}"></span><span class="wc-tt"><b>Тема ${k+1}</b>${(L[k]||{}).title||''}</span><i class="wc-bar"><i></i></i></div>`).join('')}<p class="wc-more">и ещё 38 тем</p></div>`;
        const figs=[...v.querySelectorAll('.wc-fig')],bars=[...v.querySelectorAll('.wc-bar i')],last=[];
        return a=>figs.forEach((f,k)=>{const t=Math.round(clamp(a*5.4-k,0,1)*25)/25;if(last[k]!==t){last[k]=t;f.innerHTML=svgOf(solidOf(k),t,52);bars[k].style.width=(t*100)+'%';f.parentNode.classList.toggle('wc-done',t>=1);}});}},
     {k:'Урок',h:'Строишь сам, а сайт подсказывает',t:'Нажимаешь на точки — проводишь прямые. Застрял — подсказка ровно про твой шаг, а не готовый ответ',

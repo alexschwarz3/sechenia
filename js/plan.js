@@ -17,7 +17,7 @@ const PLAN=(()=>{
     const g=v=>{const p=Array.isArray(v)?v:P[v];if(!p)throw new Error('FIG: нет точки '+v);return [r1(cx+s*p[0]),r1(cy-s*p[1])];};
     const ids=t=>Array.isArray(t)?t:(t.match(/[A-ZА-Я][₀-₉′0-9]*/g)||[]),names=Object.keys(P).filter(n=>!(o.hide||'').includes(n));
     const mid=names.length?names.map(g).reduce((a,p)=>[a[0]+p[0]/names.length,a[1]+p[1]/names.length],[0,0]):[W/2,H/2];
-    const txt=(x,y,t,c,sz=14,b=700)=>`<text x="${r1(x)}" y="${r1(y+sz*.36)}" text-anchor="middle" fill="${c||'var(--ink)'}" font-weight="${b}" font-size="${sz}" stroke="var(--paper)" stroke-width="3" paint-order="stroke" stroke-linejoin="round">${esc(t)}</text>`;
+    const txt=(x,y,t,c,sz=14,b=700)=>`<text x="${r1(x)}" y="${r1(y+sz*.36)}" text-anchor="middle" pointer-events="none" fill="${c||'var(--ink)'}" font-weight="${b}" font-size="${sz}" stroke="var(--paper)" stroke-width="3" paint-order="stroke" stroke-linejoin="round">${esc(t)}</text>`;
     const hit=(tap,d)=>tap?`<path data-tap="${tap}" d="${d}" fill="none" stroke="transparent" stroke-width="26" stroke-linecap="round" pointer-events="stroke"/>`:'';
     const dir=(a,b)=>{const l=Math.hypot(b[0]-a[0],b[1]-a[1])||1;return [(b[0]-a[0])/l,(b[1]-a[1])/l];};
     const k={g,s,
@@ -46,12 +46,12 @@ const PLAN=(()=>{
       vec:(t,st='hot',label)=>{const [a,b]=ids(t).map(g),u=dir(a,b),e=[b[0]-u[0]*7,b[1]-u[1]*7],c=(ST[st]||ST.ink)[0];return `<path d="M${a.join(' ')}L${e.map(r1).join(' ')}" fill="none" ${line(st)}/><path d="M${b.join(' ')}L${r1(b[0]-u[0]*12-u[1]*5)} ${r1(b[1]-u[1]*12+u[0]*5)}L${r1(b[0]-u[0]*12+u[1]*5)} ${r1(b[1]-u[1]*12-u[0]*5)}Z" fill="${c}"/>`+(label?k.len(t,label,st):'');},
       // подпись отрезка снаружи фигуры; q.in — с другой стороны
       len:(t,label,st='ink',q={})=>{const [a,b]=ids(t).map(g),u=dir(a,b),m=[(a[0]+b[0])/2,(a[1]+b[1])/2];let n=[-u[1],u[0]];if((n[0]*(m[0]-mid[0])+n[1]*(m[1]-mid[1])<0)!==!!q.in)n=[-n[0],-n[1]];const w=8+Math.abs(n[0])*String(label).length*3.6;return txt(m[0]+n[0]*(w+3),m[1]+n[1]*(w+3),label,(ST[st]||ST.ink)[0],14);},
-      dot:(t,c='var(--ink)',q={})=>ids(t).map(v=>{const p=g(v);return `<circle${q.tap?` data-line="${v}"`:''} cx="${p[0]}" cy="${p[1]}" r="3.6" fill="${c}"/>`+(q.tap?`<circle data-tap="${v}" cx="${p[0]}" cy="${p[1]}" r="18" fill="transparent"/>`:'');}).join(''),
+      dot:(t,c='var(--ink)',q={})=>ids(t).map(v=>{const p=g(v);return `<circle${q.tap?` data-line="${v}"`:''} cx="${p[0]}" cy="${p[1]}" r="3.6" fill="${c}" pointer-events="none"/>`+(q.tap?`<circle data-tap="${v}" cx="${p[0]}" cy="${p[1]}" r="18" fill="transparent"/>`:'');}).join(''),
       // свободная надпись в координатах чертежа
       note:(x,y,t,c)=>txt(...g([x,y]),t,c||'var(--muted)',12.5,500)};
     let grid='';if(o.grid){const u=o.grid===true||o.grid===1?1:o.grid;let d='';for(let x=Math.floor((0-cx)/s/u)*u;x*s+cx<=W;x+=u)d+=`M${r1(x*s+cx)} 0V${H}`;for(let y=Math.floor((cy-H)/s/u)*u;cy-y*s>=0;y+=u)d+=`M0 ${r1(cy-y*s)}H${W}`;grid=`<rect width="${W}" height="${H}" fill="var(--paper)"/><path d="${d}" stroke="var(--line)" stroke-opacity=".45" stroke-width="1" fill="none"/>`/* фон закрывает клетку карточки: видна только клетка задачи */;}
     const body=[].concat(items(k)).filter(Boolean).join('');
-    const label=names.map(n=>{const p=g(n),d=(o.off||{})[n];let u=dir(mid,p);if(Math.hypot(p[0]-mid[0],p[1]-mid[1])<3)u=[.7,-.7];const q=d?[p[0]+d[0],p[1]+d[1]]:[p[0]+u[0]*15,p[1]+u[1]*14];return (o.dots===false?'':`<circle cx="${p[0]}" cy="${p[1]}" r="2.8" fill="var(--ink)"/>`)+txt(q[0],q[1],n.replace(/1/g,'₁'),'var(--ink)',15);}).join('');
+    const label=names.map(n=>{const p=g(n),d=(o.off||{})[n];let u=dir(mid,p);if(Math.hypot(p[0]-mid[0],p[1]-mid[1])<3)u=[.7,-.7];const q=d?[p[0]+d[0],p[1]+d[1]]:[p[0]+u[0]*15,p[1]+u[1]*14];return (o.dots===false?'':`<circle cx="${p[0]}" cy="${p[1]}" r="2.8" fill="var(--ink)" pointer-events="none"/>`)+txt(q[0],q[1],n.replace(/1/g,'₁'),'var(--ink)',15);}).join('');
     return `<svg viewBox="0 0 ${W} ${H}" role="img" font-family="PT Serif, Georgia, serif" font-style="italic">${grid}${body}${label}</svg>`;
   }
   const CUBE=[['A','A1',[1,2],'K'],['B','B1',[1,2],'L'],['C','C1',[1,2],'M']]; // чертёж куба под слайдом ученик не видит
