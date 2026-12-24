@@ -58,6 +58,22 @@ const K={
   parBis:([a],q)=>{const C=f=>{const B=pol(1,-f),h=B[1];return {B,C:[h/Math.tan(rad(-f/2)),h]};};if(has(q,'AB =')){const p=C(50);return a*dist(p.B,p.C)/dist(p.B,[0,0]);}if(has(q,'∠BAD =')){const p=C(a);return angle([0,0],p.C,p.B);}return solve(f=>{const p=C(f);return angle([0,0],p.C,p.B)-a;},1,179);},
   parZig:(n,q)=>{const Z=(a,b)=>angle([-1/Math.tan(rad(a)),1],[0,0],[-1/Math.tan(rad(b)),-1]);return has(q,'Найди угол ACB')?Z(n[0],n[1]):solve(b=>Z(n[1],b)-n[0],.1,89.9);},
   parBisTri:([a],q)=>{const f=has(q,'LK =')?70:a,t=triA((180-f)*.45,(180-f)*.55,5),ab=dist(t.A,t.B),bc=dist(t.B,t.C),r=ab/(ab+bc),L=at(t.A,t.C,r),K=at(t.B,t.C,r);return near(cross(sub(K,L),sub(t.B,t.A)),0,1e-9)?has(q,'LK =')?a*dist(t.B,K)/dist(L,K):angle(t.B,L,K):null;},
+  // 4. Сумма углов и прямоугольный треугольник
+  triAng:([x,y],q)=>{const t=has(q,'∠C =')?triA(x,y):triA(x,solve(c=>{const z=triA(x,c);return angle(z.A,z.B,z.C)-y;},.1,179.9-x));return has(q,'∠C =')?angle(t.A,t.B,t.C):angle(t.A,t.C,t.B);},
+  triAngK:([x,y,z],q)=>{const u=solve(u=>{const t=triA(x*u,z*u);return angle(t.A,t.B,t.C)-y*u;},.01,179.9/(x+z)),L=[x*u,y*u,z*u];return has(q,'больший')?Math.max(...L):Math.min(...L);},
+  isoAng:([a],q)=>{const ap=f=>{const t=triA(f,f);return angle(t.A,t.B,t.C);};return has(q,'Найди угол A')?solve(f=>ap(f)-a,.1,89.9):ap(a);},
+  extAng:([x,y],q)=>{const e=(a,b)=>{const t=triA(a,180-a-b);return angle(t.B,t.C,[2*t.C[0],0]);};return has(q,'Найди угол BCD')?e(x,y):solve(v=>e(v,y)-x,.1,179.9-y);},
+  extIso:([a])=>solve(f=>{const t=triA(f,f);return angle(at(t.A,t.B,2),t.B,t.C)-a;},.1,89.9),
+  triIneq:([a,b])=>{const v=[[a,a,b],[a,b,b]].filter(s=>triS(...s));return v.length===1?v[0].reduce((x,y)=>x+y):null;},
+  triMax:([a,b],q)=>{const v=[];for(let c=1;c<a+b+5;c++)if(triS(a,b,c))v.push(c);return has(q,'наибольшую')?v[v.length-1]:v[0];},
+  rtAng:([a],q)=>has(q,'Найди угол B')?angle([Math.cos(rad(a)),0],[0,Math.sin(rad(a))],[0,0]):solve(x=>{const B=[0,Math.tan(rad(x))];return angle([1,0],B,[0,0])-angle([0,0],[1,0],B)-a;},.1,89.9),
+  rtH:([a],q)=>{const C=pol(Math.cos(rad(a)),a),H=[C[0],0];return angle(has(q,'BCH')?[1,0]:[0,0],C,H);},
+  rt30:([f,x],q)=>{const c=1,ac=Math.cos(rad(f)),bc=Math.sin(rad(f));return has(q,'Найди катет BC')?x*bc:has(q,'Найди гипотенузу')?x/bc:x*ac;},
+  rt30h:([f,x],q)=>{const C=pol(Math.cos(rad(f)),f),bh=1-C[0];return has(q,'Найди BH')?x*bh:x/bh;},
+  rtMed:([x],q)=>{const r=dist(pol(Math.cos(rad(33)),33),[.5,0]);return has(q,'Найди CM')?x*r:x/r;},
+  rtMedAng:([a],q)=>{const C=pol(Math.cos(rad(a)),a),M=[.5,0];return has(q,'угол CMB')?angle(C,M,[1,0]):has(q,'угол MCB')?angle(M,C,[1,0]):angle(M,C,[C[0],0]);},
+  distBis:([x,y],q)=>{const h=has(q,'AL =')?Math.asin(x/y):.6,B=[0,Math.tan(h)],A=[1,0],l=B[1]/(B[1]+dist(A,B)),L=[l,0];return near(angle(A,B,L),angle(L,B,[0,0]))?has(q,'AL =')?y/dist(A,L):x*toLine(L,A,B)/l:null;},
+  distLine:(n,q)=>{const d=toLine(pol(1,30),[0,0],[1,0]);return has(q,'Найди расстояние')?n[1]*d:n[0]/d;},
 };
 // 1) задачи
 const t0=Date.now(),kinds=Object.keys(P3).filter(k=>k.startsWith('pa_'));let total=0;
