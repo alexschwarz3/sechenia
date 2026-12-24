@@ -2,12 +2,12 @@
 // Запуск: node tests/plan3.test.js
 const {PLAN:PL}=require('../js/plan.js');
 // запоминаем точки каждого чертежа
-let LAST=null;const fig0=PL.FIG;PL.FIG=(P,items,o)=>{LAST={P,o:o||{}};return fig0(P,items,o);};
+let LAST=null;const SVG=new Map(),fig0=PL.FIG;PL.FIG=(P,items,o)=>{LAST={P,o:o||{}};const s=fig0(P,items,o);SVG.set(s,(SVG.get(s)||[]).slice(0,40).concat(LAST));/* подобные фигуры без подписей рисуются одинаково */return s;};
 for(const f of ['plan1','plan2'])require('../js/'+f+'.js');// названия уроков не повторяются и с планиметрией
 const first=PL.LEVELS.length,firstL=PL.LESSONS.length;
 require('../js/plan3.js');
 const {CALC}=require('../js/calc.js');
-let fails=0;const fail=(...m)=>{if(fails++<15)console.log('  ✗',...m);};
+let fails=0;const fail=(...m)=>{if(fails++<40)console.log('  ✗',...m);};
 const near=(a,b,e=1e-6)=>Math.abs(a-b)<=e*Math.max(1,Math.abs(b));
 const N=300;
 const okQ=(w,o,c)=>{if(!(c>=0&&c<o.length)||o.length<2)fail(w,'нет верного ответа');if(new Set(o.map(x=>x.t)).size!==o.length)fail(w,'повтор варианта');o.forEach((x,i)=>{if(i!==c&&!x.why)fail(w,'нет объяснения к «'+x.t+'»');});
@@ -100,7 +100,7 @@ const M={
  '17arTs':(n,P)=>({g:[[d(P.A,P.D),n[0]],[d(P.B,P.C),n[1]],[d(P.A,P.B),n[2]],[ang(P.B,P.A,P.D),n[3]]],a:S(P.A,P.B,P.C,P.D),ok:TRP(P)}),
 // клетка: чертёж и есть условие; все вершины — в узлах и в поле рисунка
  '18leg':(n,P,q)=>({g:[[ang(P.A,P.C,P.B),90]],a:Math[q.includes('большего')?'max':'min'](d(P.A,P.C),d(P.B,P.C)),ok:NOD(P,'ABC')}),
- '18hyp':(n,P)=>({g:[],a:d(P.A,P.B),ok:NOD(P,'AB')}),
+ '18hyp':(n,P)=>({g:[],a:n[0]*d(P.A,P.B),ok:NOD(P,'AB')}),
  '18mid':(n,P)=>({g:[],a:d(mid(P.A,P.B),mid(P.B,P.C)),ok:NOD(P,'ABC')&&P.A[1]===P.C[1]}),
  '18midT':(n,P)=>({g:[],a:d(mid(P.A,P.B),mid(P.C,P.D)),ok:NOD(P,'ABCD')&&TRP(P)}),
  '18dist':(n,P)=>({g:[],a:toLine(P.A,P.B,P.C),ok:NOD(P,'ABC')}),
@@ -133,6 +133,11 @@ const M={
  '25par':(n,P)=>({g:[[d(P.O,P.A),n[0]],[toLine(P.O,P.A,P.D),n[1]],[toLine(P.O,P.A,P.C),n[2]],[toLine(P.O,P.A,P.B),n[2]],[toLine(P.O,P.B,P.C),n[2]]],a:S(P.A,P.B,P.C,P.D),ok:PGR(P)}),
  '25bis':(n,P)=>({g:[[d(P.A,P.M),n[0]],[d(P.M,P.B),n[1]],[ang(P.A,P.C,P.M),ang(P.M,P.C,P.B)],[ang(P.O,P.C,P.D),90]],a:d(P.C,P.D),ok:onC(P,'ABC')&&near(ang(P.D,P.A,P.B),180)}),
 };
+// подписи рисунка: каждое число есть в условии, каждая буква условия и решения есть на рисунке
+const labels=p=>[...String(p||'').matchAll(/<text[^>]*>([^<]*)<\/text>/g)].map(m=>m[1]),numOf=t=>[...String(t).matchAll(/\d+(?:,\d+)?(?:√\d+)?|√\d+/g)].map(m=>m[0]);
+const signs=(w,pic,text,sol='')=>{if(!/^<(svg|div)/.test(pic||''))return;const L=labels(pic);if(L.filter(x=>/^\d+$/.test(x)).length>=20)return;/* карта номеров */
+  const T=numOf(text);for(const x of L.flatMap(numOf))if(!T.includes(x))fail(w,'на рисунке число '+x+', которого нет в условии',text);
+  const seen=L.join(' '),need=new Set([...(text+' '+sol).replace(/[А-Яа-яЁё]+/g,' ').replace(/\bS(?= ?[=²])|\bP(?= ?=)|\d?R\b/g,' ').matchAll(/[A-Z]/g)].map(m=>m[0]));for(const c of need)if(!seen.includes(c))fail(w,'буквы '+c+' нет на рисунке',text);};
 const kinds=Object.keys(PL.P3).filter(k=>k.startsWith('pc_')&&!k.startsWith('pc_19')&&k!=='pc_24').map(k=>k.slice(3));
 const part1=k=>/^1[5-8]/.test(k);
 let cnt=0;
@@ -150,6 +155,7 @@ for(const k of kinds){
     if(!near(m.a,r.value,1e-5))fail(k,'ответ '+r.value+', измерено '+m.a,r.q);
     if(!(r.value>0))fail(k,'ответ не положителен',r.q);
     if(part1(k)&&!near(r.value*1000,Math.round(r.value*1000),1e-9))fail(k,'ответ не конечная дробь',r.value,r.q);
+    if(i<60)signs(k,r.pic,r.q,r.sol.join(' '));
     // последняя строка решения кончается ответом, подсказки ответа не выдают
     const last=r.sol[r.sol.length-1].replace(/[°.]+$/,'');if(last.split(/[= ]/).pop()!==r.ans)fail(k,'решение не приводит к ответу',r.ans,'|',last);
     for(const h of r.hints)if(!h.startsWith('Помни')&&h.replace(/\.$/,'').split('= ').pop()===r.ans)fail(k,'подсказка выдаёт ответ',h);
@@ -264,20 +270,26 @@ let st=0;const L=PL.LESSONS.slice(firstL);
 const okP=(w,p)=>{if(p&&p[0]!=='<'&&!PL.PICS[p])fail(w,'нет рисунка '+p);if(p&&/NaN|undefined/.test(p))fail(w,'мусор в рисунке');};
 for(const l of L){
   if(l.quiz){if(PL.QUIZ[l.level].length<14)fail(l.title,'мало вопросов');continue;}
+  if(/^Вариант/.test(l.title)&&!l.noRule)fail(l.title,'кнопка «Правило» в варианте');
   if(!l.steps.length||!l.outro||!l.intro.length)fail(l.title,'пустой урок');
   l.steps.forEach((x,i)=>{const w=l.title+' / шаг '+(i+1);st++;okP(w,x.pic);
-    if(x.type==='choice')okQ(w,x.options,x.correct);
+    if(x.type==='choice'){okQ(w,x.options,x.correct);signs(w,x.pic,x.text,x.options[x.correct].t);}
     else if(x.type==='tap'){const ids=new Set([...x.pic.matchAll(/data-tap="([^"]+)"/g)].map(m=>m[1]));
       for(const r of [...x.right,...Object.keys(x.why)])if(!ids.has(r))fail(w,'нет места '+r);
       for(const r of ids)if(!x.right.includes(r)&&!x.why[r]&&!x.no)fail(w,'нет объяснения для '+r);
       for(const r of x.right)if(x.why[r])fail(w,'верное место объяснено как ошибка: '+r);if(ids.size<=x.right.length)fail(w,'все места верные');}
     else if(x.type==='number'){if(x.calc){for(const c of [].concat(x.calc))for(let t=0;t<5;t++){const g=CALC.make(c);if(!g||(!g.options&&(!g.hints.length||!g.sol.length)))fail(w,'генератор '+c);if(g.options)okQ(w,g.options,g.correct);}}
-      else{if(!isFinite(x.value)||!x.cond||!x.hints.length)fail(w,'плохой пример');}}
+      else{if(!isFinite(x.value)||!x.cond||!x.hints.length)fail(w,'плохой пример');signs(w,x.pic,x.cond,l.steps[i+1].text.join(' '));
+        // разобранный пример меряем так же, как задачи
+        const k=x.kind,F0=SVG.get(x.pic);if(!M[k]||!F0)fail(w,'пример без проверки '+k);else{if(!F0.some(({P,o})=>{const m=M[k](nums(x.cond),P,x.cond,o);return m.g.every(([a,b])=>near(a,b,1e-5))&&m.ok!==false&&near(m.a,x.value,1e-5);}))fail(w,'пример неверен',x.cond);if(part1(k)&&!near(x.value*1000,Math.round(x.value*1000),1e-9))fail(w,'ответ не конечная дробь',x.value);}}
+      // строка под полем — как в бланке
+      const c=String(x.calc||''),t=PL.LEVELS[l.level].title,first1=/Задание 1[5-8]/.test(t)||/pc_1[5-8]/.test(c);if(first1&&!/целое число или десятичную/.test(x.help))fail(w,'нет строки под полем');if(/pc_19n/.test(c)&&!(x.anyOrder&&/без пробелов/.test(x.help)))fail(w,'№ 19 без anyOrder');
+      if(/^Вариант/.test(l.title)&&!/^№ (1[5-9]|2[35])$/.test(x.head||''))fail(w,'нет номера задания');}
     else if(x.type!=='theory'||!x.text.length)fail(w,'непонятный шаг '+x.type);
-    if(x.type==='theory'&&x.text.length>6)fail(w,'длинный слайд');
+    if(x.type==='theory'&&x.text.length>(x.title==='Как это записать'?8:6))fail(w,'длинный слайд');
   });
 }
-for(let v=first;v<PL.LEVELS.length;v++){PL.QUIZ[v].forEach((q,i)=>{const w=PL.LEVELS[v].title+' / вопрос '+(i+1);okP(w,q.pic);okQ(w,q.options,q.correct);});if(PL.LEVELS[v].course!=='oge')fail(PL.LEVELS[v].title,'не тот курс');}
+for(let v=first;v<PL.LEVELS.length;v++){PL.QUIZ[v].forEach((q,i)=>{const w=PL.LEVELS[v].title+' / вопрос '+(i+1);okP(w,q.pic);okQ(w,q.options,q.correct);signs(w,q.pic,q.text,q.options[q.correct].t);});if(PL.LEVELS[v].course!=='oge')fail(PL.LEVELS[v].title,'не тот курс');}
 {const t=PL.LESSONS.map(l=>l.title);for(const x of new Set(t.filter((v,i)=>t.indexOf(v)!==i)))fail('название повторяется',x);}
 console.log(`Темы: ${PL.LEVELS.length-first}, уроки: ${L.filter(l=>!l.quiz).length}, шагов: ${st}, вопросов в тестах: ${PL.LEVELS.slice(first).reduce((s,_,i)=>s+PL.QUIZ[first+i].length,0)}`);
 console.log(fails?`\nОшибок: ${fails}`:'\nВсё в порядке');process.exit(fails?1:0);
