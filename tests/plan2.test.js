@@ -225,7 +225,7 @@ const EX={
   'Две касающиеся окружности':['4 9',()=>CHK.pb_touch({t:'ab',R:9,r:4})],
   'Задача 17: высоты и подобие':['12 3 5',()=>CHK.pb_f1({t:'R',x:3,z:5,ef:12})],
   'Задача 17: биссектрисы в трапеции':['8 7',()=>CHK.pb_f2({t:'S',a:8,b:7,s:.3})],
-  'Задача 17: касание окружностей':['9 1',()=>CHK.pb_f3({t:'S',R:9,r:1})],
+  'Задача 17: касание окружностей':['8 2',()=>CHK.pb_f3({t:'S',R:8,r:2})],
   'Задача 17: отношения и площадь':['90',()=>CHK.pb_f4({t:'quad',m:1,n:2,S:90})]
 };
 {const done=new Set();LESSONS.slice(before.S).forEach(l=>l.steps.forEach(x=>{if(x.type!=='number'||x.calc)return;const e=EX[l.title];if(!e||done.has(l.title))return fail(l.title,'пример не проверен: '+x.cond);done.add(l.title);
