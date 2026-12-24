@@ -22,6 +22,12 @@ const circ=(A,B,C)=>{const m=lerp(A,B,.5),n=lerp(A,C,.5),p=sub(B,A),q=sub(C,A);r
 
 // длина дуги и площадь сектора, делённые на π: сумма миллиона хорд и треугольников
 const LEN=(r,w)=>1e6*2*r*Math.sin(w*RD/2e6)/Math.PI,SEC=(r,w)=>1e6*r*r*Math.sin(w*RD/1e6)/2/Math.PI;
+// остроугольный треугольник с углом f и высотами BE, CF
+const FEET=f=>{const A=[0,0],C=[5,0],B=pol(5.4,f),E=meet(A,C,B,add(B,[0,1])),F=meet(A,B,C,add(C,[B[1],-B[0]]));need(Math.abs(ang(B,E,C)-90)<1e-6&&Math.abs(ang(C,F,B)-90)<1e-6,'высоты');need(ang(A,B,C)<90&&ang(A,C,B)<90,'не остроугольный');return {A,B,C,E,F,ef:d(E,F),bc:d(B,C),s:area([A,E,F]),S:area([A,B,C]),R:d(circ(A,B,C),A)};};
+// трапеция: из A и B проведены биссектрисы, они сходятся в K; прямая CD проходит через K, BC = s · AB
+const BTR=(u,v,s)=>{const ab=Math.hypot(u,v),al=2*Math.atan2(v,u)/RD,A=[0,0],B=pol(ab,al),C=[B[0]+s*ab,B[1]],K=meet(A,pol(1,al/2),B,add(B,pol(1,(al-180)/2))),D=meet(C,K,A,[1,0]);need(Math.abs(d(A,K)-u)<1e-6&&Math.abs(d(B,K)-v)<1e-6,'биссектрисы');need(D[0]>0&&K[1]>0&&K[1]<B[1],'трапеции нет');return {A,B,C,D,K};};
+// описанный четырёхугольник: x — отрезки касательных из вершин, центр окружности в (0; 0)
+const TANQ=x=>{const r=root(r=>x.reduce((s,t)=>s+Math.atan(t/r),0)-Math.PI,.001,1e3);let t=0;return x.map(v=>{const h=Math.atan(v/r)/RD;t+=h;const p=pol(Math.hypot(v,r),t);t+=h;return p;});};
 const CHK={
   // ---------- подобие ----------
   pb_prop:c=>c.t==='f'?c.x*c.a1/c.a:c.x*c.a/c.a1,
@@ -64,7 +70,8 @@ const CHK={
     const a=c.a,f=b=>{const O=[(a+b)/2,2.3],R=d(O,[a,0]);return Math.sqrt(dot(O,O)-R*R);};return c.t==='mk'?f(a+c.ab):root(b=>f(b)-c.k,a,1000);},
   pb_inR:c=>{if(c.t==='r')return toLine(inc([0,0],[c.a,0],[0,c.b]),[0,0],[1,0]);if(c.t==='R')return d(circ([0,0],[c.a,0],[0,c.b]),[0,0]);return c.t==='S'?c.P*c.r/2:2*c.S/c.P;},
   pb_quadIn:c=>{if(c.t==='two'){need(c.A+c.B!==180,'сумма 180');return Math.max(180-c.A,180-c.B);}const w=2*c.g,B=[1,0],D=pol(1,w);return ang(B,pol(1,w/2),D);},
-  pb_quadOut:c=>c.t==='side'?c.a+c.c-c.b:c.t==='per'?2*(c.a+c.c):c.P*c.r/2,
+  pb_quadOut:c=>{const S=q=>q.map((v,i)=>d(v,q[(i+1)%4]));if(c.t==='s'){const x=[2,3,4,1],q=TANQ(x),P=S(q).reduce((a,b)=>a+b),r=toLine([0,0],q[0],q[1]);return area(q)*c.P*c.r/(P*r);}
+    const y=.4*Math.min(c.a,c.b||c.a),z=(c.b||c.a*.9)-y,s=S(TANQ([c.a-y,y,z,c.c-z]));need(Math.abs(s[0]-c.a)+Math.abs(s[2]-c.c)<1e-6,'данные');return c.t==='side'?s[3]:s.reduce((a,b)=>a+b);},
   // ---------- теоремы синусов и косинусов ----------
   pb_obt:c=>{if(c.t==='tab')return c.w==='sin'?pol(1,c.f)[1]:pol(1,c.f)[0];if(c.t==='cos')return pol(1,root(f=>-pol(1,f)[1]+c.x/c.z,90,180))[0];const f=ang([-5,0],[0,0],[c.b,c.a]);return pol(1,f)[c.w==='cos'?0:1];},
   pb_areaSin:c=>{const S=(b,k)=>area([[0,0],[k,0],pol(b,c.f)]);return c.t==='S'?S(c.b,c.c):c.t==='par'?area([[0,0],[c.c,0],add([c.c,0],pol(c.b,c.f)),pol(c.b,c.f)]):root(b=>S(b,c.c)-c.S,.01,1e4);},
@@ -103,6 +110,20 @@ const CHK={
   pb_zGridL:c=>c.t==='mid'?d(lerp(c.A,c.C,.5),lerp(c.B,c.C,.5)):c.t==='med'?d(c.C,lerp(c.A,c.B,.5)):toLine(c.C,c.A,c.B),
   pb_zMid:c=>{const A=[0,0],B=[2,5],C=[7,1];if(c.t==='par'){const D=add(A,sub(C,B)),K=lerp(B,C,.5),S=area([A,B,C,D]);return c.S*area(c.w?[A,B,K]:[A,K,C,D])/S;}const k=area([lerp(A,B,.5),B,lerp(B,C,.5)])/area([A,B,C]);return c.t==='S'?c.s/k:c.t==='s'?c.S*k:c.S*(1-k);},
   pb_zIso:c=>{const ab=c.ab||root(x=>{const [A,B,C]=tri(c.c,c.c,x);return Math.cos(ang(B,A,C)*RD)-c.cos;},.01,2*c.c-.01),[A,B,C]=tri(c.c,c.c,ab);return c.t==='ab'?ab:c.t==='h'?toLine(C,A,B):Math[c.t](ang(B,A,C)*RD);},
+  // ---------- задание 17 ЕГЭ ----------
+  pb_dblMed:c=>{if(c.t==='m'){const [B,C,A]=tri(c.b,c.c,c.a);return d(A,lerp(B,C,.5));}
+    // угол A, при котором медиана равна m
+    const f=root(t=>d([0,0],lerp([c.c,0],pol(c.b,t),.5))-c.m,.001,179.999);return area([[0,0],[c.c,0],pol(c.b,f)]);},
+  pb_feet:c=>{const q=FEET(Math.acos(c.x/c.q)/RD);return c.t==='ef'?c.bc*q.ef/q.bc:c.t==='bc'?c.ef*q.bc/q.ef:c.S*q.s/q.S;},
+  pb_ceva:c=>{const A=[0,0],B=[2,6],C=[8,1],K=lerp(A,B,c.m/(c.m+c.n)),M=lerp(B,C,c.p/(c.p+c.q)),O=meet(A,M,C,K),N=meet(B,O,A,C);return d(C,N)/d(N,A);},
+  pb_menel2:c=>{const A=[0,0],B=[2,6],C=[8,1],K=lerp(A,B,c.m/(c.m+c.n)),M=lerp(B,C,c.p/(c.p+c.q)),O=meet(A,M,C,K);return d(A,O)/d(O,M);},
+  pb_areaCev:c=>{const A=[0,0],B=[2,6],C=[8,1],M=lerp(B,C,c.p/(c.p+c.q)),S=area([A,B,C]);if(c.t==='abm')return c.S*area([A,B,M])/S;const K=lerp(A,B,c.m/(c.m+c.n));return c.S*(c.t==='kbm'?area([K,B,M]):area([A,K,M,C]))/S;},
+  pb_power:c=>{const [A,C,B]=tri(c.bc,c.ab,c.ac),K=lerp(A,B,c.ak/c.ab),O=circ(B,C,K),x=2*O[0]-c.ac,M=[x,0];need(x>0&&x<c.ac,'M не на стороне');need(Math.abs(d(O,M)-d(O,B))<1e-6,'окружность');return c.t==='am'?x:d(K,M);},
+  pb_touch:c=>{const T=(R,r)=>root(x=>d([0,R],[x,r])-R-r,0,1e3);if(c.t==='ab')return T(c.R,c.r);if(c.t==='r')return root(r=>T(c.R,r)-c.l,.01,1e3);const l=T(c.R,c.r);return lerp([0,c.R],[l,c.r],c.R/(c.R+c.r))[1];},
+  pb_f1:c=>{const q=FEET(Math.acos(c.x/c.z)/RD),k=c.ef/q.ef;return c.t==='bc'?k*q.bc:k*q.R;},
+  pb_f2:c=>{const s=c.t==='AD'?c.bc/c.w:c.s,q=BTR(c.a,c.b,s);return c.t==='S'?area([q.A,q.B,q.C,q.D]):c.t==='AB'?d(q.B,q.C)+d(q.A,q.D):(need(Math.abs(d(q.A,q.B)-c.w)<1e-6&&Math.abs(d(q.B,q.C)-c.bc)<1e-6,'данные'),d(q.A,q.D));},
+  pb_f3:c=>{const l=root(x=>d([0,c.R],[x,c.r])-c.R-c.r,0,1e3),K=lerp([0,c.R],[l,c.r],c.R/(c.R+c.r));return c.t==='S'?area([[0,0],[l,0],K]):d([0,0],K);},
+  pb_f4:c=>{const A=[0,0],B=[2,6],C=[8,1],K=lerp(A,B,c.m/(c.m+c.n)),M=lerp(A,C,.5),O=meet(B,M,C,K),S=area([A,B,C]);return c.t==='bo'?d(B,O)/d(O,M):c.S*(c.t==='S'?area([K,B,O]):area([A,K,O,M]))/S;},
 //CHK//
 };
 
@@ -144,6 +165,109 @@ for(const k of kinds){
 }
 for(const k of Object.keys(CHK))if(!P3[k])fail(k,'проверка есть, задачи нет');
 
+// ---------- разобранные примеры: числа из условия (сверяем с текстом) и ответ, посчитанный заново ----------
+const EX={
+  'Похожие фигуры и коэффициент':['4 10 6',()=>CHK.pb_prop({t:'f',a:4,a1:10,x:6})],
+  'Соответственные стороны':['6 9 4',()=>{const T=tri(5,4,6),U=T.map(p=>mul(p,9/6));return d(U[0],U[2]);}],
+  'Признак подобия по двум углам':['6 3 12',()=>CHK.pb_simPar({t:'km',p:6,q:3,a:12})],
+  'Ещё два признака подобия':['4 8 3 6 5',()=>CHK.pb_simSAS({oa:4,ob:8,oc:3,od:6,ac:5})],
+  'Подобие в трапеции':['12 8 15',()=>CHK.pb_trap({t:'full',a:12,b:8,ac:15})],
+  'Площади подобных фигур':['2 1 45',()=>CHK.pb_areaPar({t:'s',m:2,n:1,S:45})],
+  'Свойство биссектрисы треугольника':['6 9 10',()=>CHK.pb_bis({t:'al',ab:6,bc:9,ac:10})],
+  'Точка пересечения медиан':['18',()=>CHK.pb_med({t:'bo',x:18})],
+  'Высота к гипотенузе':['2 8',()=>CHK.pb_alt({t:'h',a:2,b:8})],
+  'Синус и косинус острого угла':['6 8 10',()=>CHK.pb_sinFind({t:'cos',V:'B',a:6,b:8,c:10})],
+  'Тангенс: крутизна подъёма':['3 4',()=>CHK.pb_tgFind({V:'B',a:3,b:4})],
+  'Углы 30°, 45° и 60°':['60 12',()=>CHK.pb_spec({f:60,g:'AB',s:'AC',v:12})],
+  'Найти сторону через угол':['2 5 15',()=>CHK.pb_sideTrig({t:'sin',fr:[2,5],g:15,mul:true})],
+  'Основное тригонометрическое тождество':['12 13',()=>CHK.pb_ident({t:'cos',u:144,w:169,ask:'tg'})],
+  'Углы на клетчатой бумаге':['',()=>CHK.pb_grid({A:[5,0],B:[3,4],ask:'sin'})],
+  'Высота и угол в прямоугольном треугольнике':['50 4 5',()=>CHK.pb_altTrig({t:'ah',x:3,y:4,z:5,ab:50})],
+  'Касательная и радиус':['5 12',()=>CHK.pb_tanLen({t:'om',r:5,a:12})],
+  'Отрезки касательных из одной точки':['50',()=>CHK.pb_tanTwo({t:'aob',g:50})],
+  'Хорда, радиус и диаметр':['10 6',()=>CHK.pb_chord({t:'ab',R:10,d:6})],
+  'Центральный и вписанный угол':['84',()=>CHK.pb_insc({t:'in',w:84,c:80})],
+  'Угол, опирающийся на диаметр':['6 8',()=>CHK.pb_diam({t:'r',a:8,b:6})],
+  'Угол между касательной и хордой':['76',()=>CHK.pb_tanChord({t:'w',w:76})],
+  'Хорды и секущие: произведения':['6 4 3',()=>CHK.pb_chords({a:6,b:4,c:3})],
+  'Вписанная и описанная окружность треугольника':['13 14 15 84',()=>{const T=tri(13,14,15);need(Math.abs(area(T)-84)<1e-9,'площадь');return toLine(inc(...T),T[0],T[1]);}],
+  'Четырёхугольник и окружность':['7 8 11',()=>{const q=TANQ([4,3,5,6]);need(Math.abs(d(q[0],q[1])-7)+Math.abs(d(q[1],q[2])-8)+Math.abs(d(q[2],q[3])-11)<1e-6,'данные');return d(q[3],q[0]);}],
+  'Синус и косинус тупого угла':['0,6',()=>CHK.pb_obt({t:'cos',x:3,z:5})],
+  'Площадь через две стороны и угол':['6 7 30',()=>CHK.pb_areaSin({t:'S',b:6,c:7,f:30})],
+  'Теорема синусов':['30 45 6',()=>CHK.pb_sinLaw({A:30,B:45,a:6})],
+  'Синусы и описанная окружность':['8 30',()=>CHK.pb_2R({t:'R',A:30,a:8})],
+  'Теорема косинусов':['3 8 60',()=>CHK.pb_cosLaw({t:'d',b:8,c:3,A:60})],
+  'Угол по трём сторонам':['5 7 8',()=>CHK.pb_cosAng({t:'c',a:8,b:7,c:5})],
+  'Какую теорему выбрать':['3 4 2 5',()=>CHK.pb_parDiag({t:'d',a:3,b:4*Math.SQRT2,g:5})],
+  'Площадь через три стороны, r и R':['5 5 8',()=>area(tri(5,5,8))],
+  'Углы правильного многоугольника':['165',()=>CHK.pb_polyAng({t:'n',A:165})],
+  'Радиусы правильного многоугольника':['14',()=>CHK.pb_polyR({t:'r',n:6,a:14})],
+  'Длина окружности':['60',()=>LEN(30,360)],'Длина дуги':['24 30',()=>LEN(24,30)],'Площадь круга и сектора':['6 50',()=>SEC(6,50)],
+  'Кольца, луночки и закрашенные фигуры':['7 24',()=>CHK.pb_shade({t:'lune',a:7,b:24})],
+  'Вектор на плоскости':['2 4 3 1',()=>CHK.pb_vCoord({t:'sum',A:[-2,4],B:[3,1]})],
+  'Сложение векторов на плоскости':['1 2 2 1 2',()=>CHK.pb_vSum({t:'lenk',a:[1,2],b:[2,-1],k:2,m:1})],
+  'Расстояние между точками и середина отрезка':['1 3 4 9',()=>d([-1,3],[4,-9])],
+  'Скалярное произведение на плоскости':['3 2 4 5',()=>CHK.pb_dot({t:'c',a:[3,-2],b:[4,5]})],
+  'Уравнение прямой на плоскости':['2 1 5',()=>CHK.pb_line({t:'cross',k1:2,b1:-1,k2:-1,b2:5})],
+  'Уравнение окружности':['1 2 7 6',()=>d([1,-2],[7,6])],
+  'Движения: симметрия, поворот, перенос':['2 5 6 3',()=>{const B=add([-2,5],[6,-3]);return B[0]+B[1];}],
+  'Как решать задание 1 ЕГЭ':['13',()=>CHK.pb_zMid({t:'S',s:13})],
+  'Задание 1: высота, биссектриса, медиана':['20 70',()=>CHK.pb_zAltBis({t:'hm',f:20})],
+  'Задание 1: четырёхугольники':['6 8',()=>CHK.pb_zRhomb({t:'h',p:3,q:4})],
+  'Задание 1: углы и дуги':['96 48',()=>CHK.pb_zArcs({t:'in',p:96,q:48})],
+  'Задание 1: клетчатая бумага':['1 1',()=>CHK.pb_zGridS({p:[[0,1],[4,0],[6,3],[2,4]]})],
+  'Задание 1: равнобедренный треугольник':['13 10',()=>{const [A,B,C]=tri(13,13,10);return Math.tan(ang(B,A,C)*RD);}],
+  'Удвоение медианы':['13 15 7',()=>CHK.pb_dblMed({t:'S',c:13,b:15,m:7})],
+  'Вспомогательная окружность':['24',()=>{const q=FEET(66);need(Math.abs(ang(q.A,q.B,q.E)-24)<1e-6,'угол ABE');return ang(q.A,q.C,q.F);}],
+  'Подобие и отношение площадей':['1 4 3 2 50',()=>CHK.pb_areaCev({t:'kbm',m:1,n:4,p:3,q:2,S:50})],
+  'Менелай и Чева на плоскости':['3 2',()=>CHK.pb_menel2({m:3,n:2,p:1,q:1})],
+  'Степень точки':['6 12 10',()=>CHK.pb_power({t:'km',ak:6,ac:12,bc:10,ab:8})],
+  'Две касающиеся окружности':['4 9',()=>CHK.pb_touch({t:'ab',R:9,r:4})],
+  'Задача 17: высоты и подобие':['12 3 5',()=>CHK.pb_f1({t:'R',x:3,z:5,ef:12})],
+  'Задача 17: биссектрисы в трапеции':['8 7',()=>CHK.pb_f2({t:'S',a:8,b:7,s:.3})],
+  'Задача 17: касание окружностей':['9 1',()=>CHK.pb_f3({t:'S',R:9,r:1})],
+  'Задача 17: отношения и площадь':['90',()=>CHK.pb_f4({t:'quad',m:1,n:2,S:90})]
+};
+{const done=new Set();LESSONS.slice(before.S).forEach(l=>l.steps.forEach(x=>{if(x.type!=='number'||x.calc)return;const e=EX[l.title];if(!e||done.has(l.title))return fail(l.title,'пример не проверен: '+x.cond);done.add(l.title);
+  const got=(x.cond.match(/(?<![₀-₉A-Za-z])\d+(,\d+)?/g)||[]).join(' ');if(got!==e[0])fail(l.title,`числа примера «${got}», в проверке «${e[0]}»`);
+  try{const v=e[1]();if(!(Math.abs(v-x.value)<1e-6*Math.max(1,Math.abs(v))))fail(l.title,`пример: ответ ${x.value}, проверка ${v}`);}catch(err){fail(l.title,'пример: '+err.message);}}));
+  Object.keys(EX).forEach(t=>{if(!done.has(t))fail(t,'проверка есть, примера нет');});}
+
+// ---------- все правила уроков и шаги доказательств — на случайных фигурах ----------
+const R1=(a,b)=>a+Math.random()*(b-a),rT=()=>{for(;;){const T=[[0,0],[R1(3,9),0],[R1(-1,9),R1(2,8)]];if([0,1,2].every(i=>{const f=ang(T[(i+1)%3],T[i],T[(i+2)%3]);return f>18&&f<140;}))return T;}},acute=()=>{for(;;){const T=rT();if([0,1,2].every(i=>ang(T[(i+1)%3],T[i],T[(i+2)%3])<84))return T;}};
+const S3=T=>[d(T[1],T[2]),d(T[0],T[2]),d(T[0],T[1])],sinD=f=>Math.sin(f*RD),cosD=f=>Math.cos(f*RD),on=(p,a,b)=>toLine(p,a,b)<1e-7,ft=(p,a,b)=>lerp(a,b,dot(sub(p,a),sub(b,a))/dot(sub(b,a),sub(b,a)));
+const RULE={
+  'k² для площадей':()=>{const T=rT(),k=R1(.3,3);return [area(T.map(p=>mul(p,k)))/area(T),k*k];},
+  'биссектриса: AL/LC = AB/BC, BE = BC':()=>{const [A,C,B]=rT(),u=add(mul(sub(A,B),1/d(A,B)),mul(sub(C,B),1/d(C,B))),L=meet(B,add(B,u),A,C),E=meet(C,add(C,u),A,B);return [d(A,L)/d(L,C),d(A,B)/d(B,C),d(B,E),d(B,C)];},
+  'медианы 2 : 1 и средняя линия':()=>{const [A,B,C]=rT(),N=lerp(B,C,.5),M=lerp(A,C,.5),O=meet(A,N,B,M);need(on(O,C,lerp(A,B,.5)),'третья медиана');return [d(B,O),2*d(O,M),d(A,O),2*d(O,N),d(M,N),d(A,B)/2];},
+  'высота к гипотенузе':()=>{const f=R1(10,80),A=[0,0],B=[7,0],C=pol(7*cosD(f),f),H=[C[0],0];return [d(C,H)**2,d(A,H)*d(H,B),d(A,C)**2,d(A,B)*d(A,H),ang(H,C,B),f,ang(A,C,H),90-f];},
+  'трапеция: подобие при диагоналях':()=>{const a=R1(4,9),b=R1(1,3.9),A=[0,0],D=[a,0],B=[R1(-1,3),4],C=add(B,[b,0]),O=meet(A,C,B,D);return [d(A,O)/d(O,C),a/b,d(D,O)/d(O,B),a/b];},
+  'тригонометрия: тождество, дополнение, смежные':()=>{const f=R1(1,89);return [sinD(f)**2+cosD(f)**2,1,sinD(f)/cosD(f),Math.tan(f*RD),sinD(f),cosD(90-f),pol(1,180-f)[1],pol(1,f)[1],pol(1,180-f)[0],-pol(1,f)[0]];},
+  'таблица 30, 45, 60':()=>[sinD(30),1/2,cosD(30),Math.sqrt(3)/2,Math.tan(30*RD),Math.sqrt(3)/3,sinD(45),Math.SQRT2/2,cosD(45),Math.SQRT2/2,Math.tan(45*RD),1,sinD(60),Math.sqrt(3)/2,cosD(60),1/2,Math.tan(60*RD),Math.sqrt(3)],
+  'касательные из точки':()=>{const r=R1(1,3),m=r+R1(.5,6),M=[m,0],f=Math.acos(r/m)/RD,A=pol(r,f),B=pol(r,-f);need(Math.abs(toLine([0,0],M,A)-r)<1e-9,'касание');return [d(M,A),d(M,B),ang(M,A,[0,0]),90,ang(A,M,[0,0]),ang(B,M,[0,0]),ang(A,M,B)+ang(A,[0,0],B),180];},
+  'хорда: перпендикуляр пополам':()=>{const a=R1(0,360),w=R1(20,170),A=pol(3,a),B=pol(3,a+w),H=ft([0,0],A,B);return [d(A,H),d(H,B),d(H,B)**2,9-len(H)**2];},
+  'вписанный угол, диаметр, касательная и хорда':()=>{const w=R1(20,170),A=pol(3,-90),B=pol(3,-90+w),C=pol(3,-90+w+R1(5,355-w)),T=[1,-3];return [ang(A,C,B),w/2,ang(A,[0,0],B),w,ang(B,A,T),w/2,ang(pol(3,0),pol(3,R1(5,175)),pol(3,180)),90];},
+  'хорды и секущие':()=>{const c=t=>pol(3,t),q=[R1(0,60),R1(80,160),R1(180,250),R1(270,340)].map(c),E=meet(q[0],q[2],q[1],q[3]),h=R1(40,80),A=c(180-h/2),D=c(180+h/2),B=c(R1(5,30)),C=c(-R1(5,30)),M=meet(A,B,D,C),k=Math.sqrt(len(M)**2-9);return [d(q[0],E)*d(E,q[2]),d(q[1],E)*d(E,q[3]),d(M,A)*d(M,B),d(M,D)*d(M,C),k*k,d(M,A)*d(M,B)];},
+  'вписанная и описанная окружности':()=>{const T=rT(),[a,b,c]=S3(T),I=inc(...T),r=toLine(I,T[0],T[1]),O=circ(...T),R=d(O,T[0]),p=(a+b+c)/2,S=area(T);need(Math.abs(d(O,T[1])-R)+Math.abs(d(O,T[2])-R)<1e-7&&Math.abs(toLine(I,T[1],T[2])-r)+Math.abs(toLine(I,T[0],T[2])-r)<1e-7,'центры');return [S,p*r,S,a*b*c/4/R,S,Math.sqrt(p*(p-a)*(p-b)*(p-c)),a/sinD(ang(T[1],T[0],T[2])),2*R,b/sinD(ang(T[0],T[1],T[2])),2*R,a*a,b*b+c*c-2*b*c*cosD(ang(T[1],T[0],T[2])),S,a*b*sinD(ang(T[0],T[2],T[1]))/2];},
+  'прямоугольный треугольник: r и R':()=>{const a=R1(1,9),b=R1(1,9),T=[[0,0],[a,0],[0,b]],c=Math.hypot(a,b);return [toLine(inc(...T),T[0],T[1]),(a+b-c)/2,d(circ(...T),T[0]),c/2];},
+  'вписанный и описанный четырёхугольник':()=>{const s=[R1(5,80),R1(95,170),R1(185,260),R1(275,350)].map(t=>pol(2,t)),x=[R1(1,5),R1(1,5),R1(1,5),R1(1,5)],q=TANQ(x),P=q.map((v,i)=>d(v,q[(i+1)%4])),r=toLine([0,0],q[0],q[1]);need(q.every((v,i)=>Math.abs(toLine([0,0],v,q[(i+1)%4])-r)<1e-6),'касание');return [ang(s[3],s[0],s[1])+ang(s[1],s[2],s[3]),180,P[0]+P[2],P[1]+P[3],area(q),r*(P[0]+P[2])];},
+  'ортоцентр':()=>{const [A,B,C]=acute(),K=ft(A,B,C),L=ft(B,A,C),M=ft(C,A,B),H=meet(A,K,B,L);need(on(H,C,M),'третья высота');return [ang(M,H,L),180-ang(B,A,C)];},
+  'параллелограмм: диагонали':()=>{const B=pol(R1(2,6),R1(20,160)),D=[R1(3,8),0],C=add(B,D);return [d([0,0],C)**2+d(B,D)**2,2*(len(B)**2+len(D)**2)];},
+  'правильные многоугольники':()=>{const o=[];for(const [n,R,r] of [[3,1/Math.sqrt(3),Math.sqrt(3)/6],[4,1/Math.SQRT2,.5],[6,1,Math.sqrt(3)/2]]){const s=d(pol(1,0),pol(1,360/n));o.push(1/s,R,toLine([0,0],pol(1,0),pol(1,360/n))/s,r);}return o;},
+  'луночки равны треугольнику':()=>{const a=R1(1,9),b=R1(1,9);return [(SEC(a/2,180)+SEC(b/2,180))*Math.PI+a*b/2-SEC(Math.hypot(a,b)/2,180)*Math.PI,a*b/2];},
+  'векторы, прямая, окружность':()=>{const a=[R1(-5,5),R1(-5,5)],b=[R1(-5,5),R1(-5,5)],k=R1(-3,3),A=[R1(-5,5),0];return [dot(a,b),len(a)*len(b)*cosD(ang(a,[0,0],b)),dot(add(a,b),add(a,b)),dot(a,a)+2*dot(a,b)+dot(b,b),dot([k,-1],[1,k]),0,ang(a,[0,0],[-a[1],a[0]]),90];},
+  'прямой угол: высота, биссектриса, медиана':()=>{const f=R1(5,44),A=[0,0],B=[7,0],C=pol(7*cosD(f),f),M=[3.5,0],H=[C[0],0],L=meet(C,add(C,add(mul(C,-1/len(C)),mul(sub(B,C),1/d(B,C)))),A,B);need(M[0]<L[0]&&L[0]<H[0],'порядок точек');return [d(C,M),3.5,ang(A,C,M),f,ang(H,C,B),f,ang(L,C,H),45-f,ang(M,C,H),90-2*f];},
+  'углы между хордами и секущими':()=>{const p=R1(60,110),q=R1(20,50);return [CHK.pb_zArcs({t:'in',p,q}),(p+q)/2,CHK.pb_zArcs({t:'out',p,q}),(p-q)/2];},
+  'удвоение медианы':()=>{const [A,B,C]=rT(),M=lerp(B,C,.5),D=lerp(A,M,2);return [d(B,D),d(A,C),d(C,D),d(A,B),area([A,B,C]),area([A,B,D])];},
+  'высоты BE и CF':()=>{const [A,B,C]=acute(),E=ft(B,A,C),F=ft(C,A,B),O=lerp(B,C,.5),R=d(B,C)/2;return [d(O,E),R,d(O,F),R,ang(F,B,C)+ang(F,E,C),180,ang(A,E,F),ang(A,B,C),ang(A,F,E),ang(A,C,B),d(E,F)/d(B,C),cosD(ang(B,A,C)),d(A,E)/d(A,B),cosD(ang(B,A,C)),ang(F,B,E),ang(F,C,E)];},
+  'Чева и Менелай':()=>{const [A,B,C]=rT(),K=lerp(A,B,R1(.1,.9)),M=lerp(B,C,R1(.1,.9)),O=meet(A,M,C,K),N=meet(B,O,A,C);return [d(A,K)/d(K,B)*d(B,M)/d(M,C)*d(C,N)/d(N,A),1,d(A,K)/d(K,B)*d(B,C)/d(C,M)*d(M,O)/d(O,A),1,area([K,B,M])/area([A,B,C]),d(B,K)/d(B,A)*d(B,M)/d(B,C),area([A,B,M])/area([A,M,C]),d(B,M)/d(M,C)];},
+  'степень точки':()=>{for(;;){const [A,B,C]=acute(),K=lerp(A,B,R1(.3,.8)),t=d(A,K)*d(A,B)/d(A,C)**2;if(t<.15||t>.9)continue;const M=lerp(A,C,t),O=circ(B,C,K);return [d(O,M),d(O,B),ang(A,K,M),ang(A,C,B),d(K,M)/d(C,B),d(A,K)/d(A,C),d(A,M)/d(A,B),d(A,K)/d(A,C)];}},
+  'касание двух окружностей':()=>{const R=R1(2,9),r=R1(.5,R),l=2*Math.sqrt(R*r),A=[0,0],B=[l,0],O=[0,R],P=[l,r],K=lerp(O,P,R/(R+r)),N=lerp(A,B,.5);return [d(O,P),R+r,d(K,P),r,ang(A,K,B),90,ang(N,K,O),90,d(N,K),l/2,K[1],2*R*r/(R+r),K[1],r+(R-r)*r/(R+r),K[0]/l,R/(R+r),d(A,K)**2,l*K[0]];},
+  'биссектрисы трапеции':()=>{const q=BTR(R1(3,8),R1(3,8),R1(.15,.45)),M=meet(q.B,q.K,q.A,q.D),T=[q.A,q.B,q.C,q.D];return [d(q.A,q.D)+d(q.B,q.C),d(q.A,q.B),ang(q.A,q.K,q.B),90,d(q.A,M),d(q.A,q.B),d(q.B,q.K),d(q.K,M),d(q.B,q.C),d(q.D,M),d(q.C,q.K),d(q.K,q.D),area(T),area([q.A,q.B,M]),area(T),d(q.A,q.K)*d(q.B,q.K)];},
+  'медиана и чевиана':()=>{const [A,B,C]=rT(),m=R1(1,4),n=R1(1,4),K=lerp(A,B,m/(m+n)),M=lerp(A,C,.5),O=meet(B,M,C,K);return [d(B,O)/d(O,M),2*n/m,area([K,B,O])/area([A,B,M]),n/(m+n)*2*n/(2*n+m)];}
+};
+let rules=0;for(const [n,f] of Object.entries(RULE)){rules++;for(let i=0;i<200;i++){try{const v=f();for(let j=0;j<v.length;j+=2)need(Math.abs(v[j]-v[j+1])<=1e-5*Math.max(1,Math.abs(v[j])),`пара ${j/2+1}: ${v[j]} и ${v[j+1]}`);}catch(e){fail('правило «'+n+'»',e.message);}}}
+
 // ---------- уроки ----------
 const mine=LESSONS.slice(before.S),used=new Set(),titles={};
 LESSONS.forEach(l=>{titles[l.title]=(titles[l.title]||0)+1;});
@@ -170,6 +294,6 @@ mine.forEach(l=>{
 });
 kinds.forEach(k=>{if(!used.has(k))fail(k,'вид нигде не используется');});
 for(let i=before.L;i<LEVELS.length;i++){const q=QUIZ[i];okPic('тема',LEVELS[i].pic);if(!q||q.length<14)fail(LEVELS[i].title,'вопросов теста '+(q||[]).length);q.forEach((x,j)=>{const w=`${LEVELS[i].title}: вопрос ${j+1}`;opts(w,x);okPic(w,x.pic);junk(w,x.text);});if(new Set(q.map(x=>x.text)).size!==q.length)fail(LEVELS[i].title,'повтор вопроса');}
-console.log(`Тем ${LEVELS.length-before.L}, уроков ${mine.length}, видов задач ${kinds.length} по ${NN}; шаги: ${JSON.stringify(cnt)}`);
+console.log(`Тем ${LEVELS.length-before.L}, уроков ${mine.length}, видов задач ${kinds.length} по ${NN}; примеров ${Object.keys(EX).length}, правил ${rules} по 200 случайных фигур; шаги: ${JSON.stringify(cnt)}`);
 if(fails){console.log('Ошибок:',fails);process.exit(1);}
 console.log('Всё сходится.');
