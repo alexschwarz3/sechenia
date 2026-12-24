@@ -2231,4 +2231,4 @@ const PLACEMENT={title:'Входной тест',solid:'cube',hideGivens:true,gi
 
 PLACEMENT.steps.forEach(x=>{x.level=THEME_ORDER.indexOf(x.level);});
 const REVIEW_DAYS=[1,3,7,16,35];
-if(typeof module!=='undefined')module.exports={OLD_LESSON_ORDER,COURSE,LESSONS,LEVELS,PLACEMENT,GEN,REVIEW_DAYS,PICS,QUIZ};
+if(typeof module!=='undefined')module.exports={OLD_LESSON_ORDER,COURSE,LESSONS,LEVELS,PLACEMENT,GEN,REVIEW_DAYS,PICS,QUIZ,TH,QQ,CALCN,N,MIX};

@@ -2463,3 +2463,14 @@ body:has(#settings:not([hidden])) .stats-ban{display:none}
 .num-tab th,.num-tab td{padding:5px 6px;text-align:center;font-weight:500}
 .num-tab th{font-weight:600}
 .num-tab[hidden]{display:none}
+/* «нажми на рисунок» */
+.tap-note{grid-column:1/-1;margin:0;color:var(--muted);font-size:15px}
+.tap-show{min-height:40px;justify-self:end}
+.slide-pic [data-tap]{cursor:pointer}
+.slide-pic path[data-line].tap-ok{stroke:var(--given);stroke-width:4.5}
+.slide-pic path[data-line].tap-bad{stroke:#d6336c;stroke-width:4.5}
+.slide-pic circle[data-line].tap-ok{fill:var(--given);r:6px}
+.slide-pic circle[data-line].tap-bad{fill:#d6336c;r:6px}
+.slide-pic path[data-line][stroke="none"].tap-ok{fill:rgba(47,158,68,.45);stroke:none}
+.slide-pic path[data-line][stroke="none"].tap-bad{fill:rgba(214,51,108,.4);stroke:none}
+.slide-pic path[data-tap][stroke="transparent"]{stroke:transparent!important}

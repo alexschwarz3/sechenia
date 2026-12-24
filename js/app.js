@@ -864,7 +864,7 @@ function renderLessonPanel(){
   // a "look" step explains what is highlighted on the drawing
   if(x&&x.type==='look'&&fb.kind!=='err'&&!lesson.pending){f.className='goal-fb look';f.textContent=x.body||'';}
   const peeking=lesson.peek!=null&&!lesson.finished;
-  renderSlide(peeking?d.steps[lesson.peek]:x&&(x.type==='theory'||((x.type==='number'||x.type==='choice')&&x.pic)||plainQ(x))&&!lesson.pending?x:null);
+  renderSlide(peeking?d.steps[lesson.peek]:x&&(x.type==='theory'||x.type==='tap'||((x.type==='number'||x.type==='choice')&&x.pic)||plainQ(x))&&!lesson.pending?x:null);
   // answer options for questions
   const ch=$('goal-choices'),toTheory=theoryBefore(lesson.step)>=0;
   if(peeking){ch.hidden=true;}
@@ -884,6 +884,14 @@ function renderLessonPanel(){
     f.className='goal-fb tip';f.textContent=lesson.answered?'Нажми «Дальше», когда прочитаешь.':'Выбери ответ на панели внизу.';
     ch.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>handleChoice(+b.dataset.k));
     const nx=ch.querySelector('#choice-next');if(nx)nx.onclick=()=>advanceStep(true);
+  }else if(x&&x.type==='tap'&&!lesson.pending){
+    ch.hidden=false;ch.classList.remove('long-opts');
+    const got=(lesson.tapped||[]).length,n=x.right.length,ans=lesson.answered;
+    ch.innerHTML=(fb.text?`<p class="choice-why${fb.kind==='ok'?' ok':''}">${mt(fb.text)}</p>`:`<p class="tap-note">${n>1?`Нажми ${n} места. Найдено: ${got}`:'Нажми нужное место на рисунке'}</p>`)
+      +(ans?'<button class="btn primary choice-next" id="choice-next">Дальше'+ICON_ARROW+'</button>':(toTheory?'<button class="textbtn to-theory" type="button">Посмотреть правило</button>':'')+((lesson.tried||[]).length>1?'<button class="textbtn tap-show" type="button">Показать ответ</button>':''));
+    {const b=ch.querySelector('.to-theory');if(b)b.onclick=peekTheory;const sh=ch.querySelector('.tap-show');if(sh)sh.onclick=()=>{stepHelp=true;x.right.forEach(tapOk);tapDone();};}
+    const nx=ch.querySelector('#choice-next');if(nx)nx.onclick=()=>advanceStep(true);
+    f.className='goal-fb';f.textContent='';
   }else if(x&&x.type==='number'&&!lesson.pending){
     ch.hidden=false;
     if(!ch.querySelector('form')){
@@ -910,13 +918,13 @@ function renderLessonPanel(){
   const busy=!lesson.finished&&!lesson.pending;
   const watching=x&&x.type==='demo';
   const reading=x&&(x.type==='theory'||x.type==='look');
-  $('btn-hint').hidden=!busy||kind==='test'||kind==='exam'||!x||x.type==='choice'||x.type==='number'||watching||reading;
-  $('btn-undo').hidden=!busy||!x||['choice','rotate','vertex','edge','skew','number'].includes(x.type)||watching||reading;
+  $('btn-hint').hidden=!busy||kind==='test'||kind==='exam'||!x||['choice','number','tap'].includes(x.type)||watching||reading;
+  $('btn-undo').hidden=!busy||!x||['choice','rotate','vertex','edge','skew','number','tap'].includes(x.type)||watching||reading;
   $('btn-continue').hidden=!(busy&&x&&x.type==='look');
   // on a question the buttons row keeps its place but is not shown
   $('goal-actions').classList.toggle('idle',!!(busy&&x&&x.type==='choice'));
   // nothing gets built on these steps, so the bar may follow its text instead of a fixed height
-  $('goal-actions').closest('.goalbar').classList.toggle('compact',!!(x&&['choice','theory','look','rotate','vertex','edge','skew','number'].includes(x.type))||lesson.finished);
+  $('goal-actions').closest('.goalbar').classList.toggle('compact',!!(x&&['choice','theory','look','rotate','vertex','edge','skew','number','tap'].includes(x.type))||lesson.finished);
   $('btn-demo').hidden=!(busy&&x&&x.type==='demo');
   $('btn-skip').hidden=!(busy&&(kind==='test'||kind==='exam'&&x&&x.type!=='choice'));
   $('btn-skip').textContent=kind==='exam'?'Пропустить':'Не знаю';
@@ -1645,29 +1653,47 @@ function fitSlide(){
 addEventListener('resize',()=>{if(lesson&&!$('slide').hidden)fitSlide();});
 function peekTheory(){const k=theoryBefore(lesson.peek!=null?lesson.peek:lesson.step);if(k<0)return;lesson.peek=k;renderAll();}
 // theory slide: covers the drawing below the goal bar
+// имя из PICS или готовый SVG (планиметрия рисует каждую задачу со своими числами)
+const art=p=>!p?'':p[0]==='<'?p:PICS[p]||'';
 function renderSlide(x){
   const el=$('slide');
   if(!x){el.hidden=true;slideOf=null;return;}
   const prev=theoryBefore(lesson&&lesson.peek!=null?lesson.peek:lesson?lesson.step:0),peek=!!(lesson&&lesson.peek!=null);
-  $('slide-back').hidden=prev<0||x.type==='number'||x.type==='choice';
+  $('slide-back').hidden=prev<0||['number','choice','tap'].includes(x.type);
   $('slide-next').firstChild.textContent=peek?'Вернуться':'Дальше';
   // тот же слайд (неверный ответ, подсказка): рисунок не стирается и не рисуется заново
   if(slideOf===x&&!el.hidden)return;
   slideOf=x;el.hidden=false;
   el.style.top='0px';
-  $('slide-kicker').textContent=`${$('goal-step').textContent} · ${x.type==='number'?'задача':x.type==='choice'?'вопрос':'теория'}`;
-  const task=x.type==='number'||x.type==='choice';
+  $('slide-kicker').textContent=`${$('goal-step').textContent} · ${x.type==='number'?'задача':x.type==='choice'?'вопрос':x.type==='tap'?'задание':'теория'}`;
+  const tapStep=x.type==='tap'?x:null,task=x.type==='number'||x.type==='choice'||!!tapStep;
   el.classList.toggle('slide-task',task);$('slide-next').hidden=task;
-  if(task)x=x.type==='choice'?{title:'Вопрос',pic:x.pic,text:[x.text]}:{title:'Задача',pic:x.pic,text:[x.cond]};
+  if(task)x=tapStep?{title:'Нажми на рисунок',pic:x.pic,text:[x.text]}:x.type==='choice'?{title:'Вопрос',pic:x.pic,text:[x.text]}:{title:'Задача',pic:x.pic,text:[x.cond]};
   $('slide-title').textContent=x.title;
   // the figures themselves are live: on «what a cube / prism / pyramid is» the solid turns under the finger
   const ls=lesson&&LESSONS[lesson.i],live=!task&&ls&&SOLIDS[ls.solid]&&(x.pic==='cube'||(!x.pic&&ls.level===0));
   $('slide-pic').classList.toggle('is-live',!!live);
   if(live){$('slide-pic').innerHTML='<p class="slide-pic-hint">Можно крутить</p>';SOLIDLOOK.spin($('slide-pic'),x.pic==='cube'?'cube':ls.solid,0,{labels:true,pad:26});}
-  else $('slide-pic').innerHTML=x.pic&&PICS[x.pic]?PICS[x.pic]:'';
-  $('slide-pic').hidden=!(live||x.pic&&PICS[x.pic]);
+  else $('slide-pic').innerHTML=art(x.pic);
+  $('slide-pic').hidden=!(live||art(x.pic));
+  if(tapStep)bindTaps(tapStep);
   $('slide-text').innerHTML=x.text.map(t=>t.startsWith('• ')?`<p class="slide-li">${mt(t.slice(2))}</p>`:t.startsWith('! ')?`<p class="slide-rule">${mt(t.slice(2))}</p>`:`<p>${mt(t)}</p>`).join('');
   el.scrollTop=0;
+}
+// «нажми на рисунок» (планиметрия): места с data-tap; верное зеленеет и остаётся, неверное мигает красным
+const tapMark=(id,c)=>$('slide-pic').querySelectorAll('[data-line],[data-tap]').forEach(e=>{if((e.dataset.line||e.dataset.tap)===id)e.classList.add(c);});
+function tapOk(id){if(!lesson.tapped.includes(id))lesson.tapped.push(id);tapMark(id,'tap-ok');}
+function tapDone(){const x=curStep();lesson.answered={ok:true};setFeedback('ok',('Верно! '+(x.ok||'')).trim());renderAll();}
+function bindTaps(x){
+  (lesson.tapped||[]).forEach(id=>tapMark(id,'tap-ok'));
+  $('slide-pic').querySelectorAll('[data-tap]').forEach(e=>e.addEventListener('click',()=>{
+    if(!lesson||curStep()!==x||lesson.answered||lesson.peek!=null)return;
+    const id=e.dataset.tap;if(lesson.tapped.includes(id))return;
+    if(x.right.includes(id)){tapOk(id);if(lesson.tapped.length>=x.right.length)return tapDone();setFeedback('','');return renderAll();}
+    stepHelp=true;(lesson.tried=lesson.tried||[]).push(id);
+    tapMark(id,'tap-bad');setTimeout(()=>$('slide-pic').querySelectorAll('.tap-bad').forEach(q=>q.classList.remove('tap-bad')),700);
+    setFeedback('err',(x.why&&x.why[id]||x.no||'Это не то место.')+' Попробуй ещё раз.');renderAll();
+  }));
 }
 $('slide-next').onclick=()=>{if(lesson&&lesson.peek!=null){lesson.peek=null;return renderAll();}lessonCheck('continue');};
 $('slide-back').onclick=peekTheory;
@@ -1810,6 +1836,7 @@ function stepDone(x,ev,data){
     case 'choice':return ev==='choice'&&data===x.correct;
     case 'theory':case 'look':return ev==='continue';
     case 'number':return ev==='number';
+    case 'tap':return ev==='tap';
     case 'par':{const P=st.points[ptIdx(x.through)].p;return findLine(st,P,add(P,lineOf(x.to).d))>=0;}
     case 'reject':return ev==='reject';
     case 'skew':return ev==='skew';
@@ -1840,7 +1867,7 @@ function plainGiven(key){
 function enterStep(){
   const x=curStep();stepHelp=false;
   if(!x)return;
-  lesson.tried=[];lesson.hintN=0;lesson.peek=null;
+  lesson.tried=[];lesson.hintN=0;lesson.peek=null;lesson.tapped=[];
   if(x.given||x.gen){
     let solid=x.solid||lesson.def.solid,given;
     if(x.gen){const t=makeSkillTask(x.gen);if(t){solid=t.solid;given=t.given;}}
@@ -1905,7 +1932,7 @@ function advanceStep(passed){
   if(SECTION_STEPS.includes(x.type)&&passed)lesson.secDone=true;
   hintHL=null;sel=null;
   setFeedback(passed?'ok':'',lesson.placement?(passed?'Ответ принят.':'Пропущено.'):(x.ok||'Верно!'));
-  if(['choice','look','theory'].includes(x.type)&&!lesson.placement)setFeedback('','');
+  if(['choice','look','theory','tap'].includes(x.type)&&!lesson.placement)setFeedback('','');
   lesson.step++;
   if(lesson.step>=lesson.def.steps.length)return finishLesson();
   const next=lesson.def.steps[lesson.step];
