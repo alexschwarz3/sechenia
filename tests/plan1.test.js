@@ -33,6 +33,19 @@ const K={
   angVert:([x],q)=>has(q,'трёх')?360-x:has(q,'Сумма')?angle([-1,0],[0,0],pol(1,x/2)):angle([-1,0],[0,0],pol(1,x+180)),
   angPerp:([x],q)=>angle(pol(1,90-x),[0,0],has(q,'угол DOB')?[1,0]:[-1,0]),
   angBisAdj:([a])=>angle([-1,0],[0,0],pol(1,(180-a)/2)),
+  // 2. Треугольник: строим его по сторонам или углам
+  perim:(n,q)=>{const t=/Периметр треугольника/.test(q)?triS(n[1],n[2],n[0]-n[1]-n[2]):triS(n[0],n[1],has(q,'больше')?n[0]+n[2]:has(q,'меньше')?n[0]-n[2]:n[2]);return t&&(/Периметр треугольника/.test(q)?dist(t.A,t.C):dist(t.A,t.B)+dist(t.B,t.C)+dist(t.A,t.C));},
+  triMed:(n,q)=>{if(n.length===1)return dist([0,0],mid([0,0],[n[0],0]));const t=triS(n[0],n[1],2*n[2]);return t&&near(dist(t.A,mid(t.A,t.C)),n[2])?dist(t.A,t.B)+dist(t.B,t.C)+dist(t.A,t.C):null;},
+  triMedP:([a,b,p],q,r)=>{const t=triS(a,b,r.chk.ac),M=t&&mid(t.A,t.C);return t&&near(a+dist(t.B,M)+dist(t.A,M),p)?dist(t.B,t.C)+dist(t.B,M)+dist(M,t.C):null;},
+  triBis:([a],q)=>has(q,'угол ABL')?angle([1,0],[0,0],mid([1,0],pol(1,a))):solve(x=>angle([1,0],[0,0],mid([1,0],pol(1,x)))-a,1,179),
+  eqTri:(n,q)=>{const t=has(q,'∠A')?triS(n[0],n[1],n[2]):triS(n[1],n[2],n[0]-n[1]-n[2]);return t&&(has(q,'∠A')?dist(t.B,t.C):dist(t.A,t.C));},
+  eqCross:(n,q)=>{if(n.length===1)return n[0];const t=triS(n[0],n[1],n[2]);if(!t)return null;const s=p=>[2*t.B[0]-p[0],2*t.B[1]-p[1]];return dist(t.A,t.B)+dist(t.C,t.B)+dist(s(t.A),s(t.C));},
+  eqKite:([a],q)=>{const f=has(q,'∠BAC =')?a:a/2,B=pol(1,f),D=[B[0],-B[1]];return f<90?(has(q,'∠BAC =')?angle(B,[0,0],D):angle(B,[0,0],[1,0])):null;},
+  isoP:(n,q)=>{const t=has(q,'Найди периметр')?triS(n[1],n[1],n[0]):has(q,'Найди основание')?triS(n[1],n[1],n[0]-2*n[1]):triS((n[1]-n[0])/2,(n[1]-n[0])/2,n[0]);return t&&(has(q,'Найди периметр')?2*dist(t.A,t.B)+dist(t.A,t.C):has(q,'Найди основание')?dist(t.A,t.C):dist(t.C,t.B));},
+  isoEq:([p,d],q)=>{const s=has(q,'больше')?1:-1,x=solve(x=>x+x+x+s*d-p,0,p);return triS(x,x,x+s*d)?x:null;},
+  isoAdj:([a],q)=>{const f=has(q,'Найди угол A.')?solve(x=>{const t=triA(x,x);return angle([2,0],t.C,t.B)-a;},1,89):a,t=triA(f,f);return has(q,'Найди угол A.')?f:angle([2,0],t.C,t.B);},
+  isoMed:(n,q)=>{if(has(q,'Найди AM'))return n[1]/2;if(has(q,'высота'))return 2*n[0];const t=triA(90-n[0],90-n[0]);return near(angle(t.A,t.B,mid(t.A,t.C)),n[0])?angle(t.A,t.B,t.C):null;},
+  equi:(n)=>n.length===1?n[0]/3/2:(t=>t&&dist(t.A,t.B))(triS((n[1]-n[0]/3)/2,(n[1]-n[0]/3)/2,n[0]/3)),
 };
 // 1) задачи
 const t0=Date.now(),kinds=Object.keys(P3).filter(k=>k.startsWith('pa_'));let total=0;
