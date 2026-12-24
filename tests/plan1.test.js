@@ -74,6 +74,21 @@ const K={
   rtMedAng:([a],q)=>{const C=pol(Math.cos(rad(a)),a),M=[.5,0];return has(q,'угол CMB')?angle(C,M,[1,0]):has(q,'угол MCB')?angle(M,C,[1,0]):angle(M,C,[C[0],0]);},
   distBis:([x,y],q)=>{const h=has(q,'AL =')?Math.asin(x/y):.6,B=[0,Math.tan(h)],A=[1,0],l=B[1]/(B[1]+dist(A,B)),L=[l,0];return near(angle(A,B,L),angle(L,B,[0,0]))?has(q,'AL =')?y/dist(A,L):x*toLine(L,A,B)/l:null;},
   distLine:(n,q)=>{const d=toLine(pol(1,30),[0,0],[1,0]);return has(q,'Найди расстояние')?n[1]*d:n[0]/d;},
+  // 5. Четырёхугольники
+  polyAng:(n,q)=>{const S=k=>{const v=Array.from({length:k},(_,i)=>pol(1,360*i/k));return v.reduce((s,p,i)=>s+angle(v[(i+k-1)%k],p,v[(i+1)%k]),0);},w={'пяти':5,'шести':6,'семи':7,'восьми':8,'девяти':9,'десяти':10,'двенадцати':12},k=w[(q.match(/(двенадцати|пяти|шести|семи|восьми|девяти|десяти)угольник/)||[])[1]];return has(q,'сумму')?S(k):has(q,'один угол')?S(k)/k:[...Array(20).keys()].slice(3).find(m=>near(S(m),n[0]));},
+  quadAng:([a,b,d])=>{const B=pol(4,a),e=pol(1,a+b-180),f=pol(1,180-d),k=cross(sub([6,0],B),f)/cross(e,f),C=[B[0]+e[0]*k,B[1]+e[1]*k];return k>0&&C[1]>0?angle(B,C,[6,0]):null;},
+  parP:(n,q)=>has(q,'Найди периметр')?(()=>{const B=pol(n[0],50);return 2*dist([0,0],B)+dist(B,[B[0]+n[1],B[1]])+n[1];})():solve(x=>has(q,'Сторона AD')?x+x+(x+n[1])*2-n[0]:2*x+2*n[1]-n[0],0,n[0]),
+  parAngS:([a],q)=>{const B=f=>{const b=pol(3,f);return angle([0,0],b,[b[0]+5,b[1]]);};return has(q,'Сумма')?B(a/2):has(q,'больше')?solve(f=>B(f)-f-a,1,90):B(a);},
+  parDiag:([ac,bd,ab])=>{const t=triS(ac/2,bd/2,ab);return t&&dist(t.A,t.B)+dist(t.B,t.C)+dist(t.A,t.C);},
+  parBisK:([x,y],q)=>{const per=has(q,'KC ='),f=50,ab=x,B=pol(ab,f),k=B[1]/Math.tan(rad(f/2)),K=[k,B[1]],bk=dist(B,K);return per?(near(bk,x)?2*(ab+bk+y):null):y-bk;},
+  rectDiag:(n,q)=>{const R=f=>({A:[0,0],B:[0,Math.sin(rad(f))],D:[Math.cos(rad(f)),0],C:[Math.cos(rad(f)),Math.sin(rad(f))],O:[Math.cos(rad(f))/2,Math.sin(rad(f))/2]});if(has(q,'∠CAD')){const r=R(n[0]);return angle(r.A,r.O,r.B);}if(has(q,'∠AOB')){const r=R(solve(f=>{const z=R(f);return angle(z.A,z.O,z.B)-60;},1,89));return n[1]*dist(r.A,r.B);}const r=R(37);return n[0]*dist(r.B,r.O);},
+  rhAng:([a,x],q)=>{const P=f=>({A:[-Math.cos(rad(f)),0],B:[0,Math.sin(rad(f))],C:[Math.cos(rad(f)),0],D:[0,-Math.sin(rad(f))]});if(has(q,'периметр')){const r=P(a/2);return 4*x*dist(r.A,r.B)/dist(r.B,r.D);}if(has(q,'угол BAC')){return solve(f=>{const r=P(f);return angle(r.B,r.A,r.D)-a;},1,89);}const r=P(a);return angle(r.A,r.B,r.C);},
+  midTri:(n,q)=>{if(n.length===1){const d=dist(mid([0,0],[2,5]),mid([2,5],[1,0]));return has(q,'Найди MN')?n[0]*d:n[0]/d;}const t=triS(...n);if(!t)return null;const a=mid(t.A,t.B),b=mid(t.B,t.C),c=mid(t.A,t.C);return dist(a,b)+dist(b,c)+dist(a,c);},
+  thales:(n,q)=>{const N=has(q,'отложены 3')?3:4,B1=has(q,'Найди OB₁')?n[1]/N:n[1],A1=pol(1,40),u=sub([B1,0],A1),An=pol(N,40),Bn=An[0]-An[1]*u[0]/u[1];return has(q,'Найди OB₁')?(near(Bn,n[1])?B1:null):Bn-B1;},
+  trapAng:(n,q)=>{if(has(q,'равнобедренная')){const f=n[0],h=1,B=[h/Math.tan(rad(f)),h],C=[9-h/Math.tan(rad(f)),h];return angle(B,C,[9,0]);}return solve(d=>{const C=[99-1/Math.tan(rad(d)),1];return angle([1/Math.tan(rad(n[0])),1],C,[99,0])-n[1];},1,179);},
+  trapMid:([x,y],q)=>{const m=(b,a)=>dist(mid([0,0],[1,3]),mid([1+b,3],[a,0]));return has(q,'Найди среднюю')?m(x,y):has(q,'меньшее основание.')?solve(b=>m(b,y)-x,0,99):solve(a=>m(y,a)-x,0,99);},
+  trapIso:([x,y],q)=>{const B=(a,b)=>solve(t=>dist([0,0],[t,3])-dist([t+b,3],[a,0]),-5,a);return has(q,'Найди AH')?B(x,y):solve(b=>B(x+y,b)-x,0,x+y);},
+  trapMidD:([x,y],q)=>{const a=has(q,'Основания')?y:null,f=(b,a)=>{const A=[0,0],B=[1,3],C=[1+b,3],D=[a,0],M=mid(A,B),N=mid(C,D),K=at(A,C,.5);return [dist(M,K),dist(K,N)];};if(a!==null)return Math.max(...f(x,y));return solve(v=>f(2*x,v)[1]-y,0,99);},
 };
 // 1) задачи
 const t0=Date.now(),kinds=Object.keys(P3).filter(k=>k.startsWith('pa_'));let total=0;
