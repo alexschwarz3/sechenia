@@ -139,6 +139,7 @@ for(const k of kinds){const chk=K[k.slice(3)];if(!chk){fail(k,'нет незав
     const e=CALC.exact(r.value);if(!(r.value>0)||!e||e.q>12)fail(k,'некрасивый ответ '+r.value+': '+r.q);
     const txt=[r.q,...r.sol,...(r.hints||[r.hint])].join(' ');if(/NaN|undefined|Infinity|\d\.\d{2,}/.test(txt+r.pic))if(/NaN|undefined|Infinity/.test(txt+r.pic)||/\d\.\d/.test(txt))fail(k,'мусор в тексте или рисунке: '+txt);
     if(/\d\.\d/.test(txt))fail(k,'точка вместо запятой: '+txt);
+    if(/areaPar2|areaTriH/.test(k)){const [a,b,h]=nums(r.q),x=Math.sqrt(b*b-h*h)/a;if(x<.17||x>.83||Math.abs(a*x*a/b-b)<.12*b)fail(k,'точки слипаются: '+r.q);}
     if(!r.pic||r.pic[0]!=='<')fail(k,'нет рисунка');
     if(!(r.hint||r.hints))fail(k,'нет подсказки');
     // последняя строка решения приходит к ответу
@@ -172,7 +173,7 @@ for(const l of mine){if(names.has(l.title))fail(l.title,'название пов
     else if(x.type==='number'){if(!isFinite(x.value))fail(w,'нет ответа');if(!x.pic)fail(w,'нет рисунка');const s=l.steps[i+1];if(!s||s.title!=='Решение')fail(w,'нет решения');
       else if(!nums(s.text[s.text.length-1]).some(v=>near(v,x.value,1e-3)))fail(w,'решение не приходит к ответу');}
     else fail(w,'неизвестный шаг '+x.type);});}
-for(let lv=L0;lv<LEVELS.length;lv++)QUIZ[lv].forEach((q,i)=>{const w=`тест «${LEVELS[lv].title}», вопрос ${i+1}`;opts(w,q);plain(w,q);q.options.forEach(o=>o.why&&sums(w,o.why));picOk(w,q.pic);});
+for(let lv=L0;lv<LEVELS.length;lv++)QUIZ[lv].forEach((q,i)=>{const w=`тест «${LEVELS[lv].title}», вопрос ${i+1}`;opts(w,q);plain(w,q);{const lab=[...(q.pic||'').matchAll(/<text[^>]*>([^<]*)/g)].map(m=>m[1].replace(/\D/g,'')).filter(Boolean),v=(q.options[0].t.match(/^√?(\d+)( ?см²?|°)?$/)||[])[1];if(v&&lab.includes(v)&&!q.text.includes(v))fail(w,'на рисунке подписан ответ: '+q.text);}q.options.forEach(o=>o.why&&sums(w,o.why));picOk(w,q.pic);});
 for(const g in P3G)if(g.startsWith('pa_'))for(const f of P3G[g])if(!P3[f])fail(g,'нет вида '+f);
 // 3) разобранные примеры уроков — другим способом, по координатам
 const EX={
@@ -198,6 +199,8 @@ const EX={
   'Пифагор внутри фигур':[()=>solve(h=>dist([0,0],[6,h])-10,0,10)],'Формула Герона':[()=>area(...Object.values(triS(5,5,6)))]};
 let done=0;for(const l of mine)if(!l.quiz){const v=l.steps.filter(x=>x.type==='number'&&!x.calc),e=EX[l.title]||[];if(v.length!==e.length)fail(l.title,'разобранный пример без проверки');v.forEach((x,i)=>{done++;if(e[i]&&!near(e[i](),x.value))fail(l.title,`пример: ${x.value}, а по координатам ${e[i]()}`);});}
 // 4) утверждения теории на случайных фигурах; «не обязательно» — контрпримером
+// задача после примера не повторяет его числа
+for(const l of mine)if(!l.quiz){const ex=[],nk=(q,v)=>(q.match(/\d+/g)||[]).sort().join(' ')+'>'+v;for(const x of l.steps){if(x.type==='number'&&!x.calc)ex.push(nk(x.cond,x.value));if(x.calc&&ex.length&&!/: сам/.test(l.title))for(let i=0;i<60;i++){const g=CALC.make(x.calc);if(ex.includes(nk(g.q,g.value)))fail(l.title,'задача повторяет пример: '+g.q);}}}
 let claims=0;const U=(a,b)=>a+Math.random()*(b-a),pt=()=>[U(-5,5),U(-5,5)],all=(name,f,n=400)=>{claims++;for(let i=0;i<n;i++){const v=f();if(v===undefined){i-=.5;continue;}if(!v){fail('утверждение',name);return;}}},some=(name,f)=>{claims++;for(let i=0;i<4000;i++)if(f())return;fail('утверждение: нет контрпримера',name);};
 const tri=()=>{for(;;){const t=[pt(),pt(),pt()];if(area(...t)>1.5&&Math.min(angle(t[1],t[0],t[2]),angle(t[0],t[1],t[2]),angle(t[0],t[2],t[1]))>6)return t;}},ang3=([a,b,c])=>[angle(b,a,c),angle(a,b,c),angle(a,c,b)],sd=([a,b,c])=>[dist(b,c),dist(a,c),dist(a,b)];
 const pr=(m,a,b)=>{const u=sub(b,a),k=((m[0]-a[0])*u[0]+(m[1]-a[1])*u[1])/(u[0]*u[0]+u[1]*u[1]);return at(a,b,k);},frac=(m,a,b)=>{const u=sub(b,a);return ((m[0]-a[0])*u[0]+(m[1]-a[1])*u[1])/(u[0]*u[0]+u[1]*u[1]);};
@@ -235,6 +238,11 @@ all('равнобедренная трапеция: углы, диагонали
 all('Фалес: равные отрезки и на второй стороне',()=>{const f=U(20,150),n=2+Math.floor(U(0,4)),g=U(f+10,f+160-0),u=pol(1,g),x=Array.from({length:n},(_,i)=>{const A=pol(i+1,f);return Math.abs(u[1])<.05?NaN:A[0]-A[1]*u[0]/u[1];});if(x.some(v=>!isFinite(v)||v<=0))return;return x.every((v,i)=>eq(v,x[0]*(i+1)));});
 all('площадь: ah/2, ab/2, медиана пополам, общая высота, Герон',()=>{const t=tri(),S=sd(t),s=area(...t),p=(S[0]+S[1]+S[2])/2,k=U(.1,.9),M=at(t[0],t[2],k);return eq(s,S[1]*toLine(t[1],t[0],t[2])/2)&&eq(area(t[0],t[1],mid(t[0],t[2])),s/2)&&eq(area(t[0],t[1],M)/s,k)&&eq(Math.sqrt(p*(p-S[0])*(p-S[1])*(p-S[2])),s);});
 all('вершину двигают параллельно основанию — площадь та же; толкнули рамку — площадь меньше',()=>{const w=U(1,6),h=U(1,5),x=U(-9,9),f=U(5,85);return eq(area([0,0],[x,h],[w,0]),w*h/2)&&area([0,0],pol(h,f),[pol(h,f)[0]+w,pol(h,f)[1]],[w,0])<w*h;});
+all('прямоугольные: гипотенуза и угол, гипотенуза и катет, катет и прилежащий, катет и противолежащий угол задают один треугольник',()=>{const t=rt(),S=sd(t),A=ang3(t),[a,b,c]=S;return eq(c*Math.sin(rad(A[0])),a)&&eq(Math.sqrt(c*c-a*a),b)&&eq(a/Math.tan(rad(A[1]))*Math.tan(rad(A[1]))**2,b)&&eq(a/Math.tan(rad(A[0])),b);});
+some('катет и какой-нибудь острый угол — мало: 3 против 30° и 3 рядом с 30°',()=>!eq(3/Math.sin(rad(30)),3/Math.cos(rad(30))));
+all('сторона больше разности двух других',()=>{const S=sd(tri());return S[0]>Math.abs(S[1]-S[2])&&S[1]>Math.abs(S[0]-S[2])&&S[2]>Math.abs(S[0]-S[1]);});
+all('в тупоугольном высота из тупого угла внутри',()=>{const t=tri(),A=ang3(t),i=A.findIndex(x=>x>91);if(i<0)return;const [p,q]=[0,1,2].filter(j=>j!==i),f=frac(t[i],t[p],t[q]);return f>0&&f<1;});
+all('параллелограмм с равными диагоналями — прямоугольник',()=>{const m=U(1,5),f=U(5,175),a=pol(m,0),b=pol(m,f);return eq(angle(b,a,[-b[0],-b[1]]),90);});
 // оси симметрии: сколько прямых через центр переводят фигуру в себя; центр — поворот на 180°
 {const same=(a,b)=>a.every(p=>b.some(q=>dist(p,q)<1e-6)),cen=v=>[v.reduce((s,p)=>s+p[0],0)/v.length,v.reduce((s,p)=>s+p[1],0)/v.length],axes=v=>{const c=cen(v),w=v.map(p=>sub(p,c));let n=0;for(let d=0;d<180;d+=.5){const f=2*rad(d);if(same(w.map(p=>[p[0]*Math.cos(f)+p[1]*Math.sin(f),p[0]*Math.sin(f)-p[1]*Math.cos(f)]),w))n++;}return n;},half=v=>{const c=cen(v),w=v.map(p=>sub(p,c));return same(w.map(p=>[-p[0],-p[1]]),w);};
   const F={квадрат:[[0,0],[0,2],[2,2],[2,0]],прямоугольник:[[0,0],[0,2],[5,2],[5,0]],правильный:[pol(1,90),pol(1,210),pol(1,330)],параллелограмм:[[0,0],[1,2],[5,2],[4,0]],трапеция:[[0,0],[1,2],[3,2],[4,0]],разносторонний:[[0,0],[.6,2],[3,0]]};
