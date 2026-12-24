@@ -1,0 +1,102 @@
+// Планиметрия, часть 2 (js/plan2.js). Ответ каждой задачи считаем ещё раз другим способом — координатами, численно
+// или другой формулой по данным из поля chk — и сверяем данные с текстом условия и подписями рисунка.
+// Плюс проверка самих уроков: верные ответы, места для нажатия, рисунки, неповторимость названий.
+// Запуск: node tests/plan2.test.js [сколько задач каждого вида]
+const {PLAN}=require('../js/plan.js');
+const before={L:PLAN.LEVELS.length,S:PLAN.LESSONS.length,P:new Set(Object.keys(PLAN.P3))};
+require('../js/plan2.js');
+const {CALC,P3,P3G,LESSONS,LEVELS,QUIZ,PICS}=PLAN,NN=+process.argv[2]||400;
+let fails=0;const shown={},fail=(f,m)=>{fails++;if((shown[f]=(shown[f]||0)+1)<=3)console.log('  ✗',f,m);};
+const need=(c,m)=>{if(!c)throw new Error(m);};
+const RD=Math.PI/180,add=(a,b)=>[a[0]+b[0],a[1]+b[1]],sub=(a,b)=>[a[0]-b[0],a[1]-b[1]],mul=(a,k)=>[a[0]*k,a[1]*k],dot=(a,b)=>a[0]*b[0]+a[1]*b[1],cr=(a,b)=>a[0]*b[1]-a[1]*b[0],len=a=>Math.hypot(...a),d=(a,b)=>len(sub(a,b)),lerp=(a,b,t)=>add(a,mul(sub(b,a),t)),pol=(r,t)=>[r*Math.cos(t*RD),r*Math.sin(t*RD)];
+const meet=(a,b,c,e)=>{const r=sub(b,a),s=sub(e,c),z=cr(r,s);need(Math.abs(z)>1e-9,'прямые параллельны');return add(a,mul(r,cr(sub(c,a),s)/z));};
+const area=p=>Math.abs(p.reduce((s,x,i)=>s+cr(x,p[(i+1)%p.length]),0))/2;
+const ang=(a,b,c)=>Math.acos(Math.max(-1,Math.min(1,dot(sub(a,b),sub(c,b))/d(a,b)/d(c,b))))/RD;
+const toLine=(p,a,b)=>Math.abs(cr(sub(b,a),sub(p,a)))/d(a,b);
+// треугольник A, B, C по сторонам: AB = c, BC = a, AC = b
+const tri=(a,b,c)=>{need(a+b>c+1e-9&&b+c>a+1e-9&&a+c>b+1e-9,`нет треугольника ${a}, ${b}, ${c}`);const x=(b*b+c*c-a*a)/(2*c);return [[0,0],[c,0],[x,Math.sqrt(b*b-x*x)]];};
+// корень возрастающей или убывающей функции делением пополам
+const root=(f,lo,hi)=>{const up=f(hi)>f(lo);for(let i=0;i<200;i++){const m=(lo+hi)/2;if((f(m)>0)===up)hi=m;else lo=m;}return (lo+hi)/2;};
+const inc=(A,B,C)=>{const a=d(B,C),b=d(A,C),c=d(A,B),s=a+b+c;return [(a*A[0]+b*B[0]+c*C[0])/s,(a*A[1]+b*B[1]+c*C[1])/s];};
+const circ=(A,B,C)=>{const m=lerp(A,B,.5),n=lerp(A,C,.5),p=sub(B,A),q=sub(C,A);return meet(m,add(m,[-p[1],p[0]]),n,add(n,[-q[1],q[0]]));};
+
+const CHK={
+  // ---------- подобие ----------
+  pb_prop:c=>c.t==='f'?c.x*c.a1/c.a:c.x*c.a/c.a1,
+  pb_simSide:c=>{const T=tri(...c.s),U=tri(...c.s.map(x=>x*c.k)),S=(P)=>[d(P[1],P[2]),d(P[0],P[2]),d(P[0],P[1])];need(Math.abs(S(T)[c.i]-c.x)<1e-9&&Math.abs(S(U)[c.i]-c.x1)<1e-9,'данные');need(Math.abs((c.t==='b'?S(U):S(T))[c.j]-c.y)<1e-9,'данные 2');return (c.t==='b'?S(T):S(U))[c.j];},
+  pb_simPar:c=>{const B=[0,0],al=50*RD,dir=[Math.cos(al),Math.sin(al)];
+    const km=(p,q,ac)=>{const A=mul([1,0],p+q),C=lerp(A,[A[0]-ac*.6,A[1]+ac*.8],1),K=[p,0],M=meet(B,C,K,add(K,sub(C,A)));return d(K,M);};
+    if(c.t==='km')return km(c.p,c.q,c.a);if(c.t==='ac')return root(x=>km(c.p,c.q,x)-c.m,.01,1000);return root(q=>km(c.p,q,c.a)-c.m,.001,1000);},
+  pb_shadow:c=>c.T*Math.tan(Math.atan2(c.s,c.t)),
+  pb_simSSS:c=>{const s=[...c.s].sort((a,b)=>a-b),l=[...c.l].sort((a,b)=>a-b);tri(...s);need(Math.abs(l[0]/s[0]-l[1]/s[1])<1e-9&&Math.abs(l[0]/s[0]-l[2]/s[2])<1e-9,'не подобны');return l.reduce((x,y)=>x+y)/s.reduce((x,y)=>x+y);},
+  pb_simSAS:c=>{const [O,A,C]=tri(c.ac,c.oc,c.oa);return d(mul(A,-c.ob/c.oa),mul(C,-c.od/c.oc));},
+  pb_trap:c=>{const A=[0,0],D=[c.a,0],B=[1.3,3],C=[1.3+c.b,3],O=meet(A,C,B,D),k=d(A,O)/d(A,C);return c.t==='oc'?c.ao/k*(1-k):c.t==='ao'?c.oc/(1-k)*k:c.ac*k;},
+  pb_areaK:c=>{const T=(m)=>area([[0,0],[m,0],[m*.3,m*.7]]);return c.t==='k'?root(x=>T(x)/T(c.c)-c.S1/c.S,.01,1000):c.t==='up'?c.S*T(c.c1)/T(c.c):c.S*T(c.c)/T(c.c1);},
+  pb_areaPar:c=>{const A=[0,0],B=[2,5],C=[7,0],K=lerp(B,A,c.m/(c.m+c.n)),M=meet(B,C,K,add(K,[1,0])),S=area([A,B,C]),s=area([K,B,M]);return c.t==='s'?c.S*s/S:c.t==='q'?c.S*area([A,K,M,C])/S:c.s*S/s;},
+  pb_bis:c=>{const f=(ab,bc,ac)=>{const [A,C,B]=tri(bc,ab,ac),u=mul(sub(A,B),1/d(A,B)),v=mul(sub(C,B),1/d(C,B)),L=meet(B,add(B,add(u,v)),A,C);return [d(A,L),d(L,C)];};
+    if(c.t==='bc'){const ac=c.al+c.lc,lo=Math.abs(c.ab-ac)+1e-6;return root(x=>f(c.ab,x,ac)[0]-c.al,lo,c.ab+ac-1e-6);}return f(c.ab,c.bc,c.ac)[c.t==='al'?0:1];},
+  pb_med:c=>{const T=(A,B,C)=>{const N=lerp(B,C,.5),M=lerp(A,C,.5);return {A,B,C,N,M,O:meet(A,N,B,M)};};
+    if(c.t==='perp'){const A=[0,0],q=T([0,0],[3,7],[8,1]);const rA=d(q.A,q.O)/d(q.A,q.N),rB=d(q.B,q.O)/d(q.B,q.M);return Math.hypot(c.an*rA,c.bm*rB);}
+    const q=T([0,0],[3,7],[8,1]),bm=d(q.B,q.M);return c.t==='bo'?c.x*d(q.B,q.O)/bm:c.t==='om'?c.x*d(q.O,q.M)/d(q.B,q.O):c.x*bm/d(q.O,q.M);},
+  pb_alt:c=>{const cy=(p,q)=>root(h=>ang([0,0],[p,h],[p+q,0])-90,1000,1e-6);if(c.t==='h')return cy(c.a,c.b);if(c.t==='hb')return root(q=>cy(c.a,q)-c.h,.001,1000);return Math.hypot(c.a,cy(c.a,c.c-c.a));},
+//CHK//
+};
+
+// ---------- задачи с новыми числами ----------
+const kinds=Object.keys(P3).filter(k=>!before.P.has(k));
+const nums=s=>(String(s).replace(/√?\([^)]*\)/g,' $& ').match(/\d+(?:,\d+)?/g)||[]);
+// ответ красивый: p/q·√r с маленькими числами
+const nice=v=>{const e=CALC.exact(v);return !!e&&e.q<=30&&Math.abs(e.p)<=3000&&e.r<=70;};
+const seen={};
+for(const k of kinds){
+  const f=CHK[k];if(!f){fail(k,'нет проверки');continue;}
+  let leak=0;const vals=new Set();
+  for(let i=0;i<NN;i++){
+    let r;try{r=CALC.make(k);}catch(e){fail(k,'генератор: '+e.message);continue;}
+    try{
+      need(r&&r.q&&r.sol.length>1&&r.chk,'пустая задача');
+      need(!/undefined|NaN|null|\d{6,}|\d\.\d{3,}/.test(r.q+r.sol.join(' ')+r.hints.join(' ')),'мусор в тексте: '+r.q);
+      need(nice(r.value),'некрасивый ответ '+r.value);
+      const v=f(r.chk,r);need(Math.abs(v-r.value)<=1e-6*Math.max(1,Math.abs(v)),`ответ ${r.value}, проверка ${v}: ${r.q}`);
+      need(!/\d\.\d/.test(r.q+r.sol.join(' ')+(r.pic||'').replace(/<[^>]*>/g,' ')),'точка вместо запятой: '+r.q+r.sol.join(' '));
+      if(r.pic){need(r.pic[0]==='<'||PICS[r.pic],'нет рисунка');need(!/NaN|undefined/.test(r.pic),'рисунок с NaN');
+        // каждое число с рисунка есть в условии
+        const Q=nums(r.q.replace(/\u00a0/g,' '));for(const m of r.pic.matchAll(/<text[^>]*>([^<]*)<\/text>/g)){if(/^[A-Z][₀-₉\d]*$/.test(m[1])||(r.free&&r.free.test(m[1])))continue;for(const n of nums(m[1]))need(Q.includes(n),`на рисунке ${m[1]}, в условии нет: ${r.q}`);}}
+      const a=CALC.ex(r.value),re=new RegExp('= '+a.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![\\d,/√])');if(r.hints.some(h=>re.test(h)))leak++;
+      vals.add(r.q);
+    }catch(e){fail(k,e.message);}
+  }
+  if(leak>NN*.35)fail(k,`подсказка выдаёт ответ (${leak} из ${NN})`);
+  seen[k]=vals.size;if(vals.size<8)fail(k,'мало разных задач: '+vals.size);
+}
+for(const k of Object.keys(CHK))if(!P3[k])fail(k,'проверка есть, задачи нет');
+
+// ---------- уроки ----------
+const mine=LESSONS.slice(before.S),used=new Set(),titles={};
+LESSONS.forEach(l=>{titles[l.title]=(titles[l.title]||0)+1;});
+Object.entries(titles).forEach(([t,n])=>{if(n>1)fail('название',`«${t}» — ${n} раза`);});
+const okPic=(w,p)=>{if(p&&p[0]!=='<'&&!PICS[p])fail(w,'нет рисунка '+p);if(p&&/NaN|undefined/.test(p))fail(w,'NaN в рисунке');};
+const junk=(w,t)=>{if(/undefined|NaN|\d\.\d/.test(t))fail(w,'мусор: '+t);if(/\p{Extended_Pictographic}/u.test(t))fail(w,'эмодзи: '+t);};
+const opts=(w,x)=>{const o=x.options;if(!o||o.length<2||!o[x.correct])return fail(w,'нет вариантов');if(new Set(o.map(q=>q.t)).size!==o.length)fail(w,'повтор вариантов');o.forEach((q,i)=>{junk(w,q.t+(q.why||''));if(i!==x.correct&&!q.why)fail(w,'нет объяснения: '+q.t);});};
+let cnt={theory:0,choice:0,tap:0,number:0,calc:0};
+mine.forEach(l=>{
+  if(l.quiz)return;
+  l.steps.forEach((x,i)=>{const w=`${l.title} · ${i+1}`;okPic(w,x.pic);junk(w,[].concat(x.text||'',x.cond||'',x.hints||[],x.ok||'').join(' '));
+    if(x.type==='choice'){cnt.choice++;opts(w,x);if(!x.ok)fail(w,'нет пояснения');}
+    else if(x.type==='tap'){cnt.tap++;const T=new Set([...x.pic.matchAll(/data-tap="([^"]+)"/g)].map(m=>m[1]));
+      if(!x.right.length||!x.ok)fail(w,'tap без ответа');x.right.concat(Object.keys(x.why)).forEach(id=>{if(!T.has(id))fail(w,`нет места «${id}»`);});
+      T.forEach(id=>{if(!x.right.includes(id)&&!x.why[id]&&!x.no)fail(w,`нет ответа на «${id}»`);});x.right.forEach(id=>{if(x.why[id])fail(w,'верный ответ объяснён как ошибка');});}
+    else if(x.type==='number'){
+      if(x.calc){cnt.calc++;const list=P3G[x.calc]||[x.calc];list.forEach(k=>{if(!P3[k])fail(w,'нет вида '+k);used.add(k);});}
+      else{cnt.number++;if(!isFinite(x.value)||!x.cond||!x.hints.length)fail(w,'число');const n=l.steps[i+1];if(!n||n.title!=='Решение')fail(w,'нет решения');
+        // последнее число решения — ответ
+        const t=n.text.join(' ').replace(/\u00a0/g,' '),a=CALC.ex(x.value),dec=String(Math.round(x.value*1000)/1000).replace('.',',').replace('-','−');if(!t.includes(a)&&!t.includes(dec))fail(w,'в решении нет ответа '+a);
+        if(x.hints.some(h=>new RegExp('= '+a.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![\\d,/√])').test(h)))fail(w,'подсказка выдаёт ответ');}}
+    else if(x.type==='theory')cnt.theory++;else fail(w,'шаг '+x.type);
+  });
+});
+kinds.forEach(k=>{if(!used.has(k))fail(k,'вид нигде не используется');});
+for(let i=before.L;i<LEVELS.length;i++){const q=QUIZ[i];okPic('тема',LEVELS[i].pic);if(!q||q.length<14)fail(LEVELS[i].title,'вопросов теста '+(q||[]).length);q.forEach((x,j)=>{const w=`${LEVELS[i].title}: вопрос ${j+1}`;opts(w,x);okPic(w,x.pic);junk(w,x.text);});if(new Set(q.map(x=>x.text)).size!==q.length)fail(LEVELS[i].title,'повтор вопроса');}
+console.log(`Тем ${LEVELS.length-before.L}, уроков ${mine.length}, видов задач ${kinds.length} по ${NN}; шаги: ${JSON.stringify(cnt)}`);
+if(fails){console.log('Ошибок:',fails);process.exit(1);}
+console.log('Всё сходится.');
