@@ -27,6 +27,9 @@ const ngon=(n,a,z=0)=>{const r=a/2/Math.sin(Math.PI/n);return Array.from({length
 const prism=(B,e)=>{const U=B.map(p=>add(p,e)),n=B.length,lat=B.reduce((s,p,i)=>s+area([p,B[(i+1)%n],U[(i+1)%n],U[i]]),0);return {lat,base:area(B),V:Math.abs(dot(B.slice(1,-1).reduce((s,x,i)=>add(s,cr(sub(x,B[0]),sub(B[i+2],B[0]))),[0,0,0]),e))/2};};
 // правильная пирамида: боковое ребро, апофема, площади
 const reg=(n,a,h)=>{const B=ngon(n,a),S=[0,0,h];return {b:dist(S,B[0]),m:toLine(S,B[0],B[1]),lat:B.reduce((s,p,i)=>s+area([S,p,B[(i+1)%n]]),0),base:area(B)};};
+// тело вращения радиуса f(z) от a до b: объём и боковая поверхность численно; round — у сферы шаг берём по углу
+const spin=(f,a,b,round)=>{const n=4000;let V=0,S=0;const Rr=round?Math.max(Math.abs(a),Math.abs(b)):0,z=k=>round?-Rr*Math.cos(Math.acos(-a/Rr)+(Math.acos(Math.max(-1,-b/Rr))-Math.acos(-a/Rr))*k/n):a+(b-a)*k/n;
+  for(let k=0;k<n;k++){const p=z(k),q=z(k+1),x=f(p),y=f(q),m=f((p+q)/2);V+=Math.PI*(q-p)*(x*x+4*m*m+y*y)/6;S+=Math.PI*(x+y)*Math.hypot(q-p,y-x);}return {V,S};};
 // корень функции на отрезке (деление пополам)
 const root=(f,a,b)=>{let fa=f(a);need(fa*f(b)<=0,'нет корня');for(let i=0;i<200;i++){const m=(a+b)/2,fm=f(m);if(fa*fm<=0)b=m;else{a=m;fa=fm;}}return (a+b)/2;};
 
@@ -112,7 +115,23 @@ const CHECK={
     const f=h=>{const L=ngon(4,c.a),U=ngon(4,c.b,h),m=dist(lerp(L[0],L[1],.5),lerp(U[0],U[1],.5));return {m,lat:4*area([L[0],L[1],U[1],U[0]])};};need(c.a>c.b,'верх больше низа');
     if(c.t==='m')return f(c.h).m;if(c.t==='lat')return f(c.h).lat;if(c.t==='h')return root(h=>f(h).m-c.m,1e-6,1e4);
     // объём — суммой тонких слоёв (Симпсон точен для квадратичной функции)
-    const s=z=>(c.a+(c.b-c.a)*z/c.h)**2;return c.h/6*(s(0)+4*s(c.h/2)+s(c.h));}
+    const s=z=>(c.a+(c.b-c.a)*z/c.h)**2;return c.h/6*(s(0)+4*s(c.h/2)+s(c.h));},
+  // ---------- тела вращения: длины — по теореме Пифагора на координатах, площади и объёмы — численным интегралом ----------
+  cylNet(c){const r=c.t==='h'?c.r:c.c/2;if(c.t==='h')return root(h=>spin(z=>r,0,h).S/Math.PI-c.S,1e-6,1e3);const b=spin(z=>r,0,c.h);return c.t==='v'?b.V/Math.PI:b.S/Math.PI+2*r*r;},
+  coneNet(c){
+    // длина дуги сектора = длина окружности основания
+    const arc=(l,a)=>l*a*RD;if(c.t==='ang')return root(a=>arc(c.l,a)-2*Math.PI*c.r,0,360);const r=root(r=>2*Math.PI*r-arc(c.l,c.a),0,c.l);
+    return c.t==='r'?r:spin(z=>r*z/Math.sqrt(c.l**2-r*r),0,Math.sqrt(c.l**2-r*r)).S/Math.PI;},
+  coneFr(c){need(c.R>c.r,'радиусы');const l=h=>dist([c.R,0,0],[c.r,0,h]);if(c.t==='l')return l(c.h);if(c.t==='h')return root(h=>l(h)-c.l,0,1e3);const b=spin(z=>c.R+(c.r-c.R)*z/c.h,0,c.h);return (c.t==='lat'?b.S:b.V)/Math.PI;},
+  cylPar(c){const ab=d=>{const y=root(y=>Math.hypot(d,y)-c.R,0,c.R);return dist([d,y,0],[d,-y,0]);};return c.t==='s'?ab(c.d)*c.h:c.t==='h'?c.S/ab(c.d):root(d=>ab(d)*c.h-c.S,0,c.R*(1-1e-12));},
+  coneCut(c){const rad=x=>{const A=[c.R,0,0],S=[0,0,c.H];return hitZ(S,sub(A,S),c.H-x)[0];};if(c.t==='x')return root(x=>rad(x)-c.r,0,c.H);const r=rad(c.x!=null?c.x:c.H-c.low);need(r<c.R,'сечение вне конуса');return c.t==='r'?r:r*r;},
+  sphSec(c){const r=(R,d)=>root(x=>dist([0,0,0],[x,0,d])-R,0,R);if(c.t==='s')return r(c.R,c.d)**2;if(c.t==='d')return root(d=>r(c.R,d)**2-c.S,0,c.R);
+    const R=dist([0,0,0],[Math.sqrt(c.S),0,c.d]);return spin(z=>Math.sqrt(Math.max(0,R*R-z*z)),-R,R,true).S/Math.PI;},
+  sphTan(c){const O=[0,0,c.R],a=R()*6,M=x=>[x*Math.cos(a),x*Math.sin(a),0];if(c.t==='am')return root(x=>dist(O,M(x))-c.m,0,1e3);if(c.t==='om')return dist(O,M(c.a));
+    // ближайшая точка — перебором точек сферы в плоскости OAM
+    let best=1e9,f0=0,w=Math.PI;for(let s=0;s<40;s++){let bf=f0;for(let k=-20;k<=20;k++){const f=f0+w*k/20,d=Math.hypot(c.R*Math.sin(f)-c.a,c.R-c.R*Math.cos(f));if(d<best){best=d;bf=f;}}f0=bf;w/=5;if(w<1e-9)break;}return best;},
+  cylObl(c){const V=l=>c.r*c.r*l*Math.sin(c.f*RD);return c.t==='v'?V(c.l):root(l=>V(l)-c.V,0,1e4);},
+  sphSeg(c){const h=c.h!=null?c.h:c.R-c.d;need(h>0&&h<c.R,'не меньший сегмент');const b=spin(z=>Math.sqrt(Math.max(0,c.R*c.R-z*z)),c.R-h,c.R,true);return (c.t==='s'?b.S:b.V)/Math.PI;}
 };
 
 // подсказки-ступени: 2–3 разных, ответа в них нет
