@@ -911,7 +911,7 @@ function renderLessonPanel(){
     ch.querySelector('[data-num="sol"]').hidden=ex||!hasSolution()||!((lesson.tried||[]).length||lesson.hintN);
     ch.querySelector('[data-num="rule"]').hidden=!toTheory;
     // таблица sin, cos, tg — там, где в задаче или её решении есть углы
-    {const n=d.steps[lesson.step+1],w=[x.cond,x.label,x.text,x.hint,...(x.hints||[]),...(hasSolution()?n.text:[])].join(' '),on=!ex&&/sin|cos|tg|[346][05]°/.test(w);
+    {const n=d.steps[lesson.step+1],w=[x.cond,x.label,x.text,x.hint,...(x.hints||[]),...(hasSolution()?n.text:[])].join(' '),on=!ex&&!d.noTrig&&/sin|cos|tg|[346][05]°/.test(w);
     ch.querySelector('[data-num="tab"]').hidden=!on;if(!on)ch.querySelector('.num-tab').hidden=true;}
   }else{ch.hidden=true;ch.innerHTML='';}
   fitSlide();
