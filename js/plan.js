@@ -48,7 +48,7 @@ const PLAN=(()=>{
       dot:(t,c='var(--ink)',q={})=>ids(t).map(v=>{const p=g(v);return `<circle${q.tap?` data-line="${v}"`:''} cx="${p[0]}" cy="${p[1]}" r="3.6" fill="${c}"/>`+(q.tap?`<circle data-tap="${v}" cx="${p[0]}" cy="${p[1]}" r="18" fill="transparent"/>`:'');}).join(''),
       // свободная надпись в координатах чертежа
       note:(x,y,t,c)=>txt(...g([x,y]),t,c||'var(--muted)',12.5,500)};
-    let grid='';if(o.grid){const u=o.grid===true||o.grid===1?1:o.grid;let d='';for(let x=Math.floor((0-cx)/s/u)*u;x*s+cx<=W;x+=u)d+=`M${r1(x*s+cx)} 0V${H}`;for(let y=Math.floor((cy-H)/s/u)*u;cy-y*s>=0;y+=u)d+=`M0 ${r1(cy-y*s)}H${W}`;grid=`<path d="${d}" stroke="var(--line)" stroke-opacity=".3" stroke-width="1" fill="none"/>`;}
+    let grid='';if(o.grid){const u=o.grid===true||o.grid===1?1:o.grid;let d='';for(let x=Math.floor((0-cx)/s/u)*u;x*s+cx<=W;x+=u)d+=`M${r1(x*s+cx)} 0V${H}`;for(let y=Math.floor((cy-H)/s/u)*u;cy-y*s>=0;y+=u)d+=`M0 ${r1(cy-y*s)}H${W}`;grid=`<rect width="${W}" height="${H}" fill="var(--paper)"/><path d="${d}" stroke="var(--line)" stroke-opacity=".45" stroke-width="1" fill="none"/>`/* фон закрывает клетку карточки: видна только клетка задачи */;}
     const body=[].concat(items(k)).filter(Boolean).join('');
     const label=names.map(n=>{const p=g(n),d=(o.off||{})[n];let u=dir(mid,p);if(Math.hypot(p[0]-mid[0],p[1]-mid[1])<3)u=[.7,-.7];const q=d?[p[0]+d[0],p[1]+d[1]]:[p[0]+u[0]*15,p[1]+u[1]*14];return (o.dots===false?'':`<circle cx="${p[0]}" cy="${p[1]}" r="2.8" fill="var(--ink)"/>`)+txt(q[0],q[1],n.replace(/1/g,'₁'),'var(--ink)',15);}).join('');
     return `<svg viewBox="0 0 ${W} ${H}" role="img" font-family="PT Serif, Georgia, serif" font-style="italic">${grid}${body}${label}</svg>`;
