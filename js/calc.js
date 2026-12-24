@@ -606,7 +606,7 @@ function makeOne(fam,rnd,kinds){
   if(fam==='vecSum')return vecSum(rnd);
   if(GEO[fam])return geo(fam,rnd,kinds);
   if(!P3[fam])return null;
-  const r=P3[fam](rnd);r.ans=exd(r.value);r.ask='ответ';r.hint=r.hint||HINT[fam];r.hints=r.hints||hintsOf(r);r.sol=[...r.sol,`! Ответ: ${NUM(r.ans)}.`];
+  const r=P3[fam](rnd);r.ans=r.ans||exd(r.value);r.ask='ответ';r.hint=r.hint||HINT[fam];r.hints=r.hints||hintsOf(r);r.sol=[...r.sol,`! Ответ: ${NUM(r.ans)}.`];
   // «12 см» не разрывается переносом строки
   const nb=t=>t.replace(/([0-9]) (?=см)/g,'$1\u00a0');r.q=nb(r.q);r.sol=r.sol.map(nb);return r;
 }
