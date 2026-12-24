@@ -883,6 +883,17 @@ function renderLessonPanel(){
     }
     // the form stays between number steps: its label is this step's condition, the old answer goes away
     const lb=ch.querySelector('label');if(lb.textContent!==(x.label||'Ответ')){lb.textContent=x.label||'Ответ';ch.querySelector('input').value='';}
+    // задача с рисунком закрывает панель цели: пояснение к ответу, подсказка и «Дальше» — рядом с полем ответа
+    if(x.pic){
+      let say=ch.querySelector('.num-say');if(!say){say=document.createElement('div');say.className='num-say';ch.prepend(say);}
+      const ans=!!lesson.answered,kd=fb.kind==='ok'?' ok':fb.kind==='hint'||fb.kind==='warn'?' say':'';
+      if(say.dataset.step!==lesson.step+''){say.dataset.step=lesson.step;ch.querySelector('input').value='';}
+      const good=ans||['err','warn','hint'].includes(fb.kind);
+      say.innerHTML=(good&&fb.text?`<p class="choice-why${kd}">${mt(fb.text)}</p>`:'')+(ans?'<button class="btn primary choice-next" type="button">Дальше'+ICON_ARROW+'</button>':x.hint&&fb.kind!=='hint'&&fb.kind!=='err'?'<button class="num-hint" type="button">Подсказка</button>':'');
+      ch.querySelector('form').hidden=ans;
+      const nx=say.querySelector('.choice-next'),nh=say.querySelector('.num-hint');
+      if(nx)nx.onclick=()=>advanceStep(true);if(nh)nh.onclick=()=>$('btn-hint').onclick();
+    }else{const say=ch.querySelector('.num-say');if(say)say.remove();ch.querySelector('form').hidden=false;}
   }else{ch.hidden=true;ch.innerHTML='';}
   const busy=!lesson.finished&&!lesson.pending;
   const watching=x&&x.type==='demo';
@@ -1568,11 +1579,17 @@ function checkNumber(raw){
   const v=parseAnswer(raw),want=x.value!=null?x.value:sectionValue(st,x);
   if(isNaN(v)){setFeedback('err','Не получилось прочитать ответ. Пиши, например: 4,5√3, 9√3/2 или 7,79.');return renderAll();}
   if(lesson.def.exam){lesson.examAnswer=v;return advanceStep(Math.abs(v-want)<=Math.max(0.015*Math.abs(want),0.01));}
-  if(Math.abs(v-want)<=Math.max(0.015*Math.abs(want),0.01)){lessonCheck('number');return;}
+  // шаг «вместе» с рисунком: сначала прочитать, почему верно, потом «Дальше» (у задач с разбором объяснение — на слайде «Решение»)
+  const solved=(lesson.def.steps[lesson.step+1]||{}).title==='Решение',told=x.pic&&x.ok&&!solved;
+  const num=n=>String(Math.round(n*1000)/1000).replace('.',',');
+  if(Math.abs(v-want)<=Math.max(0.015*Math.abs(want),0.01)){
+    if(told){lesson.answered={ok:true};setFeedback('ok','Верно! '+x.ok);return renderAll();}
+    lessonCheck('number');return;}
   stepHelp=true;(lesson.tried=lesson.tried||[]).push(v);
   if(lesson.tried.length>=3&&lesson.def.steps[lesson.step+1]&&lesson.def.steps[lesson.step+1].title==='Решение'){
     lessonCheck('number');setFeedback('warn',`Не сошлось три раза — разберём решение. Правильный ответ: ${String(Math.round(x.value*1000)/1000).replace('.',',')}.`);return renderAll();
   }
+  if(told&&lesson.tried.length>=3){lesson.answered={ok:false};setFeedback('warn',`Правильный ответ: ${num(want)}. ${x.ok}`);return renderAll();}
   setFeedback('err',`Не сходится: ${String(Math.round(v*1000)/1000).replace('.',',')}. ${x.hint||'Проверь длины сторон и формулу площади.'}`);renderAll();
 }
 // theory slide: covers the drawing below the goal bar
@@ -1788,8 +1805,8 @@ function enterStep(){
       const model=g.model||lesson.def.solid;
       if(model!==solidKey){solidKey=model;loadTask(plainGiven(model));}
       lesson.def.steps[lesson.step]={...x,type:'number',calc:undefined,cond:g.q,label:g.pic?'Ответ':g.q,text:x.text||'Реши задачу',value:g.value,draw:g.draw,pic:g.pic,
-        hint:'Три попытки — и покажу решение. Ответ можно писать так: √6/3, 2√3, 4/3 или 0,816.',ok:'Верно! Сверь своё решение с разобранным.'};
-      lesson.def.steps.splice(lesson.step+1,0,{type:'theory',title:'Решение',text:g.sol});
+        hint:g.hint?g.hint+' После трёх попыток покажу решение.':'Три попытки — и покажу решение. Ответ можно писать так: √6/3, 2√3, 4/3 или 0,816.',ok:'Верно! Сверь своё решение с разобранным.'};
+      lesson.def.steps.splice(lesson.step+1,0,{type:'theory',title:'Решение',pic:g.pic,text:g.sol});
       hintHL=null;recompute();return;
     }
   }
@@ -1892,7 +1909,7 @@ function buildQuiz(def){
   for(let i=pool.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]];}
   return pool.slice(0,def.quiz.count).map(q=>{
     const order=q.options.map((_,k)=>k).sort(()=>Math.random()-0.5);
-    return {type:'choice',level:q.level,text:q.text,hl:q.hl,explain:q.explain,options:order.map(k=>q.options[k]),correct:order.indexOf(q.correct)};
+    return {type:'choice',level:q.level,text:q.text,pic:q.pic,hl:q.hl,explain:q.explain,options:order.map(k=>q.options[k]),correct:order.indexOf(q.correct)};
   });
 }
 function finishQuiz(){
@@ -1908,9 +1925,12 @@ function finishQuiz(){
     onGo:()=>passed?(i<LESSONS.length-1?startLesson(i+1):goPractice()):startLesson(i,false),
     alt:'К урокам',onAlt:goLearn});},600);
 }
+// верный ответ в данных урока записан первым — при показе ответы перемешиваются, иначе его видно по месту
+const shuffled=x=>{if(x.type!=='choice'||x.drill)return x;const r=x.options[x.correct],o=x.options.slice();
+  for(let i=o.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[o[i],o[j]]=[o[j],o[i]];}return {...x,options:o,correct:o.indexOf(r)};};
 function startLesson(i,withIntro=true){
   if(typeof SECH_PAY!=='undefined'&&!SECH_PAY.lesson(i,!!(prog[i]&&prog[i].done)))return; // полный доступ (js/access.js)
-  const base=LESSONS[i],def=base.quiz?{...base,steps:buildQuiz(base)}:{...base,steps:base.steps.slice()};
+  const base=LESSONS[i],def=base.quiz?{...base,steps:buildQuiz(base)}:{...base,steps:base.steps.map(shuffled)};
   beginRun({i,def,step:0,finished:false,secDone:false,results:[]},def.given,'#lesson-'+(i+1));
   if(withIntro)showCard({
     count:(()=>{const ids=LESSONS.map((l,j)=>j).filter(j=>LESSONS[j].level===def.level);return `Тема ${def.level+1} · ${LEVELS[def.level].title} · урок ${ids.indexOf(i)+1} из ${ids.length}`;})(),title:def.title,paras:def.intro,

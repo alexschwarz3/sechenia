@@ -2,7 +2,7 @@
 // SOLIDLOOK.svg — маленькая неподвижная фигура (темы, цель дня); SOLIDLOOK.spin — живая фигура, которую крутят пальцем.
 const SOLIDLOOK=(()=>{
   // у каждой темы своя фигура: по ней видно, где ты в курсе
-  const THEME_SOLID=['cube','tetra','prism','box','pyr4','prism6','pyr3','cube','pyr4','prism4','slant','pyr6','frustum'];
+  const THEME_SOLID=['cube','tetra','prism','box','pyr4','prism6','pyr3','cube','pyr4','prism4','slant','pyr6','frustum','prism5','tetra','trap','pyr5','pyrSA','box'];
   const themeSolid=k=>THEME_SOLID[k]||'cube';
   const YAW=-0.55,PITCH=0.42;
   function rot(p,yaw,pitch){

@@ -302,11 +302,76 @@ const P3={
       sol:t==='BD'?['Пусть O — центр квадрата. AO ⊥ BD (диагонали квадрата перпендикулярны), AO — проекция MO.','По теореме о трёх перпендикулярах MO ⊥ BD, значит, расстояние до BD — это MO.',`AO = a√2/2 = ${ex(a/Math.SQRT2)}. MO = √(AM² + AO²) = √(${h*h} + ${ex(a*a/2)}) = ${ex(v)} (см).`]
         :(f=>[`A${f} ⊥ ${t} (стороны квадрата), A${f} — проекция наклонной M${f}.`,`По теореме о трёх перпендикулярах M${f} ⊥ ${t}, значит, расстояние до ${t} — это M${f}.`,`M${f} = √(AM² + A${f}²) = √(${h*h} + ${a*a}) = ${ex(v)} (см).`])(t==='BC'?'B':'D')};}
 };
+// ---------- 10–11 класс, задачи учебника. chk — данные задачи: по ним tests/calc.test.js считает ответ другим способом ----------
+// тройки Пифагора [катет, катет, гипотенуза]
+const TRI=[[3,4,5],[4,3,5],[6,8,10],[8,6,10],[5,12,13],[12,5,13],[8,15,17],[15,8,17],[9,12,15],[12,9,15]];
+const RATIO=[[1,1],[1,2],[2,1],[1,3],[3,1],[2,3],[3,2],[1,4],[3,4],[4,1]];
+const sinT=f=>f===30?'1/2':f===45?'√2/2':'√3/2',cosT=f=>f===60?'1/2':f===45?'√2/2':'√3/2',tgT=f=>f===30?'√3/3':f===45?'1':'√3',RAD=Math.PI/180;
+Object.assign(P3,{
+  // ----- параллельность в задачах -----
+  parSegm(rnd){const t=pick(['per','side','tri'],rnd),a=3+Math.floor(rnd()*8),d=1+Math.floor(rnd()*6),b=a+d;
+    if(t==='tri'){const s=pick([[5,6,7],[4,5,6],[7,8,9],[6,8,10],[5,7,9],[8,9,12]],rnd),p=s[0]+s[1]+s[2];
+      return {q:`Плоскости α и β параллельны. Через вершины треугольника ABC, который лежит в плоскости α, провели параллельные прямые. Они пересекли плоскость β в точках A₁, B₁, C₁. AB = ${s[0]} см, BC = ${s[1]} см, CA = ${s[2]} см. Найдите периметр треугольника A₁B₁C₁.`,value:p,pic:'parTri',chk:{t,s},
+        hint:'Сравни стороны AB и A₁B₁: в какой фигуре они лежат друг напротив друга?',
+        sol:['AA₁ ∥ BB₁ и α ∥ β, поэтому ABB₁A₁ — параллелограмм: A₁B₁ = AB.','Точно так же B₁C₁ = BC и C₁A₁ = CA. Треугольники равны по трём сторонам.',`Периметр: ${s.join(' + ')} = ${p} (см).`]};}
+    const q0='Плоскости α и β параллельны. Точки A и B лежат в плоскости α. Через них провели параллельные прямые, которые пересекли β в точках A₁ и B₁.';
+    return t==='per'?{q:`${q0} AB = ${a} см, AA₁ = ${b} см. Найдите периметр четырёхугольника ABB₁A₁.`,value:2*(a+b),pic:'parSegQ',chk:{t,a,b},hint:'Какой четырёхугольник ABB₁A₁? Вспомни, чему равны его противоположные стороны.',
+        sol:['AA₁ ∥ BB₁ по условию, AB ∥ A₁B₁ — плоскость пересекает параллельные плоскости по параллельным прямым. Значит, ABB₁A₁ — параллелограмм.',`Противоположные стороны равны: A₁B₁ = ${a}, BB₁ = ${b}.`,`Периметр: 2 · (${a} + ${b}) = ${2*(a+b)} (см).`]}
+      :{q:`${q0} Периметр четырёхугольника ABB₁A₁ равен ${2*(a+b)} см, а отрезок AA₁ на ${d} см длиннее AB. Найдите AA₁.`,value:b,pic:'parSegQ',chk:{t,P:2*(a+b),d},hint:'ABB₁A₁ — параллелограмм. Сумма двух соседних сторон — половина периметра.',
+        sol:['ABB₁A₁ — параллелограмм: стороны попарно параллельны.',`Сумма соседних сторон — половина периметра: AB + AA₁ = ${a+b}.`,`Пусть AB = x, тогда AA₁ = x + ${d}. 2x + ${d} = ${a+b}, x = ${a}.`,`AA₁ = ${a} + ${d} = ${b} (см).`]};},
+  triPlane(rnd){const [m,n]=pick(RATIO,rnd),u=pick([2,3,4],rnd),w=pick([2,3,4,5],rnd),s=m+n,t=pick(['small','big','cut'],rnd),rel=rnd()<.5;
+    const q0='Плоскость α параллельна стороне AB треугольника ABC и пересекает стороны CA и CB в точках A₁ и B₁.',ab=s*w,ab1=m*w,ca=s*u,ca1=m*u;
+    if(t==='cut')return {q:`${q0} AB = ${ab} см, A₁B₁ = ${ab1} см, CA = ${ca} см. Найдите отрезок A₁A.`,value:n*u,pic:'triCut',chk:{t,AB:ab,A1B1:ab1,CA:ca},hint:'Сначала найди CA₁ из подобия, потом вычти его из CA.',
+      sol:['α ∥ AB, поэтому A₁B₁ ∥ AB и треугольники A₁B₁C и ABC подобны.',`CA₁ : CA = A₁B₁ : AB = ${ab1} : ${ab} = ${m} : ${s}.`,`CA₁ = ${ca} · ${m} : ${s} = ${ca1}.`,`A₁A = CA − CA₁ = ${ca} − ${ca1} = ${n*u} (см).`]};
+    const given=rel?`CA₁ : A₁A = ${m} : ${n}`:`CA₁ = ${ca1} см, A₁A = ${n*u} см`;
+    return {q:`${q0} ${given}, ${t==='small'?`AB = ${ab} см. Найдите A₁B₁`:`A₁B₁ = ${ab1} см. Найдите AB`}.`,value:t==='small'?ab1:ab,pic:'triCut',chk:{t,CA1:rel?m:ca1,A1A:rel?n:n*u,len:t==='small'?ab:ab1},hint:'Сначала вся сторона: CA = CA₁ + A₁A. Потом отношение CA₁ : CA.',
+      sol:['α ∥ AB, поэтому A₁B₁ ∥ AB и треугольники A₁B₁C и ABC подобны.',rel?`Пусть CA₁ = ${m===1?'':m}x, A₁A = ${n===1?'':n}x. Тогда вся сторона CA = ${s}x. Значит, A₁B₁ : AB = CA₁ : CA = ${m} : ${s}.`:`CA = ${ca1} + ${n*u} = ${ca}. A₁B₁ : AB = CA₁ : CA = ${ca1} : ${ca}${u*gcd(m,s)>1?` = ${m/gcd(m,s)} : ${s/gcd(m,s)}`:''}.`,
+        t==='small'?`A₁B₁ = ${ab} · ${m} : ${s} = ${ab1} (см).`:`AB = ${ab1} · ${s} : ${m} = ${ab} (см).`]};},
+  midQuad(rnd){const a=6+2*Math.floor(rnd()*8),b=a+pick([2,4,6],rnd),t=pick(['per','diag','side'],rnd);
+    const q0='Точки A, B, C, D не лежат в одной плоскости. M, N, K, L — середины отрезков AB, BC, CD и DA.';
+    if(t==='per')return {q:`${q0} AC = ${a} см, BD = ${b} см. Найдите периметр четырёхугольника MNKL.`,value:a+b,pic:'spaceQuad',chk:{t,AC:a,BD:b},hint:'Каждая сторона MNKL — средняя линия. Найди для неё треугольник и третью сторону.',
+      sol:[`MN и LK — средние линии треугольников ABC и ADC: MN = LK = AC : 2 = ${a/2}.`,`NK и ML — средние линии треугольников BCD и ABD: NK = ML = BD : 2 = ${b/2}.`,`Периметр: 2 · (${a/2} + ${b/2}) = ${a+b} (см).`]};
+    if(t==='diag')return {q:`${q0} Периметр четырёхугольника MNKL равен ${a+b} см, AC = ${a} см. Найдите BD.`,value:b,pic:'spaceQuad',chk:{t,P:a+b,AC:a},hint:'Вырази периметр через диагонали: каждая сторона — половина AC или BD.',
+      sol:['MN = LK = AC : 2 и NK = ML = BD : 2 — средние линии.','Периметр: 2 · (AC : 2 + BD : 2) = AC + BD.',`BD = ${a+b} − ${a} = ${b} (см).`]};
+    return {q:`${q0} MNKL — ромб, его периметр равен ${2*a} см. Найдите AC.`,value:a,pic:'spaceQuad',chk:{t,P:2*a},hint:'У ромба все стороны равны. Найди одну сторону, а потом вспомни, какую часть AC она составляет.',
+      sol:[`У ромба четыре равные стороны: MN = ${2*a} : 4 = ${NUM(a/2)}.`,'MN — средняя линия треугольника ABC, она вдвое короче AC.',`AC = 2 · ${NUM(a/2)} = ${a} (см).`]};},
+  trapSeg(rnd){const t=pick(['mid','end','ratio','ratio'],rnd),q0='Отрезок AB не пересекает плоскость α. Через концы A, B и точку C отрезка провели параллельные прямые, которые пересекли α в точках A₁, B₁ и C₁.';
+    if(t==='ratio'){const [m,n]=pick(RATIO.filter(r=>r[0]!==r[1]),rnd),s=m+n,a=2+Math.floor(rnd()*7),k=pick([1,2,3],rnd),b=a+s*k,v=a+m*k;
+      return {q:`${q0} AA₁ = ${a} см, BB₁ = ${b} см, AC : CB = ${m} : ${n}. Найдите CC₁.`,value:v,pic:'trapRatio',chk:{t,a,b,m,n},hint:'Проведи AE ∥ A₁B₁. Отрезок CC₁ складывается из AA₁ и куска CF в треугольнике ABE.',
+        sol:['Проведём AE ∥ A₁B₁. Она отрезает от BB₁ и CC₁ куски, равные AA₁.',`BE = BB₁ − AA₁ = ${b} − ${a} = ${b-a}.`,`Треугольники ACF и ABE подобны: CF : BE = AC : AB = ${m} : ${s}, поэтому CF = ${b-a} · ${m} : ${s} = ${m*k}.`,`CC₁ = AA₁ + CF = ${a} + ${m*k} = ${v} (см).`]};}
+    const c=5+Math.floor(rnd()*9),d=1+Math.floor(rnd()*4),a=c-d,b=c+d;
+    return t==='mid'?{q:`${q0} C — середина AB, AA₁ = ${a} см, BB₁ = ${b} см. Найдите CC₁.`,value:c,pic:'trapMid',chk:{t:'ratio',a,b,m:1,n:1},hint:'AA₁B₁B — трапеция, CC₁ — её средняя линия.',
+        sol:['AA₁ ∥ BB₁, поэтому AA₁B₁B — трапеция. CC₁ — её средняя линия: C — середина AB и CC₁ параллелен основаниям.',`CC₁ = (AA₁ + BB₁) : 2 = (${a} + ${b}) : 2 = ${c} (см).`]}
+      :{q:`${q0} C — середина AB, AA₁ = ${a} см, CC₁ = ${c} см. Найдите BB₁.`,value:b,pic:'trapMid',chk:{t:'end',a,c},hint:'CC₁ = (AA₁ + BB₁) : 2. Значит, AA₁ + BB₁ = 2 · CC₁.',
+        sol:['CC₁ — средняя линия трапеции AA₁B₁B: CC₁ = (AA₁ + BB₁) : 2.',`AA₁ + BB₁ = 2 · ${c} = ${2*c}.`,`BB₁ = ${2*c} − ${a} = ${b} (см).`]};},
+  trapCrs(rnd){const v=1+Math.floor(rnd()*5),b=2+Math.floor(rnd()*6),a=b+2*v;
+    return {q:`Отрезок AB пересекает плоскость α, C — его середина. Через A, B и C провели параллельные прямые, которые пересекли α в точках A₁, B₁ и C₁. AA₁ = ${a} см, BB₁ = ${b} см. Найдите CC₁.`,value:v,pic:'trapCross',chk:{a,b},hint:'Точки A и B по разные стороны плоскости. Проведи AB₁ и найди две средние линии.',
+      sol:['Пусть M — середина AB₁. В треугольнике AA₁B₁ отрезок MC₁ — средняя линия, в треугольнике ABB₁ — отрезок MC.',`MC₁ = AA₁ : 2 = ${NUM(a/2)}, MC = BB₁ : 2 = ${NUM(b/2)}.`,`Точки M, C и C₁ лежат на одной прямой, C — между M и C₁: CC₁ = ${NUM(a/2)} − ${NUM(b/2)} = ${v} (см).`]};},
+  twoPlanes(rnd){const out=rnd()<.5,u=pick([2,3,4],rnd),w=pick([2,3,4],rnd),t=pick(['far','near'],rnd);
+    if(out){const [m,n]=pick(RATIO,rnd),s=m+n,oa=m*u,aa=n*u,ab=m*w,a1=s*w,leg=rnd()<.35;
+      const q0='Плоскости α и β параллельны. Из точки O, которая не лежит между плоскостями, проведены два луча. Первый пересекает α и β в точках A и A₁, второй — в точках B и B₁.',why='AB ∥ A₁B₁: плоскость OA₁B₁ пересекает параллельные плоскости по параллельным прямым. Треугольники OAB и OA₁B₁ подобны.';
+      if(leg)return {q:`${q0} AB = ${ab} см, A₁B₁ = ${a1} см, OA = ${oa} см. Найдите AA₁.`,value:aa,pic:'lamp',chk:{t:'leg',OA:oa,AB:ab,A1B1:a1},hint:'Сначала найди OA₁ из подобия. Потом вычти OA.',
+        sol:[why,`OA₁ : OA = A₁B₁ : AB = ${a1} : ${ab}, OA₁ = ${oa} · ${a1} : ${ab} = ${oa+aa}.`,`AA₁ = OA₁ − OA = ${oa+aa} − ${oa} = ${aa} (см).`]};
+      return {q:`${q0} OA = ${oa} см, AA₁ = ${aa} см, ${t==='far'?`AB = ${ab} см. Найдите A₁B₁`:`A₁B₁ = ${a1} см. Найдите AB`}.`,value:t==='far'?a1:ab,pic:'lamp',chk:{t:'out',far:t==='far',OA:oa,AA1:aa,len:t==='far'?ab:a1},hint:'Обе стороны меряй от O: в большом треугольнике это OA₁ = OA + AA₁.',
+        sol:[why,`OA₁ = ${oa} + ${aa} = ${oa+aa}.`,t==='far'?`A₁B₁ = AB · OA₁ : OA = ${ab} · ${oa+aa} : ${oa} = ${a1} (см).`:`AB = A₁B₁ · OA : OA₁ = ${a1} · ${oa} : ${oa+aa} = ${ab} (см).`]};}
+    const [m,n]=pick(RATIO.filter(r=>r[0]!==r[1]),rnd),oa=m*u,o1=n*u,ab=m*w,a1=n*w,q0='Плоскости α и β параллельны, точка O лежит между ними. Через O проведены две прямые. Первая пересекает α и β в точках A и A₁, вторая — в точках B и B₁.';
+    const whole=rnd()<.4;
+    return {q:`${q0} ${whole?`AA₁ = ${oa+o1} см, OA = ${oa} см`:`OA = ${oa} см, OA₁ = ${o1} см`}, ${t==='far'?`AB = ${ab} см. Найдите A₁B₁`:`A₁B₁ = ${a1} см. Найдите AB`}.`,value:t==='far'?a1:ab,pic:'hourglass',chk:{t:'in',far:t==='far',OA:oa,OA1:o1,AA1:oa+o1,whole,len:t==='far'?ab:a1},hint:'O между плоскостями. Стороны треугольников — OA и OA₁, по разные стороны от O.',
+      sol:['AB ∥ A₁B₁, углы при вершине O вертикальные. Треугольники OAB и OA₁B₁ подобны.',...(whole?[`OA₁ = AA₁ − OA = ${oa+o1} − ${oa} = ${o1}.`]:[]),t==='far'?`A₁B₁ = AB · OA₁ : OA = ${ab} · ${o1} : ${oa} = ${a1} (см).`:`AB = A₁B₁ · OA : OA₁ = ${a1} · ${oa} : ${o1} = ${ab} (см).`]};},
+  tetraPer(rnd){const [m,n]=pick(RATIO,rnd),s=m+n,p=pick([2,3,4,5],rnd),q=pick([2,3,4,5,6],rnd),ab=s*p,sc=s*q,kl=n*p,kn=m*q;
+    return {q:`Дан тетраэдр SABC, AB = ${ab} см, SC = ${sc} см. На ребре SA взята точка K, AK : KS = ${m} : ${n}. Через K проведена плоскость, параллельная рёбрам AB и SC. Найдите периметр сечения.`,value:2*(kl+kn),pic:'tetraSec',chk:{AB:ab,SC:sc,m,n},hint:'Сечение — параллелограмм KLMN. KL ищи в грани SAB (от вершины S), KN — в грани SAC (от вершины A).',
+      sol:['KL ∥ AB и NM ∥ AB, KN ∥ SC и LM ∥ SC. Сечение KLMN — параллелограмм.',`Грань SAB: KL : AB = SK : SA = ${n} : ${s}, KL = ${ab} · ${n} : ${s} = ${kl}.`,`Грань SAC: KN : SC = AK : SA = ${m} : ${s}, KN = ${sc} · ${m} : ${s} = ${kn}.`,`Периметр: 2 · (${kl} + ${kn}) = ${2*(kl+kn)} (см).`]};},
+  tetraTopP(rnd){const [m,n]=pick(RATIO,rnd),s=m+n,b=pick([[3,4,5],[4,5,6],[5,6,7],[5,5,6],[4,4,4],[6,7,8]],rnd).map(x=>x*s),P=b[0]+b[1]+b[2],v=P*m/s;
+    return {q:`В тетраэдре SABC стороны основания AB = ${b[0]} см, BC = ${b[1]} см, CA = ${b[2]} см. Точка K лежит на ребре SA, SK : KA = ${m} : ${n}. Через K проведена плоскость, параллельная плоскости ABC. Найдите периметр сечения.`,value:v,pic:'tetraTop',chk:{b,m,n},hint:'Все стороны сечения меньше сторон основания в одно и то же число раз: k = SK : SA.',
+      sol:['Плоскости параллельны, поэтому KL ∥ AB, LM ∥ BC, MK ∥ CA. Треугольник KLM подобен треугольнику ABC.',`k = SK : SA = ${m} : (${m} + ${n}) = ${m} : ${s}.`,`Периметр основания: ${b.join(' + ')} = ${P}.`,`Периметр сечения: ${P} · ${m} : ${s} = ${v} (см).`]};}
+});
 const P3G={poly:['cubeScale','cubeDiag','boxDiag','boxArea','prismV','pyrV','pyrInCube','cutCorner','surfPyr','surfPrism'],scale:['cubeScale','pyrMid','prismCut','sphere','pyrInCube'],
   bodies:['cyl','cone','sphere','sphCut','inscr','axial'],parts:['pyrMid','prismCut','pyrInCube','cutCorner','liquid'],surface:['surfPyr','surfPrism','boxArea'],
   cyl:['cyl','axial'],cone:['cone','axial'],sphere:['sphere','sphCut'],inscr:['inscr','liquid'],
-  incl:['inclProj','inclAngle'],ttp:['ttpRect','circlePerp','distSq'],perp10:['perpSeg','equiPt','ttpRect','circlePerp','inclProj','inclAngle','distSq']};
-P3G.all=[...new Set(Object.entries(P3G).filter(([k])=>!['incl','ttp','perp10'].includes(k)).flatMap(([,v])=>v))];
+  incl:['inclProj','inclAngle'],ttp:['ttpRect','circlePerp','distSq'],perp10:['perpSeg','equiPt','ttpRect','circlePerp','inclProj','inclAngle','distSq'],
+  par10:['parSegm','triPlane','midQuad','trapSeg','trapCrs','twoPlanes','tetraPer','tetraTopP']};
+// в пробном задании 3 — только его виды, без задач учебника
+P3G.all=[...new Set(Object.entries(P3G).filter(([k])=>!['incl','ttp','perp10','par10'].includes(k)).flatMap(([,v])=>v))];
 
 // ---------- векторы в кубе: какому вектору равна сумма ----------
 function vecSum(rnd){
@@ -331,7 +396,9 @@ function make(name,rnd=Math.random,kinds){
   if(GEO[name])return geo(name,rnd,kinds);
   const fam=P3G[name]?pick(P3G[name],rnd):name;
   if(!P3[fam])return null;
-  const r=P3[fam](rnd);r.ans=exd(r.value);r.ask='ответ';r.sol=[...r.sol,`! Ответ: ${NUM(r.ans)}.`];return r;
+  const r=P3[fam](rnd);r.ans=exd(r.value);r.ask='ответ';r.sol=[...r.sol,`! Ответ: ${NUM(r.ans)}.`];
+  // «12 см» не разрывается переносом строки
+  const nb=t=>t.replace(/([0-9]) (?=см)/g,'$1\u00a0');r.q=nb(r.q);r.sol=r.sol.map(nb);return r;
 }
 return {make,exact,ex,GEO,P3,P3G,KINDS,solidR};
 })();
