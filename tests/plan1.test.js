@@ -20,6 +20,9 @@ const triA=(a,c,w=1)=>{if(!(a>0&&c>0&&a+c<180))return null;const h=w/(1/Math.tan
 const triS=(ab,bc,ac)=>{if(!(ab+bc>ac&&ab+ac>bc&&ac+bc>ab))return null;const x=(ab*ab+ac*ac-bc*bc)/(2*ac);return {A:[0,0],B:[x,Math.sqrt(ab*ab-x*x)],C:[ac,0]};};
 // корень возрастающей или убывающей функции на отрезке
 const solve=(f,a,b)=>{let fa=f(a);for(let i=0;i<200;i++){const m=(a+b)/2,v=f(m);if((v>0)===(fa>0)){a=m;fa=v;}else b=m;}return (a+b)/2;};
+// восемь углов при параллельных y = 1 и y = 0: угол i равен v, найти угол j
+const eight=(i,v,j)=>{const f=i%2?v:180-v,M=[1/Math.tan(rad(f)),1],N=[0,0],T=pol(3,f),S=pol(3,f+180),R1=[9,1],L1=[-9,1],R2=[9,0],L2=[-9,0];
+  const a={1:[R1,M,T],2:[L1,M,T],3:[L1,M,N],4:[R1,M,N],5:[R2,N,M],6:[L2,N,M],7:[L2,N,S],8:[R2,N,S]};return near(angle(...a[i]),v)?angle(...a[j]):null;};
 // K.вид = (числа условия, текст) → ответ другим способом
 const K={
   // 1. Углы и прямые: ставим точки на ось и лучи на окружность
@@ -46,6 +49,15 @@ const K={
   isoAdj:([a],q)=>{const f=has(q,'Найди угол A.')?solve(x=>{const t=triA(x,x);return angle([2,0],t.C,t.B)-a;},1,89):a,t=triA(f,f);return has(q,'Найди угол A.')?f:angle([2,0],t.C,t.B);},
   isoMed:(n,q)=>{if(has(q,'Найди AM'))return n[1]/2;if(has(q,'высота'))return 2*n[0];const t=triA(90-n[0],90-n[0]);return near(angle(t.A,t.B,mid(t.A,t.C)),n[0])?angle(t.A,t.B,t.C):null;},
   equi:(n)=>n.length===1?n[0]/3/2:(t=>t&&dist(t.A,t.B))(triS((n[1]-n[0]/3)/2,(n[1]-n[0]/3)/2,n[0]/3)),
+  // 3. Параллельные прямые: чертёж по координатам, угол — между векторами
+  parAng:(n,q,r)=>eight(r.chk.i,r.chk.v,r.chk.j),
+  parWhen:(n,q,r)=>eight(r.chk.i,r.chk.v,r.chk.j),
+  parOneK:([k],q)=>solve(x=>180-x-(has(q,' на ')?x+k:k*x),0,90),
+  parSum:([s],q)=>has(q,'каждый')?eight(5,s/2,1):eight(5,s/2,6),
+  parTri:([a],q)=>{const A=has(q,'DEC')?50:a,c=has(q,'DEC')?solve(x=>{const t=triA(50,x);return angle(mid(t.A,t.B),mid(t.B,t.C),t.C)-a;},1,129):50,t=triA(A,Math.min(c,170-A)),D=mid(t.A,t.B),E=mid(t.B,t.C);return has(q,'BDE')?angle(t.B,D,E):has(q,'ADE')?angle(t.A,D,E):angle(t.A,t.C,t.B);},
+  parBis:([a],q)=>{const C=f=>{const B=pol(1,-f),h=B[1];return {B,C:[h/Math.tan(rad(-f/2)),h]};};if(has(q,'AB =')){const p=C(50);return a*dist(p.B,p.C)/dist(p.B,[0,0]);}if(has(q,'∠BAD =')){const p=C(a);return angle([0,0],p.C,p.B);}return solve(f=>{const p=C(f);return angle([0,0],p.C,p.B)-a;},1,179);},
+  parZig:(n,q)=>{const Z=(a,b)=>angle([-1/Math.tan(rad(a)),1],[0,0],[-1/Math.tan(rad(b)),-1]);return has(q,'Найди угол ACB')?Z(n[0],n[1]):solve(b=>Z(n[1],b)-n[0],.1,89.9);},
+  parBisTri:([a],q)=>{const f=has(q,'LK =')?70:a,t=triA((180-f)*.45,(180-f)*.55,5),ab=dist(t.A,t.B),bc=dist(t.B,t.C),r=ab/(ab+bc),L=at(t.A,t.C,r),K=at(t.B,t.C,r);return near(cross(sub(K,L),sub(t.B,t.A)),0,1e-9)?has(q,'LK =')?a*dist(t.B,K)/dist(L,K):angle(t.B,L,K):null;},
 };
 // 1) задачи
 const t0=Date.now(),kinds=Object.keys(P3).filter(k=>k.startsWith('pa_'));let total=0;
