@@ -109,11 +109,18 @@ function term(c,v,first){
   return first?(neg?'−':'')+body:(neg?' − ':' + ')+body;
 }
 const eqStr=(n,D)=>{let s='';['x','y','z'].forEach((v,i)=>{const t=term(n[i],v,!s);s+=t;});s+=term(D,'',!s);return s+' = 0';};
-function planeOf(sc,ps){
+// уравнение вида 6x + 4y = 0 сокращаем на общий множитель (знаки не трогаем)
+function nice1(u){const es=u.map(exact);if(es.some(e=>!e||e.r!==1||e.q!==1))return u;let g=0;for(const e of es)g=gcd(g,e.p);return g>1?u.map(x=>x/g):u;}
+function planeOf(sc,ps,L='n'){
   const [a,b,c]=ps.map(p=>p.real),u=sub3(b,a),v=sub3(c,a),n0=cr3(u,v);if(ln3(n0)<1e-6)return null;
   const n=nice(n0),D=-dot3(n,a),nm=ps.map(p=>F(p.name)).join('');
-  return {n,D,nm,text:[`Нормаль n плоскости ${nm} перпендикулярна векторам ${F(ps[0].name)}${F(ps[1].name)}${vec(u)} и ${F(ps[0].name)}${F(ps[2].name)}${vec(v)}: из системы n·${F(ps[0].name)}${F(ps[1].name)} = 0, n·${F(ps[0].name)}${F(ps[2].name)} = 0 подходит n${vec(n)}.`,
-    `Уравнение плоскости ${nm}: ${eqStr(n,D)} (свободный член нашли, подставив точку ${F(ps[0].name)}).`]};
+  const P=k=>F(ps[k].name),ax=['x','y','z'],rest=[0,1,2].filter(k=>Math.abs(n[k])>=1e-9);
+  // одно число нормали выбираем сами: берём то, при котором остальные получаются без дробей
+  const w=rest.slice().sort((p,q)=>Math.abs(n[p])-Math.abs(n[q]))[0],other=[0,1,2].filter(k=>k!==w).map(k=>`${ax[k]} = ${ex(n[k])}`).join(', ');
+  return {n,D,nm,text:[`Плоскость ${nm}: возьмём в ней векторы ${P(0)}${P(1)}${vec(u)} и ${P(0)}${P(2)}${vec(v)}.`,
+    `Нормаль ${L}(x; y; z) перпендикулярна обоим, скалярные произведения равны нулю: ${eqStr(nice1(u),0)} и ${eqStr(nice1(v),0)}.`,
+    `Одно число выбираем сами: пусть ${ax[w]} = ${ex(n[w])}. Тогда из уравнений ${other}. Нормаль: ${L}${vec(n)}.`,
+    `Уравнение плоскости ${nm}: ${eqStr(n,D)} (свободный член нашли, подставив точку ${P(0)}).`]};
 }
 const NICE_DEG=[30,45,60,90];
 const degOf=c=>{const d=Math.acos(Math.min(1,Math.max(-1,c)))*180/Math.PI;return NICE_DEG.find(x=>Math.abs(d-x)<1e-6);};
@@ -136,7 +143,7 @@ const GEO={
     const c=Math.abs(dot3(u,v))/ln3(u)/ln3(v);if(c>1-1e-9||!niceOk(c))return null;
     const deg=degOf(c),l1=F(A.name)+F(B.name),l2=F(C.name)+F(D.name);
     return {q:`${R.title}. ${sc.desc()?sc.desc()+'. ':''}Найдите ${deg?'угол (в градусах)':'косинус угла'} между прямыми ${l1} и ${l2}.`,value:deg||c,ask:deg?'угол, °':'cos угла',
-      sol:[R.axes,sc.coords(),`Направляющие векторы: ${l1}${vec(u)}, ${l2}${vec(v)}.`,`cos φ = |${l1}·${l2}| / (|${l1}|·|${l2}|) = ${ex(Math.abs(dot3(u,v)))} / (${ex(ln3(u))} · ${ex(ln3(v))}) = ${ex(c)}.`+(deg?` Значит, φ = ${deg}°.`:'')],
+      sol:[R.axes,sc.coords(),`Направляющие векторы: ${l1}${vec(u)}, ${l2}${vec(v)}.`,`cos φ = |${l1}·${l2}| / (|${l1}|·|${l2}|) = ${ex(Math.abs(dot3(u,v)))} : (${ex(ln3(u))} · ${ex(ln3(v))}) = ${ex(c)}.`+(deg?` Значит, φ = ${deg}°.`:'')],
       draw:drawOf(sc,[[A,B],[C,D]])};
   },
   angLP(R,sc,rnd){
@@ -145,16 +152,16 @@ const GEO={
     const u=sub3(B.real,A.real),s=Math.abs(dot3(u,pl.n))/ln3(u)/ln3(pl.n);if(s<1e-6||!niceOk(s))return null;
     const deg=degOf(Math.sqrt(1-s*s)),l=F(A.name)+F(B.name);
     return {q:`${R.title}. ${sc.desc()?sc.desc()+'. ':''}Найдите ${deg?'угол (в градусах)':'синус угла'} между прямой ${l} и плоскостью ${pl.nm}.`,value:deg||s,ask:deg?'угол, °':'sin угла',
-      sol:[R.axes,sc.coords(),...pl.text,`Направляющий вектор прямой: ${l}${vec(u)}.`,`sin φ = |${l}·n| / (|${l}|·|n|) = ${ex(Math.abs(dot3(u,pl.n)))} / (${ex(ln3(u))} · ${ex(ln3(pl.n))}) = ${ex(s)}.`+(deg?` Значит, φ = ${deg}°.`:'')],
+      sol:[R.axes,sc.coords(),...pl.text,`Направляющий вектор прямой: ${l}${vec(u)}.`,`sin φ = |${l}·n| / (|${l}|·|n|) = ${ex(Math.abs(dot3(u,pl.n)))} : (${ex(ln3(u))} · ${ex(ln3(pl.n))}) = ${ex(s)}.`+(deg?` Значит, φ = ${deg}°.`:'')],
       draw:drawOf(sc,[[A,B]],[[P1,P2,P3]])};
   },
   angPP(R,sc,rnd){
     const p=Array.from({length:6},()=>sc.take());if(new Set(p.slice(0,3).map(x=>x.key)).size<3||new Set(p.slice(3).map(x=>x.key)).size<3)return null;
-    const Q=p.map(sc.name),a=planeOf(sc,Q.slice(0,3)),b=planeOf(sc,Q.slice(3));if(!a||!b)return null;
+    const Q=p.map(sc.name),a=planeOf(sc,Q.slice(0,3)),b=planeOf(sc,Q.slice(3),'m');if(!a||!b)return null;
     const c=Math.abs(dot3(a.n,b.n))/ln3(a.n)/ln3(b.n);if(c>1-1e-9||!niceOk(c))return null;
     const deg=degOf(c);
     return {q:`${R.title}. ${sc.desc()?sc.desc()+'. ':''}Найдите ${deg?'угол (в градусах)':'косинус угла'} между плоскостями ${a.nm} и ${b.nm}.`,value:deg||c,ask:deg?'угол, °':'cos угла',
-      sol:[R.axes,sc.coords(),...a.text,...b.text.map(t=>t.replace('Нормаль n','Нормаль m').replace(/n·/g,'m·').replace(/подходит n/,'подходит m')),`cos φ = |n·m| / (|n|·|m|) = ${ex(Math.abs(dot3(a.n,b.n)))} / (${ex(ln3(a.n))} · ${ex(ln3(b.n))}) = ${ex(c)}.`+(deg?` Значит, φ = ${deg}°.`:'')],
+      sol:[R.axes,sc.coords(),...a.text,...b.text,`cos φ = |n·m| / (|n|·|m|) = ${ex(Math.abs(dot3(a.n,b.n)))} : (${ex(ln3(a.n))} · ${ex(ln3(b.n))}) = ${ex(c)}.`+(deg?` Значит, φ = ${deg}°.`:'')],
       draw:drawOf(sc,[],[Q.slice(0,3),Q.slice(3)])};
   },
   dPP(R,sc,rnd){
@@ -162,7 +169,7 @@ const GEO={
     const [M,P1,P2,P3]=p.map(sc.name),pl=planeOf(sc,[P1,P2,P3]);if(!pl)return null;
     const num=dot3(pl.n,M.real)+pl.D,d=Math.abs(num)/ln3(pl.n);if(d<1e-6||!niceOk(d))return null;
     return {flat:pl.n.filter(x=>Math.abs(x)>1e-9).length===1,q:`${R.title}. ${sc.desc()?sc.desc()+'. ':''}Найдите расстояние от точки ${F(M.name)} до плоскости ${pl.nm}.`,value:d,ask:'расстояние',
-      sol:[R.axes,sc.coords(),...pl.text,`Подставим ${F(M.name)}${vec(M.real)} в левую часть уравнения: получится ${ex(num)}.`,`d = |${ex(num)}| / |n| = ${ex(Math.abs(num))} / √(${pl.n.map(x=>ex(x)+'²').join(' + ')}) = ${ex(Math.abs(num))} / ${ex(ln3(pl.n))} = ${ex(d)}.`],
+      sol:[R.axes,sc.coords(),...pl.text,`Подставим ${F(M.name)}${vec(M.real)} в левую часть уравнения: получится ${ex(num)}.`,`d = |${ex(num)}| / |n| = ${ex(Math.abs(num))} / √(${pl.n.map(x=>x<0||ex(x).includes('√')?`(${ex(x)})²`:ex(x)+'²').join(' + ')}) = ${ex(Math.abs(num))} : ${ex(ln3(pl.n))} = ${ex(d)}.`],
       draw:drawOf(sc,[],[[P1,P2,P3]])};
   },
   dPL(R,sc,rnd){
@@ -172,7 +179,7 @@ const GEO={
     if(Math.abs(pr)<1e-9&&rnd()<0.7)return null; // перпендикуляр падает прямо в точку прямой — слишком просто
     const l=F(A.name)+F(B.name),am=F(A.name)+F(M.name);
     return {q:`${R.title}. ${sc.desc()?sc.desc()+'. ':''}Найдите расстояние от точки ${F(M.name)} до прямой ${l}.`,value:d,ask:'расстояние',
-      sol:[R.axes,sc.coords(),`Векторы: ${l}${vec(u)}, ${am}${vec(w)}.`,`Проекция ${am} на прямую ${l}: ${am}·${l} / |${l}| = ${ex(dot3(w,u))} / ${ex(ln3(u))} = ${ex(pr)}.`,`По теореме Пифагора d = √(|${am}|² − проекция²) = √(${ex(dot3(w,w))} − ${ex(pr*pr)}) = ${ex(d)}.`],
+      sol:[R.axes,sc.coords(),`Векторы: ${l}${vec(u)}, ${am}${vec(w)}.`,`Проекция ${am} на прямую ${l}: ${am}·${l} / |${l}| = ${ex(dot3(w,u))} : ${ex(ln3(u))} = ${ex(pr)}.`,`По теореме Пифагора d = √(|${am}|² − проекция²) = √(${ex(dot3(w,w))} − ${ex(pr*pr)}) = ${ex(d)}.`],
       draw:drawOf(sc,[[A,B],[A,M]])};
   },
   dSkew(R,sc,rnd){
@@ -184,9 +191,19 @@ const GEO={
     const l1=F(A.name)+F(B.name),l2=F(C.name)+F(D.name);
     return {q:`${R.title}. ${sc.desc()?sc.desc()+'. ':''}Найдите расстояние между прямыми ${l1} и ${l2}.`,value:d,ask:'расстояние',
       sol:[R.axes,sc.coords(),`Направляющие векторы: ${l1}${vec(u)}, ${l2}${vec(v)}. Прямые скрещиваются.`,`Вектор n, перпендикулярный обеим прямым: n·${l1} = 0, n·${l2} = 0 — подходит n${vec(n)}.`,
-        `Расстояние — длина проекции вектора ${F(A.name)}${F(C.name)}${vec(w)} на n: d = |${F(A.name)}${F(C.name)}·n| / |n| = ${ex(Math.abs(dot3(w,n)))} / ${ex(ln3(n))} = ${ex(d)}.`],
+        `Расстояние — длина проекции вектора ${F(A.name)}${F(C.name)}${vec(w)} на n: d = |${F(A.name)}${F(C.name)}·n| / |n| = ${ex(Math.abs(dot3(w,n)))} : ${ex(ln3(n))} = ${ex(d)}.`],
       draw:drawOf(sc,[[A,B],[C,D]])};
   }
+};
+// первая ступень подсказки: с чего начать
+const GHINT={
+  d2:'Введи систему координат и запиши координаты двух точек. Координаты середины — полусуммы координат концов.',
+  angL:'Введи координаты, найди векторы вдоль обеих прямых. Косинус угла — модуль скалярного произведения, делённый на произведение длин.',
+  angLP:'Нужны вектор вдоль прямой и нормаль плоскости. Их скалярное произведение, делённое на длины, даёт синус угла.',
+  angPP:'Найди нормаль каждой плоскости. Угол между плоскостями — угол между нормалями (берём модуль косинуса).',
+  dPP:'Составь уравнение плоскости: векторы → нормаль → свободный член. Потом подставь в него координаты точки.',
+  dPL:'Возьми вектор вдоль прямой и вектор от точки прямой к данной точке. Расстояние — катет: вторая сторона — проекция, гипотенуза — второй вектор.',
+  dSkew:'Найди вектор n, перпендикулярный обеим прямым. Расстояние — проекция на него отрезка, который соединяет точки двух прямых.'
 };
 function geo(type,rnd,kinds){
   for(let t=0;t<4000;t++){
@@ -195,7 +212,7 @@ function geo(type,rnd,kinds){
     if(r&&sc.used.filter(u=>!u.vertex).length>2)continue;
     if(r&&r.value===90&&rnd()<0.75)continue;
     if(r&&r.flat&&rnd()<0.8)continue;
-    if(r){delete r.flat;r.model=R.model;r.ans=r.ask.startsWith('угол')?r.value+'°':exd(r.value);r.sol.push(`! Ответ: ${r.ans}.`);return r;}
+    if(r){delete r.flat;r.model=R.model;r.ans=r.ask.startsWith('угол')?r.value+'°':exd(r.value);{const calc=r.sol[r.sol.length-1].replace(/ Значит, φ = [^.]*\./,'');r.hints=[GHINT[type],r.sol[1],cutAns(calc)];}r.sol.push(`! Ответ: ${r.ans}.`);return r;}
   }
   return null;
 }
@@ -206,7 +223,7 @@ const NUM=n=>String(n).replace('.',',');
 const TTP_RECT=[];for(let e=3;e<=12;e++)for(let b=e+1;b<=30;b++)for(let d=b+1;d<=30;d++){const c=Math.sqrt(b*b+d*d-e*e);if(Number.isInteger(c)&&c<=40)TTP_RECT.push([e,b,d,c]);}
 const INCL=[];for(const d of [6,8,12,15,20,24]){const ps=[];for(let p=1;p<=40;p++)if(Number.isInteger(Math.hypot(d,p)))ps.push(p);for(let i=0;i<ps.length;i++)for(let j=i+1;j<ps.length;j++)INCL.push([d,ps[i],ps[j]]);}
 const P3={
-  cubeScale(rnd){const k=pick([2,3,4,5],rnd),vol=rnd()<0.5;return {q:`Каждое ребро куба увеличили в ${k} раза. Во сколько раз увеличится ${vol?'объём':'площадь поверхности'} куба?`,value:vol?k**3:k*k,model:'cube',
+  cubeScale(rnd){const k=pick([2,3,4,5],rnd),vol=rnd()<0.5;return {q:`Каждое ребро куба увеличили в ${k} ${k===5?'раз':'раза'}. Во сколько раз увеличится ${vol?'объём':'площадь поверхности'} куба?`,value:vol?k**3:k*k,model:'cube',
     sol:[vol?'Объём куба V = a³. Если a увеличить в k раз, объём вырастет в k³ раз.':'Площадь поверхности S = 6a². Если a увеличить в k раз, площадь вырастет в k² раз.',`${k}${vol?'³':'²'} = ${vol?k**3:k*k}.`]};},
   cubeDiag(rnd){const k=pick([1,2,3,4,5],rnd);return {q:`Диагональ куба равна √${3*k*k}. Найдите объём куба.`,value:k**3,model:'cube',sol:['Диагональ куба с ребром a равна a√3.',`a√3 = √${3*k*k}, значит, a = ${k}.`,`V = a³ = ${k**3}.`]};},
   boxDiag(rnd){const [a,b,c,d]=pick([[1,2,2,3],[2,3,6,7],[1,4,8,9],[2,6,9,11],[4,4,7,9],[6,6,7,11],[3,4,12,13],[2,10,11,15]],rnd);
@@ -239,11 +256,11 @@ const P3={
   cone(rnd){const [r,h,l]=pick([[3,4,5],[6,8,10],[5,12,13],[8,6,10],[12,5,13],[9,12,15]],rnd),t=pick(['v','s','l'],rnd);
     const v=t==='v'?r*r*h/3:t==='s'?r*l:l;
     return {q:`Радиус основания конуса равен ${r}, высота равна ${h}. Найдите ${t==='v'?'объём конуса, делённый на π':t==='s'?'площадь боковой поверхности конуса, делённую на π':'образующую конуса'}.`,value:v,pic:'cone',
-      sol:[`Образующая — гипотенуза: l = √(r² + h²) = √(${r*r} + ${h*h}) = ${l}.`,t==='v'?`V = πr²h/3 = π·${r*r}·${h}/3 = ${NUM(v)}π.`:t==='s'?`S бок = πrl = π·${r}·${l} = ${v}π.`:`Ответ: l = ${l}.`]};},
+      sol:t==='l'?['Радиус и высота — катеты, образующая — гипотенуза: l² = r² + h².',`l = √(${r*r} + ${h*h}) = ${l}.`]:[...(t==='s'?[`Образующая — гипотенуза: l = √(r² + h²) = √(${r*r} + ${h*h}) = ${l}.`]:['Высота известна, образующая для объёма не нужна.']),t==='v'?`V = πr²h/3 = π·${r*r}·${h}/3 = ${NUM(v)}π.`:`S бок = πrl = π·${r}·${l} = ${v}π.`]};},
   sphere(rnd){const t=pick(['s','v','k'],rnd),R=pick([3,6],rnd),k=pick([2,3],rnd);
     if(t==='k'){const vol=rnd()<0.5;return {q:`Радиус шара увеличили в ${k} раза. Во сколько раз увеличится ${vol?'объём шара':'площадь его поверхности'}?`,value:vol?k**3:k*k,pic:'sphere',sol:[vol?'V = 4πR³/3 — объём растёт как куб радиуса.':'S = 4πR² — площадь растёт как квадрат радиуса.',`${k}${vol?'³':'²'} = ${vol?k**3:k*k}.`]};}
     const v=t==='s'?4*R*R:4*R**3/3;
-    return {q:`Радиус шара равен ${R}. Найдите ${t==='s'?'площадь его поверхности':'его объём'}, делённую на π.`,value:v,pic:'sphere',sol:[t==='s'?`S = 4πR² = 4π·${R*R} = ${v}π.`:`V = 4πR³/3 = 4π·${R**3}/3 = ${v}π.`,`Ответ, делённый на π: ${v}.`]};},
+    return {q:`Радиус шара равен ${R}. Найдите ${t==='s'?'площадь его поверхности, делённую':'его объём, делённый'} на π.`,value:v,pic:'sphere',sol:[t==='s'?`S = 4πR² = 4π·${R*R} = ${v}π.`:`V = 4πR³/3 = 4π·${R**3}/3 = ${v}π.`,`Ответ, делённый на π: ${v}.`]};},
   sphCut(rnd){const [d,r,R]=pick([[3,4,5],[6,8,10],[5,12,13],[8,6,10],[12,5,13]],rnd);
     return {q:`Шар радиуса ${R} пересечён плоскостью на расстоянии ${d} от центра. Найдите радиус сечения.`,value:r,pic:'sphere',sol:['Центр шара, центр сечения и точка на окружности сечения образуют прямоугольный треугольник.',`r = √(R² − d²) = √(${R*R} − ${d*d}) = ${r}.`]};},
   inscr(rnd){const t=pick(['ballCube','coneCyl','cylCube','cubeBall'],rnd);
@@ -365,13 +382,60 @@ Object.assign(P3,{
     return {q:`В тетраэдре SABC стороны основания AB = ${b[0]} см, BC = ${b[1]} см, CA = ${b[2]} см. Точка K лежит на ребре SA, SK : KA = ${m} : ${n}. Через K проведена плоскость, параллельная плоскости ABC. Найдите периметр сечения.`,value:v,pic:'tetraTop',chk:{b,m,n},hint:'Все стороны сечения меньше сторон основания в одно и то же число раз: k = SK : SA.',
       sol:['Плоскости параллельны, поэтому KL ∥ AB, LM ∥ BC, MK ∥ CA. Треугольник KLM подобен треугольнику ABC.',`k = SK : SA = ${m} : (${m} + ${n}) = ${m} : ${s}.`,`Периметр основания: ${b.join(' + ')} = ${P}.`,`Периметр сечения: ${P} · ${m} : ${s} = ${v} (см).`]};}
 });
+// четвёрки: a² + b² + c² = d²
+const BOX4=[[1,2,2,3],[2,3,6,7],[1,4,8,9],[2,6,9,11],[4,4,7,9],[6,6,7,11],[3,4,12,13],[2,5,14,15],[2,10,11,15],[8,9,12,17]];
+const shuf=(a,rnd)=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
+const sinV=f=>Math.sin(f*RAD),cosV=f=>Math.cos(f*RAD),tgV=f=>Math.tan(f*RAD);
+const byTg=(a,f,v)=>f===45?ex(v):`${ex(a)} · ${tgT(f)} = ${ex(v)}`; // a · tg f
+Object.assign(P3,{
+  // ----- двугранный угол -----
+  dihPoint(rnd){const f=pick([30,45,60],rnd),k=2*pick([2,3,4,5,6,7],rnd),t=pick(['h','k','p','ang'],rnd),q0='Точка M лежит на одной грани двугранного угла. MK — перпендикуляр к ребру, MH — перпендикуляр к другой грани.',why='MK ⊥ ребру, HK — проекция MK. По теореме о трёх перпендикулярах HK ⊥ ребру, поэтому угол MKH — линейный угол двугранного угла.';
+    if(t==='h')return {q:`${q0} Двугранный угол равен ${f}°, MK = ${k} см. Найдите MH — расстояние от M до другой грани.`,value:k*sinV(f),pic:'dihPoint',chk:{t,f,MK:k},hint:'В прямоугольном треугольнике MKH гипотенуза MK, а MH лежит против угла K.',
+      sol:[why,`Треугольник MKH прямоугольный, угол H прямой. Катет против угла: MH = MK · sin ${f}°.`,`MH = ${k} · ${sinT(f)} = ${ex(k*sinV(f))} (см).`]};
+    if(t==='p')return {q:`${q0} Двугранный угол равен ${f}°, MK = ${k} см. Найдите HK — расстояние от H до ребра.`,value:k*cosV(f),pic:'dihPoint',chk:{t,f,MK:k},hint:'HK прилежит к углу K в прямоугольном треугольнике MKH. Нужен косинус.',
+      sol:[why,`Треугольник MKH прямоугольный, угол H прямой. Катет рядом с углом: HK = MK · cos ${f}°.`,`HK = ${k} · ${cosT(f)} = ${ex(k*cosV(f))} (см).`]};
+    if(t==='k'){const h=f===60?k/2*Math.sqrt(3):k/2;return {q:`${q0} Двугранный угол равен ${f}°, MH = ${ex(h)} см. Найдите MK — расстояние от M до ребра.`,value:h/sinV(f),pic:'dihPoint',chk:{t,f,MH:h},hint:'В прямоугольном треугольнике MKH известен катет MH против угла K. Ищем гипотенузу MK.',
+      sol:[why,`Треугольник MKH прямоугольный: MH = MK · sin ${f}°, поэтому MK = MH : sin ${f}°.`,`MK = ${ex(h)} : (${sinT(f)}) = ${ex(h/sinV(f))} (см).`]};}
+    return {q:`${q0} MK = ${k} см, MH = ${ex(k*sinV(f))} см. Найдите двугранный угол в градусах.`,value:f,pic:'dihPoint',chk:{t,MK:k,MH:k*sinV(f)},hint:'Искомый угол — MKH. Раздели противолежащий катет на гипотенузу: получится синус.',
+      sol:[why,`sin ∠MKH = MH : MK = ${ex(k*sinV(f))} : ${k} = ${sinT(f)}.`,`Значит, угол равен ${f}°.`]};},
+  dihTri(rnd){const [b,h,s]=pick(TRI,rnd),t=pick(['ang','tg','sk'],rnd),f=pick(h%3===0?[30,45,60]:[45,60],rnd),q0=`Отрезок SA перпендикулярен плоскости треугольника ABC, AB = AC = ${s} см, BC = ${2*b} см.`;
+    const base=['Плоскости пересекаются по прямой BC. Проведём AK ⊥ BC. AK — проекция SK, поэтому SK ⊥ BC. Линейный угол — SKA.',`Треугольник ABC равнобедренный, K — середина BC: BK = ${b}. AK = √(${s*s} − ${b*b}) = ${h}.`];
+    if(t==='ang'){const sa=h*tgV(f);return {q:`${q0} SA = ${ex(sa)} см. Найдите угол между плоскостями SBC и ABC в градусах.`,value:f,pic:'dihTri',chk:{t,s,bc:2*b,SA:sa},hint:'Проведи AK ⊥ BC. Сначала AK по теореме Пифагора, потом треугольник SAK.',sol:[...base,`Треугольник SAK прямоугольный: tg ∠SKA = SA : AK = ${ex(sa)} : ${h} = ${tgT(f)}.`,`Угол равен ${f}°.`]};}
+    if(t==='tg'){const sa=pick([2,3,4,5,6,8,9,10,12],rnd);return {q:`${q0} SA = ${sa} см. Найдите тангенс угла между плоскостями SBC и ABC.`,value:sa/h,pic:'dihTri',chk:{t,s,bc:2*b,SA:sa},hint:'Линейный угол — SKA, где AK ⊥ BC. Тангенс — это SA : AK.',sol:[...base,`Треугольник SAK прямоугольный, угол A прямой. tg ∠SKA = SA : AK = ${ex(sa/h)}.`]};}
+    const v=h/cosV(f);return {q:`${q0} Угол между плоскостями SBC и ABC равен ${f}°. Найдите расстояние от точки S до прямой BC.`,value:v,pic:'dihTri',chk:{t,s,bc:2*b,f},hint:'Расстояние от S до BC — это SK. В треугольнике SAK известны катет AK и угол K.',sol:[...base,`Расстояние от S до BC — отрезок SK. Треугольник SAK прямоугольный: SK = AK : cos ${f}° = ${h} : (${cosT(f)}) = ${ex(v)} (см).`]};},
+  pyrDih(rnd){const tri=rnd()<.4,k=pick(tri?[1,2,3,4]:[1,2,3,4,5,6],rnd),a=tri?6*k:2*k,OH=tri?k*Math.sqrt(3):k,f=pick(tri||k%3===0?[30,45,60]:[45,60],rnd),t=pick(['so','sh','ang'],rnd),SO=OH*tgV(f),SH=OH/cosV(f);
+    const q0=tri?`SABC — правильная треугольная пирамида, O — центр основания, сторона основания ${a} см.`:`SABCD — правильная четырёхугольная пирамида, O — центр основания, сторона основания ${a} см.`,ab=tri?'ABC':'ABCD';
+    const base=['Пусть H — середина BC. OH ⊥ BC, OH — проекция SH, поэтому SH ⊥ BC. Линейный угол — SHO.',tri?`OH — радиус вписанной окружности правильного треугольника: OH = a√3/6 = ${ex(OH)}.`:`OH — половина стороны квадрата: OH = ${k}.`];
+    const r={pic:tri?'pyrDih3':'pyrDih',chk:{t,n:tri?3:4,a,f,SO}};
+    if(t==='so')return {...r,q:`${q0} Угол между гранью SBC и плоскостью основания равен ${f}°. Найдите высоту SO.`,value:SO,hint:'Линейный угол — SHO, где H — середина BC. Найди OH, потом SO через тангенс.',sol:[...base,`Треугольник SOH прямоугольный: SO = OH · tg ${f}° = ${byTg(OH,f,SO)} (см).`]};
+    if(t==='sh')return {...r,q:`${q0} Угол между гранью SBC и плоскостью основания равен ${f}°. H — середина BC. Найдите SH.`,value:SH,hint:'В треугольнике SOH угол H известен, OH прилежит к нему. SH — гипотенуза.',sol:[...base,`Треугольник SOH прямоугольный: SH = OH : cos ${f}° = ${ex(OH)} : (${cosT(f)}) = ${ex(SH)} (см).`]};
+    return {...r,q:`${q0} Высота SO равна ${ex(SO)} см. Найдите угол между гранью SBC и плоскостью ${ab} в градусах.`,value:f,hint:'Линейный угол — SHO, где H — середина BC. Найди OH и раздели SO на OH.',sol:[...base,`tg ∠SHO = SO : OH = ${ex(SO)} : ${tri&&OH!==Math.round(OH)?`(${ex(OH)})`:ex(OH)} = ${tgT(f)}.`,`Угол равен ${f}°.`]};},
+  perpPts(rnd){const Q=pick(BOX4,rnd),[ac,cd,bd]=shuf(Q.slice(0,3),rnd),ab=Q[3],t=rnd()<.6,q0='Плоскости α и β перпендикулярны и пересекаются по прямой a. Точка A лежит в α, точка B — в β. AC и BD — перпендикуляры к прямой a.';
+    return {q:`${q0} AC = ${ac} см, CD = ${cd} см, ${t?`BD = ${bd} см. Найдите AB`:`AB = ${ab} см. Найдите BD`}.`,value:t?ab:bd,pic:'perpPts',chk:{t,ac,cd,last:t?bd:ab},hint:'Проведи AD. Треугольник ACD лежит в α, угол C прямой. BD ⊥ α, поэтому угол ADB тоже прямой.',
+      sol:['α ⊥ β и BD ⊥ a, поэтому BD ⊥ α. Значит, BD ⊥ AD.',`Треугольник ACD, угол C прямой: AD² = ${ac*ac} + ${cd*cd} = ${ac*ac+cd*cd}.`,t?`Треугольник ADB, угол D прямой: AB = √(AD² + BD²) = √(${ac*ac+cd*cd} + ${bd*bd}) = ${ab} (см).`:`Треугольник ADB, угол D прямой: BD = √(AB² − AD²) = √(${ab*ab} − ${ac*ac+cd*cd}) = ${bd} (см).`]};},
+  boxDim(rnd){const Q=pick(BOX4,rnd),[a,b,c]=shuf(Q.slice(0,3),rnd),d=Q[3];
+    return {q:`Диагональ AC₁ прямоугольного параллелепипеда ABCDA₁B₁C₁D₁ равна ${d} см, AB = ${a} см, BC = ${b} см. Найдите высоту CC₁.`,value:c,pic:'boxDiag',chk:{a,b,d},hint:'Квадрат диагонали — сумма квадратов трёх измерений. Два измерения известны.',
+      sol:['AC₁² = AB² + BC² + CC₁².',`${d*d} = ${a*a} + ${b*b} + CC₁².`,`CC₁ = √(${d*d} − ${a*a+b*b}) = ${c} (см).`]};},
+  boxAng(rnd){const [a,b,p]=pick(TRI,rnd),f=pick(p%3===0?[30,45,60]:[45,60],rnd),t=pick(['c','d','ang'],rnd),c=p*tgV(f),d=p/cosV(f),q0=`Основание прямоугольного параллелепипеда ABCDA₁B₁C₁D₁ — прямоугольник со сторонами AB = ${a} см и BC = ${b} см.`;
+    const base=['Проекция диагонали AC₁ на основание — отрезок AC. Угол между AC₁ и основанием — угол C₁AC в прямоугольном треугольнике ACC₁.',`AC = √(${a*a} + ${b*b}) = ${p}.`];
+    if(t==='ang')return {q:`${q0} Высота CC₁ равна ${ex(c)} см. Найдите угол между диагональю AC₁ и плоскостью основания в градусах.`,value:f,pic:'boxDiag',chk:{t,a,b,c},hint:'Сначала AC по теореме Пифагора. Потом tg ∠C₁AC = CC₁ : AC.',sol:[...base,`tg ∠C₁AC = CC₁ : AC = ${ex(c)} : ${p} = ${tgT(f)}.`,`Угол равен ${f}°.`]};
+    return {q:`${q0} Диагональ AC₁ образует с плоскостью основания угол ${f}°. Найдите ${t==='c'?'высоту CC₁':'диагональ AC₁'}.`,value:t==='c'?c:d,pic:'boxDiag',chk:{t,a,b,f},hint:'Сначала AC по теореме Пифагора. Потом прямоугольный треугольник ACC₁ с известным углом A.',
+      sol:[...base,t==='c'?`CC₁ = AC · tg ${f}° = ${byTg(p,f,c)} (см).`:`AC₁ = AC : cos ${f}° = ${p} : (${cosT(f)}) = ${ex(d)} (см).`]};},
+  boxPl(rnd){const a=pick([2,3,4,5,6,8,10,12],rnd),t=pick(['ang','tg','w'],rnd),ad=pick([3,5,7,9],rnd),q0=`В прямоугольном параллелепипеде ABCDA₁B₁C₁D₁ AB = ${a} см, AD = ${ad} см`,why='Плоскость и основание пересекаются по AD. AB ⊥ AD и AB₁ ⊥ AD, поэтому линейный угол — BAB₁.';
+    if(t==='tg'){const h=pick([1,2,3,4,5,6,9],rnd);return {q:`${q0}, BB₁ = ${h} см. Через рёбра AD и B₁C₁ проведена плоскость. Найдите тангенс угла между ней и плоскостью основания.`,value:h/a,pic:'boxDih',chk:{t,a,h,ad},hint:'Линейный угол — BAB₁, он лежит в грани ABB₁A₁. Одно из чисел в условии лишнее.',sol:[why,'В треугольнике ABB₁ угол B прямой. Длина AD не нужна.',`tg ∠BAB₁ = BB₁ : AB = ${ex(h/a)}.`]};}
+    const f=pick(a%3===0?[30,45,60]:[45,60],rnd),h=a*tgV(f);
+    if(t==='ang')return {q:`${q0}, BB₁ = ${ex(h)} см. Через рёбра AD и B₁C₁ проведена плоскость. Найдите угол между ней и плоскостью основания в градусах.`,value:f,pic:'boxDih',chk:{t,a,h,ad},hint:'Линейный угол — BAB₁, он лежит в грани ABB₁A₁. Одно из чисел в условии лишнее.',sol:[why,`В треугольнике ABB₁ угол B прямой: tg ∠BAB₁ = BB₁ : AB = ${ex(h)} : ${a} = ${tgT(f)}. Длина AD не нужна.`,`Угол равен ${f}°.`]};
+    const ab1=a/cosV(f);return {q:`${q0}. Через рёбра AD и B₁C₁ проведена плоскость, она образует с плоскостью основания угол ${f}°. Найдите площадь получившегося сечения.`,value:ab1*ad,pic:'boxDih',chk:{t,a,f,ad},hint:'Сечение — прямоугольник AB₁C₁D. Одна сторона AD, вторую найди из треугольника ABB₁.',
+      sol:[why,`AB₁ = AB : cos ${f}° = ${a} : (${cosT(f)}) = ${ex(ab1)}.`,`AD ⊥ AB₁, сечение AB₁C₁D — прямоугольник: S = AD · AB₁ = ${ad} · ${ex(ab1)} = ${ex(ab1*ad)} (см²).`]};}
+});
 const P3G={poly:['cubeScale','cubeDiag','boxDiag','boxArea','prismV','pyrV','pyrInCube','cutCorner','surfPyr','surfPrism'],scale:['cubeScale','pyrMid','prismCut','sphere','pyrInCube'],
   bodies:['cyl','cone','sphere','sphCut','inscr','axial'],parts:['pyrMid','prismCut','pyrInCube','cutCorner','liquid'],surface:['surfPyr','surfPrism','boxArea'],
   cyl:['cyl','axial'],cone:['cone','axial'],sphere:['sphere','sphCut'],inscr:['inscr','liquid'],
   incl:['inclProj','inclAngle'],ttp:['ttpRect','circlePerp','distSq'],perp10:['perpSeg','equiPt','ttpRect','circlePerp','inclProj','inclAngle','distSq'],
-  par10:['parSegm','triPlane','midQuad','trapSeg','trapCrs','twoPlanes','tetraPer','tetraTopP']};
+  par10:['parSegm','triPlane','midQuad','trapSeg','trapCrs','twoPlanes','tetraPer','tetraTopP'],
+  dih10:['dihPoint','dihTri','pyrDih','perpPts','boxDim','boxAng','boxPl']};
 // в пробном задании 3 — только его виды, без задач учебника
-P3G.all=[...new Set(Object.entries(P3G).filter(([k])=>!['incl','ttp','perp10','par10'].includes(k)).flatMap(([,v])=>v))];
+P3G.all=[...new Set(Object.entries(P3G).filter(([k])=>!['incl','ttp','perp10','par10','dih10'].includes(k)).flatMap(([,v])=>v))];
 
 // ---------- векторы в кубе: какому вектору равна сумма ----------
 function vecSum(rnd){
@@ -386,19 +450,61 @@ function vecSum(rnd){
     const wrong=names.filter(n2=>n2!==X0&&n2!==end);const opts=[X0+end,...[pick(wrong,rnd)].map(w=>X0+w)];
     let w2;do{w2=X0+pick(wrong,rnd);}while(opts.includes(w2));opts.push(w2);
     return {text:`Куб ABCDA₁B₁C₁D₁. Какому вектору равна сумма векторов ${terms.map(F).join(' + ')}?`,options:opts.map((o,k)=>({t:'вектор '+F(o),why:k?'Замени каждое слагаемое равным вектором так, чтобы начало следующего совпало с концом предыдущего (правило треугольника).':undefined})),correct:0,
-      ok:`Верно: ${terms.map(F).join(' + ')} = ${F(X0+end)}. Равные векторы можно переносить, чтобы они шли «цепочкой».`};
+      hints:['Равные векторы можно переносить. Найди в кубе ребро, которое равно второму вектору и начинается там, где кончается первый.','Правило треугольника: если начало второго вектора совпало с концом первого, сумма идёт от начала первого к концу второго.',`Начни путь из точки ${F(X0)} и по очереди сдвинься вдоль каждого вектора. Куда попал?`],
+      ok:`${terms.map(F).join(' + ')} = ${F(X0+end)}. Равные векторы можно переносить, чтобы они шли «цепочкой».`};
   }
   return null;
 }
 
-function make(name,rnd=Math.random,kinds){
-  if(name==='vecSum')return vecSum(rnd);
-  if(GEO[name])return geo(name,rnd,kinds);
-  const fam=P3G[name]?pick(P3G[name],rnd):name;
+// мешок видов: пока не вынули все виды группы, ни один не повторяется; одинаковая задача подряд тоже не выпадает
+const BAG={},SEEN=[];
+function draw(name,list,rnd){
+  let b=BAG[name];
+  if(!b||!b.left.length){const last=b&&b.last,l=shuf(list,rnd);if(l.length>1&&l[l.length-1]===last)l.unshift(l.pop());b=BAG[name]={left:l,last};}
+  return b.last=b.left.pop();
+}
+// подсказки-ступени: какой треугольник или приём → формула → подставленные числа (без ответа)
+const cutAns=(t,ans)=>{const i=t.lastIndexOf('=');return i<0?t:t.slice(0,i).trimEnd()+' = ?';};
+function hintsOf(r){
+  const sol=r.sol.filter(x=>!x.startsWith('! ')),out=[r.hint];
+  // строка, где только что получился ответ: в ней последнее число прячем
+  let k=sol.length-1;while(k>0&&!sol[k].includes('='))k--;
+  if(k>0&&k-1>=0)out.push(sol[k-1]);
+  if(sol[k].includes('='))out.push(cutAns(sol[k]));
+  return [...new Set(out.filter(Boolean))].slice(0,3);
+}
+// задания без собственной подсказки: первая ступень
+const HINT={
+  cubeScale:'Подумай, сколько раз длина ребра входит в формулу: в площади — дважды, в объёме — трижды.',cubeDiag:'Диагональ куба больше ребра в √3 раз. Найди сначала ребро.',
+  boxDiag:'Примени теорему Пифагора дважды: сначала диагональ дна, потом диагональ всей коробки.',boxArea:'У параллелепипеда три пары одинаковых граней. Объём — произведение трёх измерений.',
+  prismV:'Объём призмы — площадь основания на высоту. Основание — прямоугольный треугольник, половина прямоугольника.',pyrV:'Объём пирамиды — треть призмы с тем же основанием и высотой.',
+  pyrInCube:'Прими за основание треугольник ABD: он — половина грани. Высота — ребро AA₁.',prismCut:'Сравни основания двух призм: средняя линия отрезает подобный треугольник. Высота у призм общая.',
+  pyrMid:'Верхняя часть подобна всей пирамиде, коэффициент 1/2. Вспомни, как растут площадь и объём.',cutCorner:'Для объёма — вычти маленький брусок. Для площади посмотри, какие кусочки граней исчезли и какие появились.',
+  surfPyr:'Найди апофему — высоту боковой грани. Она гипотенуза в треугольнике с высотой пирамиды и половиной стороны основания.',surfPrism:'Разверни боковую поверхность: это одинаковые прямоугольники, по одному на каждую сторону основания.',
+  cyl:'Боковая поверхность цилиндра — свёрнутый прямоугольник 2πr на h. Объём — площадь круга на высоту.',cone:'Радиус, высота и образующая конуса образуют прямоугольный треугольник.',
+  sphere:'Вспомни формулы шара: площадь поверхности 4πR², объём 4πR³/3.',sphCut:'Соедини центр шара с центром сечения и с точкой на краю сечения: получится прямоугольный треугольник.',
+  inscr:'Найди общий размер двух тел: ребро, диаметр или высоту.',liquid:'Объём воды не меняется. Для конуса сравни маленький водяной конус со всем сосудом.',axial:'Разрежь тело через ось. У цилиндра получится прямоугольник, у конуса — равнобедренный треугольник.',
+  perpSeg:'HP и ME перпендикулярны одной плоскости, значит, параллельны. Найди два подобных прямоугольных треугольника с общей вершиной K.',equiPt:'Точка O — центр описанной окружности. Рассмотри прямоугольный треугольник MOA.',
+  ttpRect:'CD ⊥ AD, а AD — проекция ED. Теорема о трёх перпендикулярах даёт прямой угол EDC.',circlePerp:'Угол ACB опирается на диаметр, он прямой. Сначала найди AC, потом треугольник KAC.',
+  inclProj:'Перпендикуляр, наклонная и её проекция образуют прямоугольный треугольник: наклонная — гипотенуза.',inclAngle:'Угол с плоскостью — угол между наклонной и её проекцией. Перпендикуляр лежит против этого угла.',
+  distSq:'Расстояние до прямой — перпендикуляр к ней. Найди его основание по теореме о трёх перпендикулярах.'
+};
+function makeOne(fam,rnd,kinds){
+  if(fam==='vecSum')return vecSum(rnd);
+  if(GEO[fam])return geo(fam,rnd,kinds);
   if(!P3[fam])return null;
-  const r=P3[fam](rnd);r.ans=exd(r.value);r.ask='ответ';r.sol=[...r.sol,`! Ответ: ${NUM(r.ans)}.`];
+  const r=P3[fam](rnd);r.ans=exd(r.value);r.ask='ответ';r.hint=r.hint||HINT[fam];r.hints=r.hints||hintsOf(r);r.sol=[...r.sol,`! Ответ: ${NUM(r.ans)}.`];
   // «12 см» не разрывается переносом строки
   const nb=t=>t.replace(/([0-9]) (?=см)/g,'$1\u00a0');r.q=nb(r.q);r.sol=r.sol.map(nb);return r;
+}
+// name — вид задачи, группа (P3G) или несколько видов через «+»
+function make(name,rnd=Math.random,kinds){
+  const list=P3G[name]||(name.includes('+')?name.split('+'):null);let r=null;
+  for(let t=0;t<12;t++){
+    const fam=list?draw(name,list,rnd):name;r=makeOne(fam,rnd,kinds);if(!r)return null;r.fam=fam;
+    if(!SEEN.includes(r.q||r.text))break;
+  }
+  SEEN.push(r.q||r.text);if(SEEN.length>6)SEEN.shift();return r;
 }
 return {make,exact,ex,GEO,P3,P3G,KINDS,solidR};
 })();

@@ -15,6 +15,14 @@ const rnd3=()=>[R()*2-1,R()*2-1,R()*2-1];
 const hitZ=(P,d,c)=>{const t=(c-P[2])/d[2];return add(P,mul(d,t));};
 // треугольник со сторонами AB=c, BC=a, CA=b в плоскости z=z0
 const tri=(c,a,b,z0=0)=>{need(a+b>c&&b+c>a&&c+a>b,'нет такого треугольника');const x=(b*b+c*c-a*a)/(2*c);return [[0,0,z0],[c,0,z0],[x,Math.sqrt(b*b-x*x),z0]];};
+const RD=Math.PI/180,norm=(a,b,c)=>cr(sub(b,a),sub(c,a));
+// угол между плоскостями (по трём точкам), между прямой и плоскостью с нормалью n; расстояние до прямой; площадь плоского многоугольника
+const angP=(p,q)=>{const n=norm(...p),m=norm(...q);return Math.acos(Math.min(1,Math.abs(dot(n,m))/len(n)/len(m)));};
+const angLP=(a,b,n)=>{const u=sub(b,a);return Math.asin(Math.min(1,Math.abs(dot(u,n))/len(u)/len(n)));};
+const toLine=(p,a,b)=>len(cr(sub(p,a),sub(b,a)))/dist(a,b);
+const area=p=>len(p.slice(1,-1).reduce((s,x,i)=>add(s,cr(sub(x,p[0]),sub(p[i+2],p[0]))),[0,0,0]))/2;
+// правильный n-угольник со стороной a, центр в начале координат
+const ngon=(n,a,z=0)=>{const r=a/2/Math.sin(Math.PI/n);return Array.from({length:n},(_,k)=>[r*Math.cos(2*Math.PI*k/n),r*Math.sin(2*Math.PI*k/n),z]);};
 // корень функции на отрезке (деление пополам)
 const root=(f,a,b)=>{let fa=f(a);need(fa*f(b)<=0,'нет корня');for(let i=0;i<200;i++){const m=(a+b)/2,fm=f(m);if(fa*fm<=0)b=m;else{a=m;fa=fm;}}return (a+b)/2;};
 
@@ -53,9 +61,35 @@ const CHECK={
     const A=[0,0,0],B=[c.AB,0,0],C=mul([R(),1+R(),0],4),v=rnd3().map((x,i)=>i===2?1+Math.abs(x):x),S=add(C,mul(v,c.SC/len(v))),K=lerp(A,S,c.m/(c.m+c.n)),n=cr(sub(B,A),sub(S,C));
     const cut=(P,Q)=>{const a=dot(sub(P,K),n),b=dot(sub(Q,K),n);need(a*b<0,'плоскость не пересекла ребро');return lerp(P,Q,a/(a-b));};
     return per(cut(A,S),cut(B,S),cut(B,C),cut(A,C));},
-  tetraTopP(c){const [A,B,C]=tri(...c.b),S=[2+R(),1+R(),5+R()],k=c.m/(c.m+c.n);const z=S[2]*(1-k);return per(...[A,B,C].map(P=>hitZ(S,sub(P,S),z)));}
+  tetraTopP(c){const [A,B,C]=tri(...c.b),S=[2+R(),1+R(),5+R()],k=c.m/(c.m+c.n);const z=S[2]*(1-k);return per(...[A,B,C].map(P=>hitZ(S,sub(P,S),z)));},
+  // ---------- двугранный угол: точки в координатах, угол между плоскостями — через нормали ----------
+  dihPoint(c){
+    // ребро — ось y, грани z=0 и плоскость под углом f; M — точка второй грани на расстоянии k от ребра
+    const M=(f,k)=>[k*Math.cos(f),R()*5,k*Math.sin(f)],toEdge=P=>Math.hypot(P[0],P[2]),toFace=P=>Math.abs(P[2]);
+    if(c.t==='h')return toFace(M(c.f*RD,c.MK));if(c.t==='p'){const m=M(c.f*RD,c.MK);return toEdge([m[0],m[1],0]);}
+    if(c.t==='k')return root(k=>toFace(M(c.f*RD,k))-c.MH,0,1e4);
+    return root(f=>toFace([Math.cos(f)*c.MK,0,Math.sin(f)*c.MK])-c.MH,0,Math.PI/2)/RD;},
+  dihTri(c){
+    const [B,C,A]=tri(c.bc,c.s,c.s),S=h=>[A[0],A[1],h],ang=h=>angP([S(h),B,C],[A,B,C]);
+    if(c.t==='ang')return ang(c.SA)/RD;if(c.t==='tg')return Math.tan(ang(c.SA));
+    return toLine(S(root(h=>ang(h)-c.f*RD,1e-6,1e4)),B,C);},
+  pyrDih(c){
+    const P=ngon(c.n,c.a),S=h=>[0,0,h],ang=h=>angP([S(h),P[0],P[1]],P.slice(0,3)),h=c.t==='ang'?c.SO:root(x=>ang(x)-c.f*RD,1e-6,1e4);
+    return c.t==='ang'?ang(h)/RD:c.t==='so'?h:toLine(S(h),P[0],P[1]);},
+  perpPts(c){const f=x=>dist([c.ac,0,0],[0,c.cd,x]);return c.t?f(c.last):root(x=>f(x)-c.last,0,1e3);},
+  boxDim(c){return root(x=>dist([0,0,0],[c.a,c.b,x])-c.d,0,1e3);},
+  boxAng(c){const ang=h=>angLP([0,0,0],[c.a,c.b,h],[0,0,1]);if(c.t==='ang')return ang(c.c)/RD;const h=root(x=>ang(x)-c.f*RD,1e-9,1e5);return c.t==='c'?h:dist([0,0,0],[c.a,c.b,h]);},
+  boxPl(c){const ang=h=>angP([[0,0,0],[0,c.ad,0],[c.a,0,h]],[[0,0,0],[0,c.ad,0],[c.a,0,0]]);if(c.t==='ang')return ang(c.h)/RD;if(c.t==='tg')return Math.tan(ang(c.h));
+    const h=root(x=>ang(x)-c.f*RD,1e-9,1e5);return area([[0,0,0],[c.a,0,h],[c.a,c.ad,h],[0,c.ad,0]]);}
 };
 
+// подсказки-ступени: 2–3 разных, ответа в них нет
+function hintOk(f,g){
+  if(!Array.isArray(g.hints)||g.hints.length<2||g.hints.length>3||g.hints.some(h=>!h||h.length<5||/undefined|NaN/.test(h)))return fail(f,'подсказки: '+JSON.stringify(g.hints));
+  const last=g.hints[g.hints.length-1];if(g.ans&&(last+' ').split('= ').slice(1).some(x=>x.startsWith(g.ans+' (')||x.trim()===g.ans||x.trim()===g.ans+'.'))fail(f,'в подсказке ответ '+g.ans+': '+last);
+}
+// и у старых видов: задание 3, метод координат, векторы
+for(const f of [...Object.keys(CALC.P3),...Object.keys(CALC.GEO),'vecSum'])for(let i=0;i<60;i++){const g=CALC.make(f);if(!g)fail(f,'нет задачи');else hintOk(f,g);}
 const groups=Object.entries(CALC.P3G).filter(([k])=>/10$|11$/.test(k)&&k!=='perp10'),fams=[...new Set(groups.flatMap(([,v])=>v))];
 let total=0;
 for(const f of fams){
@@ -67,7 +101,7 @@ for(const f of fams){
     let v;try{v=CHECK[f](g.chk,g);}catch(e){fail(f,e.message+': '+g.q);continue;}
     if(!(Math.abs(v-g.value)<1e-6*Math.max(1,g.value)))fail(f,`в задаче ${g.value}, проверка ${v}: ${g.q}`);
     if(!PICS[g.pic])fail(f,'нет рисунка '+g.pic);
-    if(!g.hint)fail(f,'нет подсказки');
+    hintOk(f,g);
     const all=[g.q,g.hint,...g.sol].join(' ');if(/undefined|NaN|null|\d\.\d|Infinity/.test(all))fail(f,'мусор в тексте: '+all);
     if(!g.sol[g.sol.length-1].startsWith('! Ответ'))fail(f,'нет ответа в разборе');
     // буквы из условия должны быть на рисунке
