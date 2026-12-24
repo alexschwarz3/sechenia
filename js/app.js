@@ -907,7 +907,7 @@ function renderLessonPanel(){
       ch.querySelector('form').onsubmit=e=>{e.preventDefault();checkNumber(ch.querySelector('input').value);};
     }
     // в 7 классе корней ещё нет
-    {const root=!/^7/.test((LEVELS[d.level]||{}).grade||'');ch.querySelector('[data-num="root"]').hidden=!root;ch.querySelector('.num-help span').textContent=root?'Можно дробь 9/2, корень √3 или 4,5.':'Можно дробь 9/2 или 4,5.';}
+    {const root=!/^7/.test((LEVELS[d.level]||{}).grade||'')&&x.help==null;ch.querySelector('[data-num="root"]').hidden=!root;ch.querySelector('.num-help span').textContent=x.help!=null?x.help:root?'Можно дробь 9/2, корень √3 или 4,5.':'Можно дробь 9/2 или 4,5.';}
     // the form stays between number steps: its label is this step's condition, the old answer goes away
     const lb=ch.querySelector('label');if(lb.textContent!==(x.label||'Ответ')){lb.textContent=x.label||'Ответ';}
     if(lesson.numAt!==lesson.step){lesson.numAt=lesson.step;ch.querySelector('input').value='';}
@@ -1615,7 +1615,9 @@ function checkNumber(raw){
   const v=parseAnswer(raw),want=x.value!=null?x.value:sectionValue(st,x);
   if(isNaN(v)){setFeedback('err','Не получилось прочитать ответ. Пиши, например: 4,5√3, 9√3/2 или 7,79.');return renderAll();}
   if(lesson.def.exam){lesson.examAnswer=v;return advanceStep(sameAnswer(v,want));}
-  if(sameAnswer(v,want)){lessonCheck('number');return;}
+  // № 19: номера верных утверждений можно писать в любом порядке
+  const sorted=q=>[...String(q).replace(/\D/g,'')].sort().join('');
+  if(sameAnswer(v,want)||x.anyOrder&&sorted(raw)===sorted(want)){lessonCheck('number');return;}
   stepHelp=true;(lesson.tried=lesson.tried||[]).push(v);
   if(lesson.tried.length>=3&&hasSolution())return numSolution(true);
   const left=hasSolution()?3-lesson.tried.length:0,H=numHints(x),k=lesson.hintN||0;
@@ -1650,7 +1652,7 @@ function numSolution(tried){
 // прошлый слайд теории этого урока — чтобы подсмотреть правило, не начиная урок заново; в тестах и на экзамене нельзя
 let slideOf=null;
 function theoryBefore(k){
-  if(!lesson||lesson.finished||lesson.placement||lesson.review||lesson.def.quiz||lesson.def.exam)return -1;
+  if(!lesson||lesson.finished||lesson.placement||lesson.review||lesson.def.quiz||lesson.def.exam||lesson.def.noRule)return -1;
   for(let i=k-1;i>=0;i--){const t=lesson.def.steps[i];if(t&&t.type==='theory'&&t.title!=='Решение')return i;}
   return -1;
 }
@@ -1688,7 +1690,7 @@ function renderSlide(x){
   $('slide-kicker').textContent=`${$('goal-step').textContent} · ${x.type==='number'?'задача':x.type==='choice'?'вопрос':x.type==='tap'?'задание':'теория'}`;
   const tapStep=x.type==='tap'?x:null,task=x.type==='number'||x.type==='choice'||!!tapStep;
   el.classList.toggle('slide-task',task);$('slide-next').hidden=task;
-  if(task)x=tapStep?{title:'Нажми на рисунок',pic:x.pic,text:[x.text]}:x.type==='choice'?{title:'Вопрос',pic:x.pic,text:[x.text]}:{title:'Задача',pic:x.pic,text:[x.cond]};
+  if(task)x=tapStep?{title:'Нажми на рисунок',pic:x.pic,text:[x.text]}:x.type==='choice'?{title:'Вопрос',pic:x.pic,text:[x.text]}:{title:x.head||'Задача',pic:x.pic,text:[x.cond]};
   $('slide-title').textContent=x.title;
   // the figures themselves are live: on «what a cube / prism / pyramid is» the solid turns under the finger
   const ls=lesson&&LESSONS[lesson.i],live=!task&&ls&&SOLIDS[ls.solid]&&(x.pic==='cube'||(!x.pic&&ls.level===0));
@@ -1932,7 +1934,10 @@ function enterStep(){
 }
 // варианты каждый раз в новом порядке: в данных верный почти всегда первый. «Да» и «Нет», ряд чисел остаются на местах
 function mixOptions(x){
-  const o=x.options;if(!o||o.length<2||o.some(v=>/^(да|нет)([ ,.—]|$)/i.test(String(v.t)))||o.every(v=>/^\d+$/.test(String(v.t))))return {...x,mixed:true};
+  const o=x.options;
+  // ряд чисел — по возрастанию: место верного ответа не подсказывает
+  if(o&&o.every(v=>/^[\d,]+°?$/.test(String(v.t)))){const num=v=>parseFloat(String(v.t).replace(',','.')),p=o.map((_,i)=>i).sort((a,b)=>num(o[a])-num(o[b]));return {...x,mixed:true,options:p.map(i=>o[i]),correct:p.indexOf(x.correct)};}
+if(!o||o.length<2||o.some(v=>/^(да|нет)([ ,.—]|$)/i.test(String(v.t))))return {...x,mixed:true};
   const p=o.map((_,i)=>i);for(let i=p.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[p[i],p[j]]=[p[j],p[i]];}
   return {...x,mixed:true,options:p.map(i=>o[i]),correct:p.indexOf(x.correct)};
 }
