@@ -25,7 +25,7 @@ const PLAN=(()=>{
       seg:(t,st='ink',q={})=>{const p=ids(t).map(g),d='M'+p.map(v=>v.join(' ')).join('L');return `<path${q.tap?` data-line="${q.tap===1?t:q.tap}"`:''} d="${d}" fill="none" ${line(st)}/>`+hit(q.tap&&(q.tap===1?t:q.tap),d);},
       // прямая: продолжена за концы на e клеток (единиц)
       ln:(t,st='ink',e=1,q={})=>{const [a,b]=ids(t).map(v=>P[v]),l=Math.hypot(b[0]-a[0],b[1]-a[1]),u=[(b[0]-a[0])/l*e,(b[1]-a[1])/l*e],A=g([a[0]-u[0],a[1]-u[1]]),Z=g([b[0]+u[0],b[1]+u[1]]),d=`M${A.join(' ')}L${Z.join(' ')}`;return `<path${q.tap?` data-line="${q.tap===1?t:q.tap}"`:''} d="${d}" fill="none" ${line(st)}/>`+hit(q.tap&&(q.tap===1?t:q.tap),d);},
-      poly:(t,st='ink',fill='blue',q={})=>`<path${q.tap?` data-tap="${q.tap===1?t:q.tap}"`:''} d="M${ids(t).map(g).map(v=>v.join(' ')).join('L')}Z" fill="${FILL[fill]||fill}" ${st==='no'?'stroke="none"':line(st)}/>`,
+      poly:(t,st='ink',fill='blue',q={})=>`<path${q.tap?` data-line="${q.tap===1?t:q.tap}" data-tap="${q.tap===1?t:q.tap}" pointer-events="all"`:''} d="M${ids(t).map(g).map(v=>v.join(' ')).join('L')}Z" fill="${FILL[fill]||fill}" ${st==='no'?'stroke="none"':line(st)}/>`,
       circ:(c,r,st='ink',fill='none')=>{const p=g(c);return `<circle cx="${p[0]}" cy="${p[1]}" r="${r1(r*s)}" fill="${FILL[fill]||fill}" ${line(st)}/>`;},
       // дуга окружности с центром O от A к B против часовой стрелки
       arc:(c,a,b,st='hot',q={})=>{const O=P[c],A=P[a],Z=P[b],r=Math.hypot(A[0]-O[0],A[1]-O[1]),t0=Math.atan2(A[1]-O[1],A[0]-O[0]);let dt=Math.atan2(Z[1]-O[1],Z[0]-O[0])-t0;while(dt<=0)dt+=2*Math.PI;const d=`M${g(A).join(' ')}A${r1(r*s)} ${r1(r*s)} 0 ${dt>Math.PI?1:0} 0 ${g(Z).join(' ')}`;
@@ -37,7 +37,8 @@ const PLAN=(()=>{
         let m=[u[0]+v[0],u[1]+v[1]],l=Math.hypot(...m);if(l<.05){m=[-u[1],u[0]];l=1;if(m[1]>0)m=[-m[0],-m[1]];}m=[m[0]/l,m[1]/l];
         const half=Math.acos(Math.max(-1,Math.min(1,u[0]*v[0]+u[1]*v[1])))/2,R=q.lr||Math.max(r+((q.n||1)-1)*4+13,12/Math.max(.25,Math.sin(half)));
         if(label)out+=txt(b[0]+m[0]*R,b[1]+m[1]*R,label,(ST[st]||ST.ink)[0],13);
-        if(q.tap)out+=`<circle data-tap="${q.tap===1?t:q.tap}" cx="${r1(b[0]+m[0]*r*.8)}" cy="${r1(b[1]+m[1]*r*.8)}" r="19" fill="transparent"/>`;return out;},
+        // место для пальца — сам угол, но подальше от вершины: соседние углы при одной вершине не перекрываются
+        if(q.tap){const T=r+20;out+=`<path data-tap="${q.tap===1?t:q.tap}" d="M${b.join(' ')}L${r1(b[0]+u[0]*T)} ${r1(b[1]+u[1]*T)}A${T} ${T} 0 0 ${cr>0?1:0} ${r1(b[0]+v[0]*T)} ${r1(b[1]+v[1]*T)}Z" fill="transparent" stroke="transparent" stroke-width="6" pointer-events="all"/>`;}return out;},
       right:(t,st='ink')=>{const [a,b,c]=ids(t).map(g),u=dir(b,a),v=dir(b,c),r=10;return `<path d="M${r1(b[0]+u[0]*r)} ${r1(b[1]+u[1]*r)}L${r1(b[0]+(u[0]+v[0])*r)} ${r1(b[1]+(u[1]+v[1])*r)}L${r1(b[0]+v[0]*r)} ${r1(b[1]+v[1]*r)}" fill="none" ${line(st)} stroke-width="1.5"/>`;},
       // равные отрезки — n засечек; параллельные — n стрелочек
       tick:(t,n=1,st='ink')=>{const [a,b]=ids(t).map(g),u=dir(a,b),m=[(a[0]+b[0])/2,(a[1]+b[1])/2];let d='';for(let i=0;i<n;i++){const z=(i-(n-1)/2)*5,p=[m[0]+u[0]*z,m[1]+u[1]*z];d+=`M${r1(p[0]-u[1]*6)} ${r1(p[1]+u[0]*6)}L${r1(p[0]+u[1]*6)} ${r1(p[1]-u[0]*6)}`;}return `<path d="${d}" fill="none" ${line(st)} stroke-width="1.8"/>`;},

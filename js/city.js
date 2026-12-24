@@ -4,7 +4,9 @@
 // только в построенных домах, нажатие на здание рассказывает о теме.
 const CITY=(()=>{
   // форма каждого здания: тип, ширина, высота (в условных единицах)
-  const SHAPES=[['box',30,46],['house',34,40],['tower',22,92],['pyr',34,46],['slab',40,64],['tetra',30,40],['tower',24,118],['house',30,54],['step',36,76],['pyr',28,58],['tower',20,100],['cyl',30,70],['box',36,52],['step',34,84],['tower',22,108],['house',32,48],['slab',34,72],['pyr',30,64],['cyl',26,56]];
+  const ALL_SHAPES=[['box',30,46],['house',34,40],['tower',22,92],['pyr',34,46],['slab',40,64],['tetra',30,40],['tower',24,118],['house',30,54],['step',36,76],['pyr',28,58],['tower',20,100],['cyl',30,70],['box',36,52],['step',34,84],['tower',22,108],['house',32,48],['slab',34,72],['pyr',30,64],['cyl',26,56]];
+  // домов столько, сколько тем в разделе
+  let SHAPES=ALL_SHAPES;
   // небо по часу: верх, середина, низ
   const SKY=[[0,'#12102e','#241c63','#3d2a7a'],[4.8,'#12102e','#241c63','#3d2a7a'],[6.3,'#ffc59c','#ff9c8b','#ff7f98'],[8.5,'#4ea8f5','#7cc3fa','#b7defc'],[16.5,'#4ea8f5','#7cc3fa','#b7defc'],[18.6,'#ff9b45','#ff5f6d','#a8326e'],[20.4,'#3b2a8a','#5a3a9a','#b8557c'],[21.8,'#12102e','#241c63','#3d2a7a'],[24,'#12102e','#241c63','#3d2a7a']];
   // the site's accent follows the same sky: coral at dawn, blue by day, raspberry at sunset, violet at night
@@ -55,7 +57,7 @@ const CITY=(()=>{
     const ctx=cv.getContext('2d');
     const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
     let st={built:[],cur:-1,curFrac:0,grow:-1,growAt:0},boxes=[],toys=[],gust={at:-1e9,dir:1},wave=-1e9,lit={},spin=[0,0,0,0,0,0,0],raf=0,t0=performance.now(),visible=true,onScreen=true,lastAt=0,cw=0,ch=0,lastBg='';
-    const N=SHAPES.length;
+    let N=SHAPES.length;
     function set(o){st={...st,...o};}
     function size(){const d=Math.min(2,devicePixelRatio||1);if(!cw){cw=cv.clientWidth;ch=cv.clientHeight;}const W=cw,H=ch;if(cv.width!==Math.round(W*d)||cv.height!==Math.round(H*d)){cv.width=Math.round(W*d);cv.height=Math.round(H*d);}return {W,H,d};}
     function draw(now){
@@ -352,7 +354,7 @@ const CITY=(()=>{
     document.addEventListener('visibilitychange',()=>{visible=onScreen&&!document.hidden;if(visible)kick();});
     // with motion off the sky still follows the clock
     setInterval(kick,60000);
-    return {update(o){if(o.goalMet&&!st.goalMet&&FEST==='warm')wave=performance.now()+600;set(o);kick();},grow(i){st.grow=i;st.growAt=performance.now();kick();}};
+    return {update(o){if(o.n&&o.n!==N){SHAPES=ALL_SHAPES.slice(0,o.n);N=SHAPES.length;}if(o.goalMet&&!st.goalMet&&FEST==='warm')wave=performance.now()+600;set(o);kick();},grow(i){st.grow=i;st.growAt=performance.now();kick();}};
   }
   function accentAt(h){let i=0;while(i<ACC.length-2&&h>=ACC[i+1][0])i++;const A=ACC[i],B=ACC[i+1],t=Math.max(0,Math.min(1,(h-A[0])/((B[0]-A[0])||1)));return mix(hex(A[1]),hex(B[1]),t);}
   function applyAccent(){const c=accentAt(hourNow()),r=document.documentElement.style;r.setProperty('--accent',rgb(c));r.setProperty('--accent-ink','#fff');r.setProperty('--accent-soft',rgb(c,.12));}
