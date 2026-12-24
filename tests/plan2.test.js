@@ -139,8 +139,12 @@ const nums=s=>(String(s).replace(/√?\([^)]*\)/g,' $& ').match(/\d+(?:,\d+)?/g)
 // ответ красивый: p/q·√r с маленькими числами
 const nice=v=>{const e=CALC.exact(v);return !!e&&e.q<=30&&Math.abs(e.p)<=3000&&e.r<=70;};
 const seen={};
+// язык: деление на дробь — в скобках, «3 части», «2 раза», обращение на «ты» (кроме заданий ЕГЭ)
+const lang=t=>{const s=t.replace(/\u00a0/g,' ');let m=s.match(/[\d)°²π] : \d*√?\d+\/\d+/);if(m)return 'деление на дробь без скобок: '+m[0];
+  if(m=s.match(/(?<![\d,/])([2-4]|[2-9][2-4]) (частей|равных частей|раз|сторон|градусов|клеток|узлов|точек|шагов|баллов)(?![а-яё])/))return 'склонение: '+m[0];
+  if(m=s.match(/(?<![\d,/])(\d*[05-9]|1\d) (части|раза|стороны|клетки|балла|узла)(?![а-яё])/))return 'склонение: '+m[0];return '';};
 for(const k of kinds){
-  const f=CHK[k];if(!f){fail(k,'нет проверки');continue;}
+  const f=CHK[k]||CHK[k.replace('pb_eg_','pb_')];if(!f){fail(k,'нет проверки');continue;}
   let leak=0;const vals=new Set();
   for(let i=0;i<NN;i++){
     let r;try{r=CALC.make(k);}catch(e){fail(k,'генератор: '+e.message);continue;}
@@ -151,6 +155,7 @@ for(const k of kinds){
       // задание 1 ЕГЭ: ответ — целое число или конечная десятичная дробь
       if(P3G.pb_ege1.includes(k))need(Math.abs(r.value*1000-Math.round(r.value*1000))<1e-9,'не для бланка: '+r.value);
       const v=f(r.chk,r);need(Number.isFinite(v),'проверка не посчиталась');need(Math.abs(v-r.value)<=1e-6*Math.max(1,Math.abs(v)),`ответ ${r.value}, проверка ${v}: ${r.q}`);
+      const LT=lang([r.q,...r.sol,...r.hints].join(' '));need(!LT,LT);need(!P3G.pb_ege1.includes(k)||!/Найди /.test(r.q),'в ЕГЭ — «Найдите»');
       if(TEXT[k])need(TEXT[k](r.q,r.chk),'уравнение в тексте не то: '+r.q);
       need(!/\d\.\d/.test(r.q+r.sol.join(' ')+(r.pic||'').replace(/<[^>]*>/g,' ')),'точка вместо запятой: '+r.q+r.sol.join(' '));
       need(r.pic,'задача без рисунка');{need(r.pic[0]==='<'||PICS[r.pic],'нет рисунка');need(!/NaN|undefined/.test(r.pic),'рисунок с NaN');
@@ -273,7 +278,7 @@ const mine=LESSONS.slice(before.S),used=new Set(),titles={};
 LESSONS.forEach(l=>{titles[l.title]=(titles[l.title]||0)+1;});
 Object.entries(titles).forEach(([t,n])=>{if(n>1)fail('название',`«${t}» — ${n} раза`);});
 const okPic=(w,p)=>{if(p&&p[0]!=='<'&&!PICS[p])fail(w,'нет рисунка '+p);if(p&&/NaN|undefined/.test(p))fail(w,'NaN в рисунке');};
-const junk=(w,t)=>{if(/undefined|NaN|\d\.\d/.test(t))fail(w,'мусор: '+t);if(/\p{Extended_Pictographic}/u.test(t))fail(w,'эмодзи: '+t);};
+const junk=(w,t)=>{const L=lang(t);if(L)fail(w,L);if(/Найдите|Докажите/.test(t)&&!/^(Задач|Задани|Как устроено задание)/.test(w))fail(w,'на «ты»: '+t);if(/undefined|NaN|\d\.\d/.test(t))fail(w,'мусор: '+t);if(/\p{Extended_Pictographic}/u.test(t))fail(w,'эмодзи: '+t);};
 const opts=(w,x)=>{const o=x.options;if(!o||o.length<2||!o[x.correct])return fail(w,'нет вариантов');if(new Set(o.map(q=>q.t)).size!==o.length)fail(w,'повтор вариантов');o.forEach((q,i)=>{junk(w,q.t+(q.why||''));if(i!==x.correct&&!q.why)fail(w,'нет объяснения: '+q.t);});};
 let cnt={theory:0,choice:0,tap:0,number:0,calc:0};
 mine.forEach(l=>{
@@ -292,7 +297,10 @@ mine.forEach(l=>{
     else if(x.type==='theory')cnt.theory++;else fail(w,'шаг '+x.type);
   });
 });
-kinds.forEach(k=>{if(!used.has(k))fail(k,'вид нигде не используется');});
+// урок без таблицы sin, cos, tg: в нём нет тригонометрии — ни в тексте, ни в задачах
+mine.filter(l=>l.noTrig).forEach(l=>l.steps.forEach((x,i)=>{let t=[].concat(x.text||'',x.cond||'',x.hints||[],x.ok||'').join(' ');if(x.calc)for(const k of P3G[x.calc]||[x.calc])for(let j=0;j<30;j++){const r=CALC.make(k);t+=r.q+r.sol.join(' ')+r.hints.join(' ');}
+  if(/(?<![a-z])(sin|cos|tg)(?![a-z])/.test(t))fail(l.title,'noTrig, но есть тригонометрия, шаг '+(i+1));}));
+kinds.forEach(k=>{if(!/pb_eg_/.test(k)&&!used.has(k))fail(k,'вид нигде не используется');});
 for(let i=before.L;i<LEVELS.length;i++){const q=QUIZ[i];okPic('тема',LEVELS[i].pic);if(!q||q.length<14)fail(LEVELS[i].title,'вопросов теста '+(q||[]).length);q.forEach((x,j)=>{const w=`${LEVELS[i].title}: вопрос ${j+1}`;opts(w,x);okPic(w,x.pic);junk(w,x.text);});if(new Set(q.map(x=>x.text)).size!==q.length)fail(LEVELS[i].title,'повтор вопроса');}
 console.log(`Тем ${LEVELS.length-before.L}, уроков ${mine.length}, видов задач ${kinds.length} по ${NN}; примеров ${Object.keys(EX).length}, правил ${rules} по 200 случайных фигур; шаги: ${JSON.stringify(cnt)}`);
 if(fails){console.log('Ошибок:',fails);process.exit(1);}
