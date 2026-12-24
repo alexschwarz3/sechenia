@@ -3,6 +3,7 @@
 const {PLAN:PL}=require('../js/plan.js');
 // запоминаем точки каждого чертежа
 let LAST=null;const fig0=PL.FIG;PL.FIG=(P,items,o)=>{LAST={P,o:o||{}};return fig0(P,items,o);};
+for(const f of ['plan1','plan2'])require('../js/'+f+'.js');// названия уроков не повторяются и с планиметрией
 const first=PL.LEVELS.length,firstL=PL.LESSONS.length;
 require('../js/plan3.js');
 const {CALC}=require('../js/calc.js');
@@ -113,7 +114,24 @@ const M={
  '18tgO':(n,P)=>({g:[[ang(P.O,P.A,P.B),90]],a:Math.tan(ang(P.A,P.O,P.B)*Math.PI/180),ok:NOD(P,'OAB')}),
  '18ins':(n,P,q,o)=>({g:[],a:ang(P.A,P.C,P.B),ok:onC(P,'ABC')&&NOD(P,'O')&&d(P.A,P.C)>1&&d(P.B,P.C)>1&&[P.A,P.B].every(p=>{const x=Math.abs(p[0]-P.O[0]),y=Math.abs(p[1]-P.O[1]);return x<1e-9||y<1e-9||near(x,y);})}),
  '18cir':(n,P,q,o)=>({g:[[o.circ[0][1],d(P.A,P.M)],[o.circ[1][1],d(P.B,P.N)]],a:(o.circ[1][1]/o.circ[0][1])**2,ok:NOD(P,'ABMN')&&d(P.A,P.B)>o.circ[0][1]+o.circ[1][1]&&o.circ.every(([c,r])=>P[c][1]-r>=0&&P[c][1]+r<=6&&P[c][0]-r>=0&&P[c][0]+r<=11)}),
-//KINDS
+// вторая часть
+ '23tw':(n,P)=>({g:[[d(P.A,P.B),n[0]],[d(P.D,P.C),n[1]],[d(P.A,P.C),n[2]]],a:d(P.M,P.C),ok:par(P.A,P.B,P.D,P.C)&&near(ang(P.A,P.M,P.C),180)&&near(ang(P.B,P.M,P.D),180)}),
+ '23par':(n,P)=>({g:[[d(P.M,P.N),n[0]],[d(P.A,P.C),n[1]],[d(P.N,P.C),n[2]]],a:d(P.B,P.N),ok:par(P.M,P.N,P.A,P.C)&&near(ang(P.A,P.M,P.B),180)&&near(ang(P.B,P.N,P.C),180)}),
+ '23bisP':(n,P)=>({g:[[d(P.B,P.K),n[0]],[d(P.K,P.C),n[1]],[ang(P.B,P.A,P.K),ang(P.K,P.A,P.D)]],a:d(P.A,P.B)+d(P.B,P.C)+d(P.C,P.D)+d(P.A,P.D),ok:PGR(P)&&near(ang(P.B,P.K,P.C),180)}),
+ '23bisT':(n,P)=>({g:[[d(P.A,P.F),n[0]],[d(P.B,P.F),n[1]],[ang(P.B,P.A,P.F),ang(P.F,P.A,P.D)],[ang(P.A,P.B,P.F),ang(P.F,P.B,P.C)]],a:d(P.A,P.B),ok:TRP(P)}),
+ '23alt':(n,P)=>({g:[[ang(P.A,P.C,P.B),90],[d(P.A,P.C),n[0]],[d(P.A,P.B),n[1]]],a:toLine(P.C,P.A,P.B)}),
+ '23altS':(n,P)=>({g:[[ang(P.A,P.C,P.B),90],[ang(P.C,P.H,P.A),90],[d(P.A,P.H),n[0]],[d(P.H,P.B),n[1]]],a:d(P.A,P.C)}),
+ '23rhH':(n,P)=>({g:[[d(P.D,P.H),n[0]],[d(P.C,P.H),n[1]],[d(P.A,P.B),d(P.B,P.C)]],a:toLine(P.A,P.C,P.D),ok:PGR(P)&&near(ang(P.A,P.H,P.C),90)}),
+ '23cir':(n,P,q,o)=>({g:[[d(P.A,P.B),n[0]],[d(P.A,P.C),n[1]],[ang(P.O,P.B,P.A),90]],a:2*o.circ[0][1],ok:onC(P,'BC')&&near(ang(P.A,P.O,P.C),180)}),
+ '23ch':(n,P)=>({g:[[d(P.A,P.B),n[0]],[d(P.C,P.D),n[1]],[toLine(P.O,P.A,P.B),n[2]]],a:toLine(P.O,P.C,P.D),ok:onC(P,'ABCD')}),
+ '23kp':(n,P)=>({g:[[d(P.A,P.K),n[0]],[d(P.A,P.C),n[1]],[d(P.B,P.C),n[2]]],a:d(P.K,P.P),ok:onC(P,'BCKP')&&near(ang(P.A,P.K,P.B),180)&&near(ang(P.A,P.P,P.C),180)}),
+ '25tch':(n,P,q,o)=>({g:[[o.circ[0][1],n[0]],[o.circ[1][1],n[1]],[d(P.O,P.Q),n[0]+n[1]],[d(P.O,P.A),n[0]],[d(P.Q,P.C),n[1]],[ang(P.O,P.A,P.C),90],[ang(P.Q,P.C,P.A),90]],a:d(P.A,P.C)}),
+ '25cir2':(n,P)=>({g:[[d(P.O,P.Q),n[0]+n[1]],[d(P.O,P.A),n[0]],[d(P.O,P.B),n[0]],[d(P.Q,P.C),n[1]],[d(P.Q,P.D),n[1]],[ang(P.O,P.A,P.C),90],[ang(P.Q,P.C,P.A),90],[ang(P.O,P.B,P.D),90],[ang(P.Q,P.D,P.B),90]],a:toLine(P.C,P.A,P.B),ok:par(P.A,P.B,P.C,P.D)}),
+ '25trap':(n,P,q)=>({g:[[ang(P.B,P.A,P.D),n[0]],[ang(P.A,P.D,P.C),n[1]],[d(mid(P.A,P.B),mid(P.C,P.D)),n[2]],[d(mid(P.B,P.C),mid(P.A,P.D)),n[3]]],a:Math[q.includes('большее')?'max':'min'](d(P.A,P.D),d(P.B,P.C)),ok:TRP(P)}),
+ '25trD':(n,P)=>({g:[[d(P.A,P.C),n[0]],[d(P.B,P.D),n[1]],[d(mid(P.A,P.B),mid(P.C,P.D)),n[2]]],a:S(P.A,P.B,P.C,P.D),ok:TRP(P)}),
+ '25ins':(n,P,q,o)=>({g:[[d(P.A,P.C),n[0]],[d(P.A,P.B),d(P.B,P.C)],[toLine(P.J,P.A,P.B),n[1]],[toLine(P.J,P.C,P.B),n[1]],[d(P.J,mid(P.A,P.C)),n[1]]],a:2*S(P.A,P.B,P.C)/(d(P.A,P.B)+d(P.B,P.C)+d(P.A,P.C)),ok:P.J[1]<0}),
+ '25par':(n,P)=>({g:[[d(P.O,P.A),n[0]],[toLine(P.O,P.A,P.D),n[1]],[toLine(P.O,P.A,P.C),n[2]],[toLine(P.O,P.A,P.B),n[2]],[toLine(P.O,P.B,P.C),n[2]]],a:S(P.A,P.B,P.C,P.D),ok:PGR(P)}),
+ '25bis':(n,P)=>({g:[[d(P.A,P.M),n[0]],[d(P.M,P.B),n[1]],[ang(P.A,P.C,P.M),ang(P.M,P.C,P.B)],[ang(P.O,P.C,P.D),90]],a:d(P.C,P.D),ok:onC(P,'ABC')&&near(ang(P.D,P.A,P.B),180)}),
 };
 const kinds=Object.keys(PL.P3).filter(k=>k.startsWith('pc_')&&!k.startsWith('pc_19')&&k!=='pc_24').map(k=>k.slice(3));
 const part1=k=>/^1[5-8]/.test(k);
@@ -213,6 +231,33 @@ for(const k of Object.keys(PL.P3).filter(k=>k.startsWith('pc_19')))for(let i=0;i
   else{const v=r.st.map((id,j)=>PL.S19.find(x=>x.id===id).ok?j+1:'').join('');if(+v!==r.value||!v||v==='123')fail(k,'ответ',r.q);}}
 for(const l of PL.LESSONS.slice(firstL))for(const x of l.steps)if(x.type==='choice'&&/Верно ли это\?$/.test(x.text)){const s=by[x.text.replace(/\. Верно ли это\?$/,'')];if(!s||x.options[0].t!==(s.ok?'Верно':'Неверно'))fail(l.title,x.text);}
 console.log(`№ 19: ${PL.S19.length} утверждений, верных ${PL.S19.filter(x=>x.ok).length}`);
+}
+// ---- № 24: шаги доказательств верны на самом чертеже и на 60 случайных фигурах того же вида ----
+{
+const T=(id,...ok)=>ok.forEach((v,i)=>{if(!v)fail('№ 24',id,'проверка '+(i+1));}),X=PL.PRF,e=near,U=(a,b)=>a+Math.random()*(b-a);
+const cross=(a,b,c,q)=>{const r=[b[0]-a[0],b[1]-a[1]],s=[q[0]-c[0],q[1]-c[1]],k=((c[0]-a[0])*s[1]-(c[1]-a[1])*s[0])/(r[0]*s[1]-r[1]*s[0]);return [a[0]+k*r[0],a[1]+k*r[1]];};
+const foot=(p,a,b)=>{const u=[b[0]-a[0],b[1]-a[1]],k=((p[0]-a[0])*u[0]+(p[1]-a[1])*u[1])/(u[0]**2+u[1]**2);return [a[0]+k*u[0],a[1]+k*u[1]];};
+const trap=()=>{const b=U(1,4),a=b+U(1,5),h=U(2,5),x=U(-1,3);return {A:[0,0],B:[x,h],C:[x+b,h],D:[a,0]};};
+for(let i=0;i<=60;i++){const own=i===0;let P;
+ P=X.line.P;if(!own){const a=U(4,9),x=U(-1,3),h=U(2,5);P={A:[0,0],B:[x,h],C:[x+a,h],D:[a,0]};P.O=mid(P.A,P.C);P.K=[x+U(.1,.9)*a,h];P.M=cross(P.K,P.O,P.A,P.D);}
+ T('line',e(d(P.B,P.O),d(P.O,P.D)),e(ang(P.B,P.O,P.K),ang(P.D,P.O,P.M)),e(ang(P.O,P.B,P.K),ang(P.O,P.D,P.M)),e(d(P.B,P.K),d(P.D,P.M)));
+ P=X.rect.P;T('rect',e(d(P.E,P.C),d(P.E,P.D)),e(d(P.A,P.E),d(P.E,P.B)),e(ang(P.D,P.A,P.B),90));{const a=U(3,8),b=U(2,6),g=U(20,160),B=[b*cos(g),b*sin(g)],E=mid([0,0],B);T('rect: EC = ED только у прямоугольника',e(d(E,[B[0]+a,B[1]]),d(E,[a,0]))===e(g,90));}
+ P=X.bis.P;if(!own){const b=U(2,5),g=U(30,150);P={A:[0,0],B:[b*cos(g),b*sin(g)],D:[2*b,0]};P.C=[P.B[0]+2*b,P.B[1]];P.K=mid(P.B,P.C);}
+ T('bis',e(ang(P.B,P.A,P.K),ang(P.K,P.A,P.D),2e-3),e(ang(P.A,P.D,P.K),ang(P.K,P.D,P.C),2e-3),e(ang(P.B,P.K,P.A),ang(P.K,P.A,P.D)),e(d(P.A,P.B),d(P.B,P.K),2e-3),e(d(P.C,P.D),d(P.C,P.K),2e-3),e(d(P.B,P.K),d(P.K,P.C)));
+ P=X.cir.P;T('cir',e(d(P.E,P.C),d(P.E,P.D)),e(d(P.F,P.C),d(P.F,P.D)),Math.abs((P.F[0]-P.E[0])*(P.D[0]-P.C[0])+(P.F[1]-P.E[1])*(P.D[1]-P.C[1]))<1e-9,e(d(P.E,P.C),3.0017,1e-3),e(d(P.F,P.C),2.3431,1e-3));
+ P=X.mid.P;if(!own){P=trap();P.M=mid(P.A,P.B);P.N=mid(P.C,P.D);const k=U(0,1);P.E=[P.M[0]+k*(P.N[0]-P.M[0]),P.M[1]];}
+ T('mid',e(S(P.B,P.E,P.C)+S(P.A,P.E,P.D),S(P.A,P.B,P.C,P.D)/2),e(toLine(P.E,P.B,P.C),toLine(P.E,P.A,P.D)));
+ P=X.diag.P;if(!own){P=trap();P.O=cross(P.A,P.C,P.B,P.D);}
+ T('diag',e(S(P.A,P.B,P.D),S(P.A,P.C,P.D)),e(S(P.A,P.O,P.B),S(P.C,P.O,P.D)),e(ang(P.B,P.O,P.D),180),e(ang(P.A,P.O,P.C),180));
+ P=X.alt.P;if(!own){let t;do t=[[0,0],[U(4,8),0],[U(1,6),U(2,7)]];while(Math.max(ang(t[1],t[0],t[2]),ang(t[0],t[1],t[2]),ang(t[0],t[2],t[1]))>88);P={A:t[0],B:t[1],C:t[2]};P.K=foot(P.A,P.B,P.C);P.M=foot(P.B,P.A,P.C);}
+ T('alt',e(ang(P.A,P.K,P.B),90),e(ang(P.A,P.M,P.B),90),e(ang(P.A,P.K,P.M),ang(P.A,P.B,P.M)),ang(P.A,P.C,P.B)<90);
+ P=X.obt.P;if(!own){P={A:[0,0],C:[U(5,9),0]};P.B=[U(.35,.65)*P.C[0],U(.5,1.6)];P.K=foot(P.A,P.B,P.C);P.M=foot(P.C,P.A,P.B);}
+ T('obt',ang(P.A,P.B,P.C)>90,e(ang(P.A,P.B,P.K),ang(P.C,P.B,P.M)),e(d(P.B,P.K)/d(P.B,P.M),d(P.A,P.B)/d(P.C,P.B)),e(ang(P.K,P.B,P.M),ang(P.A,P.B,P.C)),e(d(P.K,P.M)/d(P.A,P.C),d(P.B,P.K)/d(P.A,P.B)));
+ P=X.inq.P;if(!own){const c=g=>[3*cos(g),3*sin(g)];P={A:c(U(190,230)),B:c(U(300,340)),C:c(U(20,80)),D:c(U(95,170))};}
+ T('inq',e(ang(P.A,P.C,P.B),ang(P.A,P.D,P.B)),e(ang(P.A,P.B,P.D),ang(P.A,P.C,P.D)),convex(P.A,P.B,P.C,P.D));
+}
+for(let i=0;i<N;i++){const g=PL.P3.pc_24(Math.random);okQ('pc_24',g.options,g.correct);if(!g.text||!g.pic)fail('pc_24','пусто');}
+console.log(`№ 24: ${Object.keys(X).length} доказательств, ${Object.values(X).reduce((s,x)=>s+x.s.length,0)} шагов`);
 }
 // ---- уроки и вопросы ----
 let st=0;const L=PL.LESSONS.slice(firstL);
