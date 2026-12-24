@@ -89,6 +89,32 @@ const K={
   trapMid:([x,y],q)=>{const m=(b,a)=>dist(mid([0,0],[1,3]),mid([1+b,3],[a,0]));return has(q,'Найди среднюю')?m(x,y):has(q,'меньшее основание.')?solve(b=>m(b,y)-x,0,99):solve(a=>m(y,a)-x,0,99);},
   trapIso:([x,y],q)=>{const B=(a,b)=>solve(t=>dist([0,0],[t,3])-dist([t+b,3],[a,0]),-5,a);return has(q,'Найди AH')?B(x,y):solve(b=>B(x+y,b)-x,0,x+y);},
   trapMidD:([x,y],q)=>{const a=has(q,'Основания')?y:null,f=(b,a)=>{const A=[0,0],B=[1,3],C=[1+b,3],D=[a,0],M=mid(A,B),N=mid(C,D),K=at(A,C,.5);return [dist(M,K),dist(K,N)];};if(a!==null)return Math.max(...f(x,y));return solve(v=>f(2*x,v)[1]-y,0,99);},
+  // 6. Площади и теорема Пифагора
+  areaRect:([x,y],q)=>has(q,'Стороны')?area([0,0],[x,0],[x,y],[0,y]):solve(b=>has(q,'Периметр')?2*(b+y)-x:area([0,0],[y,0],[y,b],[0,b])-x,0,999)*(has(q,'Периметр')?y:1),
+  areaSq:([x],q)=>{const a=solve(a=>(has(q,'Периметр')?4*a:area([0,0],[a,0],[a,a],[0,a]))-x,0,999);return has(q,'Периметр')?a*a:4*a;},
+  areaPar:([x,y],q)=>{const S=(a,h)=>area([0,0],[2,h],[2+a,h],[a,0]);return has(q,'Найди площадь')?S(x,y):solve(h=>S(y,h)-x,0,999);},
+  areaPar2:([a,b,h])=>{if(h>b)return null;const x=Math.sqrt(b*b-h*h);return toLine([x,h],[a,0],[a+x,h]);},
+  areaTri:([x,y],q)=>{const S=(c,h)=>area([0,0],[1,h],[c,0]);return has(q,'Найди площадь')?S(x,y):solve(h=>S(y,h)-x,0,999);},
+  areaRt:([x,y],q)=>{const S=(c,h)=>area([0,0],[0,h],[c,0]);return has(q,'Найди площадь')?S(x,y):solve(h=>S(y,h)-x,0,999);},
+  areaTriH:([c,b,h])=>h>b?null:toLine([0,0],[c-Math.sqrt(b*b-h*h),h],[c,0]),
+  areaTrap:(n,q)=>{const S=(b,a,h)=>area([0,0],[1,h],[1+b,h],[a,0]);return has(q,'Найди площадь')?S(...n):solve(h=>S(n[1],n[2],h)-n[0],0,999);},
+  areaRh:([x,y],q)=>{const S=(p,r)=>area([-p/2,0],[0,r/2],[p/2,0],[0,-r/2]);return has(q,'Найди его')?S(x,y):solve(v=>S(y,v)-x,0,999);},
+  // формула Пика: внутренние узлы + половина граничных − 1
+  areaGrid:(n,q,r)=>{const p=r.chk.pts,g=(a,b)=>b?g(b,a%b):a;let B=0,I=0;p.forEach((a,i)=>{const b=p[(i+1)%p.length];B+=g(Math.abs(a[0]-b[0]),Math.abs(a[1]-b[1]));});
+    for(let x=0;x<20;x++)for(let y=0;y<20;y++){const s=p.map((a,i)=>cross(sub(p[(i+1)%p.length],a),sub([x,y],a)));if(s.every(v=>v>0)||s.every(v=>v<0))I++;}
+    // в рисунке те же клетки: стороны многоугольника кратны шагу сетки
+    const d=[...r.pic.matchAll(/<path d="(M[^"]*Z)"/g)].map(m=>m[1])[0],v=[...d.matchAll(/([\d.]+) ([\d.]+)/g)].map(m=>[+m[1],+m[2]]),k=dist(v[0],v[1])/dist(p[0],p[1]);if(!v.every((a,i)=>near(dist(a,v[(i+1)%v.length])/k,dist(p[i],p[(i+1)%p.length]),.01)))return null;return I+B/2-1;},
+  areaRatio:(n,q)=>{if(has(q,'медиана')){const t={A:[0,0],B:[1,3],C:[4,0]},K=mid(t.B,mid(t.A,t.C));return n[0]*area(t.A,t.B,K)/area(t.A,t.B,t.C);}const [m,k,S]=n,A=[0,0],B=[1,3],C=[4,0],M=at(A,C,m/(m+k));return has(q,'площадь треугольника ABM.')?S*area(A,B,M)/area(A,B,C):S*area(C,B,M)/area(A,B,M);},
+  pyt:([x,y],q)=>has(q,'Катеты')?dist([x,0],[0,y]):solve(b=>dist([y,0],[0,b])-x,0,x),
+  pytRoot:([x,y],q)=>has(q,'Катеты')?dist([x,0],[0,y]):solve(b=>dist([y,0],[0,b])-x,0,x),
+  pytLife:([x,y],q)=>has(q,'Лестница')?solve(b=>dist([y,0],[0,b])-x,0,x):dist([x,0],[0,y]),
+  pytIso:([s,b],q)=>{const t=triS(s,s,b);return t&&(has(q,'площадь')?area(t.A,t.B,t.C):toLine(t.B,t.A,t.C));},
+  pytRh:([x,y],q)=>has(q,'Диагонали')?dist([x/2,0],[0,y/2]):solve(d=>dist([y/2,0],[0,d/2])-x,0,2*x),
+  pytTrap:([b,a,c],q)=>{const h=solve(h=>dist([0,0],[(a-b)/2,h])-c,0,c),x=(a-b)/2;return has(q,'площадь')?area([0,0],[x,h],[x+b,h],[a,0]):h;},
+  pytInv:n=>{const t=triS(...n);return t&&area(t.A,t.B,t.C);},
+  hypH:([a,b])=>toLine([0,0],[a,0],[0,b]),
+  heron:n=>{const t=triS(...n);return t&&area(t.A,t.B,t.C);},
+  heronH:n=>{const t=triS(...n);return t&&toLine(t.B,t.A,t.C);},
 };
 // 1) задачи
 const t0=Date.now(),kinds=Object.keys(P3).filter(k=>k.startsWith('pa_'));let total=0;
@@ -105,10 +131,10 @@ for(const k of kinds){const chk=K[k.slice(3)];if(!chk){fail(k,'нет незав
     // последняя строка решения приходит к ответу
     const last=nums(r.sol[r.sol.length-1]);if(!last.some(x=>near(x,r.value,1e-3)))fail(k,'решение не заканчивается ответом: '+r.sol.join(' / ')+' → '+r.value);
     // «корень» верных арифметических равенств: 12 − 5 = 7
-    for(const s of r.sol)for(const m of s.replace(/°/g,'').matchAll(/(?<![\w√.,·:/+−(²] ?|[а-яA-Z] )((?:\d+(?:,\d+)?|[+−·:()√² ])+)= (\d+(?:,\d+)?)(?![\d,]*[²√/·:x]| ?[·:+−√])/g)){
+    for(const s of r.sol)for(const m of s.replace(/°/g,'').matchAll(/(?<![\w√.,·:/+−(²] ?|[а-яA-Z] )((?:\d+(?:,\d+)?|[+−·:()√² ])+)= (\d+(?:,\d+)?)(?!\d|,\d|[²√/x]| ?[·:+−√])/g)){
       const ex=m[1].trim();if(!/^[\d(√]/.test(ex)||!/[+−·:√²]/.test(ex))continue;let c;try{c=Function('return '+ex.replace(/,/g,'.').replace(/−/g,'-').replace(/:/g,'/').replace(/·/g,'*').replace(/(\d)√/g,'$1*√').replace(/√\(/g,'Math.sqrt(').replace(/√([\d.]+)/g,'Math.sqrt($1)').replace(/²/g,'**2'))();}catch(e){continue;}
       if(!near(c,+m[2].replace(',','.'),1e-3))fail(k,'неверное равенство в решении: '+m[0]+' | '+s);}
-    const g=CALC.make(k);if(!g)fail(k,'не собирается');else{vals.add(g.q);const own=new RegExp('= '+String(g.ans).split(' ')[0].replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(°|\\s*\\(см|\\.$)');g.hints.forEach(h=>{if(own.test(h)&&!g.q.includes(String(g.ans))){leak++;lk=h+' | '+g.q;}});}
+    const g=CALC.make(k);if(!g)fail(k,'не собирается');else{vals.add(g.q+(k==='pa_areaGrid'?g.pic:''));const own=new RegExp('= '+String(g.ans).split(' ')[0].replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(°|\\s*\\(см|\\.$)');g.hints.forEach(h=>{if(own.test(h)&&!g.q.includes(String(g.ans))){leak++;lk=h+' | '+g.q;}});}
   }
   if(leak>60)fail(k,'подсказка выдаёт ответ: '+lk); // редкие совпадения чисел — не беда
   if(vals.size<8)fail(k,'мало разных задач: '+vals.size);
