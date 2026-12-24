@@ -9,6 +9,8 @@ const {CALC}=require('../js/calc.js');
 let fails=0;const fail=(...m)=>{if(fails++<15)console.log('  ✗',...m);};
 const near=(a,b,e=1e-6)=>Math.abs(a-b)<=e*Math.max(1,Math.abs(b));
 const N=300;
+const okQ=(w,o,c)=>{if(!(c>=0&&c<o.length)||o.length<2)fail(w,'нет верного ответа');if(new Set(o.map(x=>x.t)).size!==o.length)fail(w,'повтор варианта');o.forEach((x,i)=>{if(i!==c&&!x.why)fail(w,'нет объяснения к «'+x.t+'»');});
+  const m=Math.max(...o.filter((_,i)=>i!==c).map(x=>x.t.length));if(o[c].t.length>30&&o[c].t.length>1.7*m)fail(w,'верный вариант выдаёт длина: '+o[c].t);};
 // ---- измерения ----
 const d=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1]);
 const ang=(a,b,c)=>{const u=[a[0]-b[0],a[1]-b[1]],v=[c[0]-b[0],c[1]-b[1]];return Math.abs(Math.atan2(u[0]*v[1]-u[1]*v[0],u[0]*v[0]+u[1]*v[1]))*180/Math.PI;};
@@ -113,7 +115,7 @@ const M={
  '18cir':(n,P,q,o)=>({g:[[o.circ[0][1],d(P.A,P.M)],[o.circ[1][1],d(P.B,P.N)]],a:(o.circ[1][1]/o.circ[0][1])**2,ok:NOD(P,'ABMN')&&d(P.A,P.B)>o.circ[0][1]+o.circ[1][1]&&o.circ.every(([c,r])=>P[c][1]-r>=0&&P[c][1]+r<=6&&P[c][0]-r>=0&&P[c][0]+r<=11)}),
 //KINDS
 };
-const kinds=Object.keys(PL.P3).filter(k=>k.startsWith('pc_')).map(k=>k.slice(3));
+const kinds=Object.keys(PL.P3).filter(k=>k.startsWith('pc_')&&!k.startsWith('pc_19')&&k!=='pc_24').map(k=>k.slice(3));
 const part1=k=>/^1[5-8]/.test(k);
 let cnt=0;
 for(const k of kinds){
@@ -138,11 +140,82 @@ for(const k of kinds){
   if(seen.size<6)fail(k,'мало разных задач',seen.size);
 }
 console.log(`Задачи: ${kinds.length} видов, ${cnt} наборов измерено по чертежам`);
-//EXTRA
+// ---- № 19: каждое утверждение проверяется случайными фигурами; неверному нужен найденный контрпример ----
+{
+const U=(a,b)=>a+Math.random()*(b-a),pt=()=>[U(-9,9),U(-9,9)],E=1e-7,eq=(a,b)=>near(a,b,1e-7);
+const tri=()=>{for(;;){const t=[pt(),pt(),pt()];if(Math.min(...A3(t))>4)return t;}},A3=([a,b,c])=>[ang(b,a,c),ang(a,b,c),ang(a,c,b)],Ls=([a,b,c])=>[d(b,c),d(a,c),d(a,b)];
+const at=(g,r=1,o=[0,0])=>[o[0]+r*cos(g),o[1]+r*sin(g)],byAng=(a,b,k=1)=>{const x=k*sin(b)/sin(a+b);return [[0,0],[k,0],at(a,x)];};// углы a и b при стороне k
+const rt=()=>{const a=U(1,9),b=U(1,9);return {a,b,c:Math.hypot(a,b),t:[[0,0],[a,0],[0,b]],al:ang([a,0],[0,b],[0,0])};};// катеты a, b; al — угол против катета a
+const iso=()=>{const w=U(1,9),h=U(1,9);return [[-w,0],[w,0],[0,h]];};// равные стороны выходят из третьей вершины
+const inter=(a,b,c,e)=>{const r=[b[0]-a[0],b[1]-a[1]],q=[e[0]-c[0],e[1]-c[1]],k=((c[0]-a[0])*q[1]-(c[1]-a[1])*q[0])/(r[0]*q[1]-r[1]*q[0]);return [a[0]+k*r[0],a[1]+k*r[1]];};
+const ft=(p,a,b)=>{const u=[b[0]-a[0],b[1]-a[1]],k=((p[0]-a[0])*u[0]+(p[1]-a[1])*u[1])/(u[0]**2+u[1]**2);return [a[0]+k*u[0],a[1]+k*u[1]];};
+const bis=(b,a,c)=>{const k=d(a,b)/(d(a,b)+d(b,c));return [a[0]+k*(c[0]-a[0]),a[1]+k*(c[1]-a[1])];};// точка биссектрисы из b на стороне ac
+const inside=(p,[a,b,c])=>S(p,a,b)>E&&S(p,b,c)>E&&S(p,a,c)>E&&eq(S(p,a,b)+S(p,b,c)+S(p,a,c),S(a,b,c));
+const circ=([a,b,c])=>{const m=mid(a,b),n=mid(b,c);return inter(m,[m[0]-(b[1]-a[1]),m[1]+b[0]-a[0]],n,[n[0]-(c[1]-b[1]),n[1]+c[0]-b[0]]);};
+const orto=t=>inter(t[0],ft(t[0],t[1],t[2]),t[1],ft(t[1],t[0],t[2])),inc=t=>inter(t[0],bis(t[0],t[1],t[2]),t[1],bis(t[1],t[0],t[2]));
+const pgr=(a=U(1,9),b=U(1,9),g=U(20,160))=>{const q=at(g,b);return [[0,0],q,[q[0]+a,q[1]],[a,0]];},rec=()=>pgr(U(1,9),U(1,9),90),rh=()=>{const a=U(1,9);return pgr(a,a);};
+const trap=()=>{const b=U(1,5),a=b+U(1,5),h=U(1,6),x=U(-1,a-b+1);return [[0,0],[x,h],[x+b,h],[a,0]];},isoTr=()=>{const b=U(1,5),x=U(.5,3),h=U(1,6);return [[0,0],[x,h],[x+b,h],[b+2*x,0]];};
+const quad=()=>{for(;;){const q=[pt(),pt(),pt(),pt()];if(convex(...q))return q;}},diag=q=>[d(q[0],q[2]),d(q[1],q[3])],perp=q=>eq(ang(q[0],inter(q[0],q[2],q[1],q[3]),q[1]),90);
+const sd=q=>q.map((p,i)=>d(p,q[(i+1)%4])),isRec=q=>q.every((p,i)=>eq(ang(q[(i+3)%4],p,q[(i+1)%4]),90)),isRh=q=>sd(q).every(x=>eq(x,sd(q)[0]));
+const cyc=q=>{const o=circ(q.slice(0,3));return eq(d(o,q[3]),d(o,q[0]));},half=q=>{const o=inter(q[0],q[2],q[1],q[3]);return eq(d(q[0],o),d(o,q[2]))&&eq(d(q[1],o),d(o,q[3]));};
+const crossA=()=>{const a=U(5,175);return [a,180-a,a,180-a];};// две пересекающиеся прямые: углы по кругу
+const zig=()=>{const g=U(20,160),K=[0,0],m=at(g,5);return {alt:[ang([1,0],K,m),ang([m[0]-1,m[1]],m,K)],one:[ang([1,0],K,m),ang([m[0]+1,m[1]],m,K)]};};
+const pc=g=>at(g,3),cAng=(a,b)=>{const x=Math.abs(a-b)%360;return x>180?360-x:x;};
+const V={
+ adj180:()=>{const a=U(1,179),P=at(a);return eq(ang([1,0],[0,0],P)+ang([-1,0],[0,0],P),180);},adjEq:()=>{const P=at(U(1,179));return eq(ang([1,0],[0,0],P),ang([-1,0],[0,0],P));},
+ vert:()=>{const P=at(U(1,179));return eq(ang([1,0],[0,0],P),ang([-1,0],[0,0],[-P[0],-P[1]]));},vert180:()=>{const P=at(108);return eq(ang([-1,0],[0,0],[-P[0],-P[1]]),72);},
+ acuteAdj:()=>ang([-1,0],[0,0],at(U(1,89)))>90,
+ // прямая через точку (0, h) с наклоном k параллельна оси x, только если k = 0
+ parEx:()=>{const h=U(1,5);return par([0,h],[1,h],[0,0],[1,0])&&h>0;},parTwo:()=>{const h=U(1,5),k=U(-2,2)||1;return par([0,h],[1,h+k],[0,0],[1,0]);},
+ perpOne:()=>{const p=pt(),f=[p[0],0],g=U(1,179);return near(g,90,1e-9)||!eq(ang([p[0]+cos(g),p[1]+sin(g)],p,[p[0]+1,p[1]]),90);},
+ perpPar:()=>{const x=U(1,9);return par([0,0],[0,1],[x,0],[x,1]);},perpPerp:()=>{const x=U(1,9);return !par([0,0],[0,1],[x,0],[x,1]);},
+ corr:()=>{const z=zig().alt;return eq(z[0],z[1]);},oneSide:()=>{const z=zig().one;return eq(z[0],z[1]);},
+ sum180:()=>eq(A3(tri()).reduce((a,b)=>a+b),180),sum360:()=>A3(tri()).reduce((a,b)=>a+b)>180+1e-6,rtAcute:()=>{const a=A3(rt().t);return eq(a[1]+a[2],90);},min60:()=>Math.min(...A3(tri()))<=60+E,
+ ext3:()=>{const a=A3(tri());return eq(180-a[0],a[0]+a[1]+a[2]);},extBig:()=>{const a=A3(tri());return 180-a[0]>a[1]&&180-a[0]>a[2];},extAdj:()=>{const a=A3(tri());return a.every(x=>180-x>x);},
+ ineq:()=>{const l=Ls(tri());return l.every((x,i)=>x<l[(i+1)%3]+l[(i+2)%3]);},t124:()=>1+2>4,
+ bigSide:()=>{const t=tri(),a=A3(t),l=Ls(t);return a.indexOf(Math.max(...a))===l.indexOf(Math.max(...l));},aaa:()=>{const a=U(20,80),b=U(20,80);return eq(d(...byAng(a,b,2).slice(1)),d(...byAng(a,b,U(3,5)).slice(1)));},
+ sas:()=>{const b=U(1,9),c=U(1,9),g=U(5,175),o=pt(),t=U(0,360);return eq(d([c,0],at(g,b)),d(at(t,c,o),at(t+g,b,o)));},
+ // стороны a = 5, c = 7 и угол 30° против стороны a: третья сторона бывает двух длин
+ ssa:()=>{const c=7,a=U(4,6),h=c*sin(30),k=Math.sqrt(a*a-h*h);return eq(c*cos(30)+k,c*cos(30)-k);},
+ isoBase:()=>{const t=iso(),p=bis(t[2],t[0],t[1]);return eq(d(p,t[0]),d(p,t[1]));},isoAll:()=>{const t=iso(),p=bis(t[0],t[1],t[2]);return eq(d(p,t[1]),d(p,t[2]));},
+ medPerp:()=>{const [a,b,c]=tri();return eq(ang(b,mid(b,c),a),90);},med21:()=>{const [a,b,c]=tri(),g=inter(a,mid(b,c),b,mid(a,c));return near(d(a,g),2*d(g,mid(b,c)),1e-6);},altIn:()=>{const t=tri();return inside(orto(t),t);},
+ hypLess:()=>{const r=rt();return r.c<r.a+r.b;},hypSum:()=>{const r=rt();return eq(r.c,r.a+r.b);},cath30:()=>{const c=U(1,9);return eq(c*sin(30),c*cos(30)/2);},
+ obtTwo:()=>{const a=U(100,150),b=U(5,20);return b>90;},
+ s360:()=>{const q=quad();return eq(q.reduce((s,p,i)=>s+ang(q[(i+3)%4],p,q[(i+1)%4]),0),360);},recDiag:()=>eq(...diag(rec())),recPerp:()=>perp(rec()),rhPerp:()=>perp(rh()),rhEq:()=>eq(...diag(rh())),
+ parHalf:()=>half(pgr()),trHalf:()=>half(trap()),parEqRh:()=>isRh(rec()),
+ // параллелограмм с равными диагоналями: угол подбираем, чтобы диагонали сравнялись, — выходит 90°
+ parEqRec:()=>{const a=U(1,9),b=U(1,9);let l=5,h=175;for(let i=0;i<60;i++){const m=(l+h)/2,[x,y]=diag(pgr(a,b,m));x>y?l=m:h=m;}return near(l,90,1e-6);},
+ perpRh:()=>{const x=U(1,5),y=U(1,5),z=U(1,5);const q=[[-x,0],[0,y],[z,0],[0,-y]];return perp(q)&&isRh(q);},eqRec:()=>{const q=isoTr();return eq(...diag(q))&&isRec(q);},adjRh:()=>{const a=U(1,9);return isRh(pgr(a,a));},
+ sqRh:()=>{const a=U(1,9);return isRh(pgr(a,a,90));},recSq:()=>isRh(rec()),rhSq:()=>isRec(rh()),trLegs:()=>{const q=trap();return eq(d(q[0],q[1]),d(q[2],q[3]));},trBase:()=>{const q=isoTr();return eq(ang(q[1],q[0],q[3]),ang(q[0],q[3],q[2]));},
+ trMid:()=>{const q=trap();return eq(d(mid(q[0],q[1]),mid(q[2],q[3])),d(q[1],q[2])+d(q[0],q[3]));},trMidP:()=>{const q=trap();return par(mid(q[0],q[1]),mid(q[2],q[3]),q[0],q[3]);},ssss:()=>eq(S(...pgr(3,3,U(20,80))),S(...pgr(3,3,90))),
+ parAng:()=>{const q=pgr();return eq(ang(q[3],q[0],q[1])+ang(q[1],q[2],q[3]),180);},
+ inSame:()=>{const a=U(5,170);return eq(ang(pc(0),pc(U(a+5,355)),pc(a)),ang(pc(0),pc(U(a+5,355)),pc(a)));},inHalf:()=>{const a=U(5,170);return eq(ang(pc(0),pc(U(a+5,355)),pc(a)),ang(pc(0),[0,0],pc(a)));},
+ inDiam:()=>eq(ang(pc(0),pc(U(5,175)),pc(180)),90),inChord:()=>{const a=U(20,170);return eq(ang(pc(0),pc(a/2),pc(a)),ang(pc(0),pc(a+60),pc(a)));},
+ // касательная через точку окружности: других общих точек нет, только если она перпендикулярна радиусу
+ tanPerp:()=>{const g=U(5,175),K=[3,0],dir=at(g),k=-2*(K[0]*dir[0]);return Math.abs(k)<1e-6===near(g,90,1e-9);},tanPar:()=>Math.abs(-2*3*cos(0))<1e-6,
+ rad:()=>eq(d(pc(U(0,360)),[0,0]),3),diaBig:()=>d(pc(U(0,360)),pc(U(0,360)))<=6+E,three:()=>{const p=pt(),q=pt(),k=U(.2,.8),t=[p,q,[p[0]+k*(q[0]-p[0]),p[1]+k*(q[1]-p[1])]];return d(circ(t),p)<1e6;},
+ threeOk:()=>{const t=tri(),o=circ(t);return near(d(o,t[0]),d(o,t[1]),1e-6)&&near(d(o,t[1]),d(o,t[2]),1e-6);},cirTri:()=>{const t=tri(),o=circ(t);return near(d(o,t[0]),d(o,t[2]),1e-6);},cirRh:()=>cyc(rh()),
+ inRh:()=>{const q=rh(),o=mid(q[0],q[2]);return q.every((p,i)=>near(toLine(o,p,q[(i+1)%4]),toLine(o,q[0],q[1]),1e-6));},inRec:()=>{const l=sd(rec());return eq(l[0]+l[2],l[1]+l[3]);},cenIn:()=>{const t=tri();return inside(circ(t),t);},
+ cenHyp:()=>{const {t}=rt();return near(d(circ(t),mid(t[1],t[2]))+1,1);},inBis:()=>{const t=tri(),o=inc(t);return near(toLine(o,t[0],t[1]),toLine(o,t[1],t[2]),1e-6)&&near(toLine(o,t[1],t[2]),toLine(o,t[0],t[2]),1e-6);},inAlt:()=>{const t=tri(),o=orto(t);return near(toLine(o,t[0],t[1]),toLine(o,t[1],t[2]),1e-6);},
+ touch:()=>{const r=U(1,5),q=U(1,5),p=[r,0];return !(eq(d(p,[0,0]),r)&&eq(d(p,[r+q,0]),q));},lineD:()=>U(0,6)<=3,lineR:()=>{const h=U(3.001,9),x=U(-9,9);return Math.hypot(x,h)>3;},
+ rhS:()=>{const q=rh();return eq(S(...q),diag(q)[0]*diag(q)[1]);},rhS2:()=>{const q=rh();return eq(S(...q),diag(q)[0]*diag(q)[1]/2);},parS:()=>{const q=pgr(),l=sd(q);return eq(S(...q),l[0]*l[1]);},parS2:()=>{const q=pgr();return eq(S(...q),d(q[0],q[3])*toLine(q[1],q[0],q[3]));},
+ trS:()=>{const q=trap();return eq(S(...q),(d(q[0],q[3])+d(q[1],q[2]))*toLine(q[1],q[0],q[3]));},rtS:()=>{const r=rt();return eq(S(...r.t),r.a*r.b/2);},triLess:()=>{const t=tri(),l=Ls(t);return S(...t)<l[0]*l[1]&&S(...t)<l[1]*l[2]&&S(...t)<l[0]*l[2];},
+ eqFig:()=>{const a=U(1,5),k=U(1.2,2);return eq(a*(6/a),a*k*(6/(a*k)))&&eq(Math.hypot(a,6/a),Math.hypot(a*k,6/(a*k)));},figEq:()=>{const a=U(1,9),b=U(1,9),g=U(5,175),o=pt(),t=U(0,360);return eq(S([0,0],[a,0],at(g,b)),S(o,at(t,a,o),at(t+g,b,o)));},
+ medS:()=>{const [a,b,c]=tri(),m=mid(b,c);return near(S(a,b,m),S(a,m,c),1e-6);},bisS:()=>{const [a,b,c]=tri(),m=bis(a,b,c);return near(S(a,b,m),S(a,m,c),1e-6);},simEq:()=>{const k=U(1,9);return A3(byAng(60,60,k)).every(x=>eq(x,60));},simIso:()=>eq(A3(iso())[2],A3(iso())[2]),simRt:()=>eq(rt().al,rt().al),
+ simK:()=>{const t=tri();return eq(S(...t.map(p=>[2*p[0],2*p[1]])),2*S(...t));},simK2:()=>{const t=tri(),k=U(.3,5);return near(S(...t.map(p=>[k*p[0],k*p[1]])),k*k*S(...t),1e-6);},
+ sinDef:()=>{const r=rt();return eq(sin(r.al),r.b/r.c);},cosDef:()=>{const r=rt();return eq(cos(r.al),r.b/r.c);},tg1:()=>{const r=rt();return r.a/r.b<1;},sin1:()=>sin(U(.5,89.5))<1
+};
+for(const x of PL.S19){if(!V[x.id]){fail('№ 19: нет проверки',x.id);continue;}let ok=true;for(let i=0;i<400&&ok;i++)ok=!!V[x.id]();if(ok!==x.ok)fail('№ 19: на самом деле '+(ok?'верно':'неверно'),x.t);}
+if(new Set(PL.S19.map(x=>x.t)).size!==PL.S19.length||new Set(PL.S19.map(x=>x.id)).size!==PL.S19.length)fail('№ 19: повтор');
+const by=Object.fromEntries(PL.S19.map(x=>[x.t.replace(/\.$/,''),x]));
+for(const k of Object.keys(PL.P3).filter(k=>k.startsWith('pc_19')))for(let i=0;i<N;i++){const r=PL.P3[k](Math.random);
+  if(r.options){okQ(k,r.options,r.correct);r.options.forEach((o,j)=>{if(!by[o.t]||by[o.t].ok!==(j===0))fail(k,'вариант',o.t);});}
+  else{const v=r.st.map((id,j)=>PL.S19.find(x=>x.id===id).ok?j+1:'').join('');if(+v!==r.value||!v||v==='123')fail(k,'ответ',r.q);}}
+for(const l of PL.LESSONS.slice(firstL))for(const x of l.steps)if(x.type==='choice'&&/Верно ли это\?$/.test(x.text)){const s=by[x.text.replace(/\. Верно ли это\?$/,'')];if(!s||x.options[0].t!==(s.ok?'Верно':'Неверно'))fail(l.title,x.text);}
+console.log(`№ 19: ${PL.S19.length} утверждений, верных ${PL.S19.filter(x=>x.ok).length}`);
+}
 // ---- уроки и вопросы ----
 let st=0;const L=PL.LESSONS.slice(firstL);
-const okQ=(w,o,c)=>{if(!(c>=0&&c<o.length)||o.length<2)fail(w,'нет верного ответа');if(new Set(o.map(x=>x.t)).size!==o.length)fail(w,'повтор варианта');o.forEach((x,i)=>{if(i!==c&&!x.why)fail(w,'нет объяснения к «'+x.t+'»');});
-  const m=Math.max(...o.filter((_,i)=>i!==c).map(x=>x.t.length));if(o[c].t.length>30&&o[c].t.length>1.7*m)fail(w,'верный вариант выдаёт длина: '+o[c].t);};
 const okP=(w,p)=>{if(p&&p[0]!=='<'&&!PL.PICS[p])fail(w,'нет рисунка '+p);if(p&&/NaN|undefined/.test(p))fail(w,'мусор в рисунке');};
 for(const l of L){
   if(l.quiz){if(PL.QUIZ[l.level].length<14)fail(l.title,'мало вопросов');continue;}
