@@ -832,6 +832,12 @@ function plainQ(x){
   if((LEVELS[lv]||{}).course)return true; // в планиметрии куба под вопросом не бывает
   return lv>=7&&!/куб|₁|1\b|тетраэдр|на чертеже|на рисунке/i.test(x.text+' '+x.options.map(o=>o.t).join(' '));
 }
+// после задачи с числом идёт слайд «Решение», после вопроса из calc — нет: от этого зависит число шагов урока
+const calcSol={};
+function calcHasSol(c){
+  const n=[].concat(c)[0];if(calcSol[n]!=null)return calcSol[n];
+  try{const k=(CALC.P3G[n]||[n])[0],g=CALC.P3[k]&&CALC.P3[k](Math.random);return calcSol[n]=!(g&&g.options)&&n!=='vecSum';}catch(e){return calcSol[n]=true;}
+}
 function renderLessonPanel(){
   const d=lesson.def,n=d.steps.length,x=curStep(),hideG=givensHidden();
   const kind=lesson.placement?'test':lesson.review?'review':d.exam?'exam':d.justifyRun?'justify':'lesson';
@@ -844,7 +850,7 @@ function renderLessonPanel(){
   $('stepper-wrap').hidden=false;
   // a guided "build the section" step counts the solver's steps, everything else counts the lesson's own
   const guided=x&&x.type==='solve'&&!x.free;
-  const cnt=guided?totalSteps:n+d.steps.filter(q=>q.calc&&q.type==='number').length,cur=guided?stepsDone:lesson.step;
+  const cnt=guided?totalSteps:n+d.steps.filter(q=>q.calc&&q.type==='number'&&calcHasSol(q.calc)).length,cur=guided?stepsDone:lesson.step;
   $('stepper').innerHTML=Array.from({length:cnt},(_,k)=>`<i class="${k<cur||lesson.finished?'on':k===cur?'now':''}"></i>`).join('');
   const where=lesson.intro?'Проба · шаг':kind==='exam'?'Задание 14 · шаг':kind==='justify'?'Обоснование · шаг':kind==='test'?'Входной тест · задание':kind==='review'?'Повторение · задача':d.quiz?'Тест по теории · вопрос':`Урок ${COURSES.lessonNo(lesson.i)+1} · шаг`;
   $('goal-step').textContent=lesson.finished?(d.quiz&&kind==='lesson'?(lesson.quizPassed?'Тест сдан':'Тест не сдан'):kind==='lesson'&&!lesson.intro?`Урок ${COURSES.lessonNo(lesson.i)+1} пройден`:'Готово'):`${where} ${Math.min(cur+1,cnt)} из ${cnt}`;
@@ -916,7 +922,7 @@ function renderLessonPanel(){
     if(!nf.hidden){f.className='goal-fb';f.textContent='';}
     const ex=!!d.exam;
     ch.querySelector('[data-num="hint"]').hidden=ex||numHints(x).length<=(lesson.hintN||0);
-    ch.querySelector('[data-num="sol"]').hidden=ex||!hasSolution()||!((lesson.tried||[]).length||lesson.hintN);
+    {const b=ch.querySelector('[data-num="sol"]'),has=hasSolution(),t=(lesson.tried||[]).length;b.textContent=has?'Показать решение':'Показать ответ';b.hidden=ex||(has?!(t||lesson.hintN):t<2);}
     ch.querySelector('[data-num="rule"]').hidden=!toTheory;
     // таблица sin, cos, tg — там, где в задаче или её решении есть углы
     {const n=d.steps[lesson.step+1],w=[x.cond,x.label,x.text,x.hint,...(x.hints||[]),...(hasSolution()?n.text:[])].join(' '),on=!ex&&!d.noTrig&&(/sin|cos|tg/.test(w)||/(^|[^0-9])(30|45|60)°/.test(w)&&/√/.test(w));
@@ -1542,7 +1548,7 @@ const closeMore=()=>{moreMenu.hidden=true;$('btn-more').setAttribute('aria-expan
 $('btn-more').onclick=e=>{e.stopPropagation();moreMenu.hidden=!moreMenu.hidden;$('btn-more').setAttribute('aria-expanded',!moreMenu.hidden);};
 document.addEventListener('click',e=>{if(!moreMenu.hidden&&!moreMenu.contains(e.target)&&e.target!==$('btn-more'))closeMore();});
 $('btn-step').onclick=()=>{
-  closeMore();if(hwNo('auto'))return;stepHelp=true;bankHelp=true;if(hwRun)hwNote('auto');
+  closeMore();if(hwNo('auto')||lesson&&lesson.pending)return;stepHelp=true;bankHelp=true;if(hwRun)hwNote('auto');
   const s=curStep();
   if(s&&s.type==='choice'){setFeedback('hint','Здесь нужно выбрать ответ. Подумай над вопросом ещё раз.');return renderAll();}
   if(s&&(s.type==='theory'||s.type==='look'))return lessonCheck('continue');
@@ -1645,9 +1651,10 @@ function numHint(){
   setFeedback('hint',(H.length>1?`Подсказка ${k+1} из ${H.length}. `:'')+H[k]);renderAll();showCond();
 }
 function numSolution(tried){
-  const x=curStep();if(!x||x.type!=='number'||!hasSolution())return;
+  const x=curStep();if(!x||x.type!=='number')return;
+  const want=x.value!=null?x.value:sectionValue(st,x);
   stepHelp=true;advanceStep(true);
-  setFeedback('warn',`${tried?'Не сошлось три раза — разберём решение. ':''}Правильный ответ: ${String(Math.round(x.value*1000)/1000).replace('.',',')}.`);renderAll();
+  setFeedback('warn',`${tried?'Не сошлось три раза — разберём решение. ':''}Правильный ответ: ${String(Math.round(want*1000)/1000).replace('.',',')}.`);renderAll();
 }
 // прошлый слайд теории этого урока — чтобы подсмотреть правило, не начиная урок заново; в тестах и на экзамене нельзя
 let slideOf=null;
@@ -1943,7 +1950,7 @@ if(!o||o.length<2||o.some(v=>/^(да|нет)([ ,.—]|$)/i.test(String(v.t))))re
 }
 function lessonCheck(ev,data){
   const x=curStep();
-  if(!x||!stepDone(x,ev,data))return false;
+  if(!x||lesson.pending||!stepDone(x,ev,data))return false;
   advanceStep(true);
   return true;
 }
