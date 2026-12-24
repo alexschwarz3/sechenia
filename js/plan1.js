@@ -26,15 +26,22 @@ function strokes(body){
 function inBox(s,b){let t0=0,t1=1;const dx=s[2]-s[0],dy=s[3]-s[1];
   for(const [p,q] of [[-dx,s[0]-b[0]],[dx,b[2]-s[0]],[-dy,s[1]-b[1]],[dy,b[3]-s[1]]]){if(p===0){if(q<0)return 0;continue;}const r=q/p;if(p<0){if(r>t1)return 0;if(r>t0)t0=r;}else{if(r<t0)return 0;if(r<t1)t1=r;}}
   return (t1-t0)*Math.hypot(dx,dy)+.5;}
+const dirOf=(a,b)=>{const l=Math.hypot(b[0]-a[0],b[1]-a[1])||1;return [(b[0]-a[0])/l,(b[1]-a[1])/l];};
 const wide=(t,z)=>[...String(t)].reduce((a,c)=>a+(/[0-9?]/.test(c)?.56:/[ .,°·:]/.test(c)?.32:/[A-ZА-Я]/.test(c)?.74:/[а-я]/.test(c)?.62:.55),0)*z;
 function G(P,items,o={}){
   const W=o.w||320,H=o.h||200,hide=(o.hide||'').split(' '),names=Object.keys(P).filter(n=>!hide.includes(n));
-  const svg=FIG(P,k=>{
-    const L=[],k2={...k,ang:(t,l='',st='hot',q={})=>{if(l)L.push({k:'ang',t,l,st,q,z:13});const a=k.ang(t,'',st,q);return st==='ink'?a.replace('rgba(242,109,60,.16)','rgba(110,140,220,.18)'):a;},len:(t,l,st='ink',q={})=>{L.push({k:'len',t,l,st,q,z:14});return '';},note:(x,y,t,c)=>{L.push({k:'note',x,y,l:t,col:c,z:12.5});return '';}};
+  let dims=false;const svg=FIG(P,k=>{
+    const L=[];
+    // подпись всего отрезка, на котором отмечены ещё точки: размерная линия, чтобы число не приняли за часть
+    const dim=(t,l,st,q)=>{const [a,b]=idsOf(t).map(k.g),n0=dirOf(a,b),v=names.map(k.g),c=v.reduce((s,p)=>[s[0]+p[0]/v.length,s[1]+p[1]/v.length],[0,0]),m=[(a[0]+b[0])/2,(a[1]+b[1])/2];let n=[-n0[1],n0[0]];if((n[0]*(m[0]-c[0])+n[1]*(m[1]-c[1])<0)!==!!q.in)n=[-n[0],-n[1]];
+      const e=p=>[p[0]+n[0]*28,p[1]+n[1]*28],A=e(a),B=e(b),M=e(m),w=wide(l,14)/2*Math.abs(n0[0])+7*Math.abs(n0[1])+4,s=(p,z,d)=>`M${r1(p[0]-n[0]*4)} ${r1(p[1]-n[1]*4)}L${r1(p[0]+n[0]*4)} ${r1(p[1]+n[1]*4)}M${r1(p[0])} ${r1(p[1])}L${r1(M[0]+n0[0]*w*d)} ${r1(M[1]+n0[1]*w*d)}`;
+      dims=true;L.push({k:'dim',l,st,z:14,x:M[0],y:M[1]});return `<path d="${s(A,0,-1)}${s(B,0,1)}" fill="none" stroke="var(--muted)" stroke-width="1.2"/>`;};
+    const between=t=>{const [a,b]=idsOf(t).map(k.g),u=dirOf(a,b),d=Math.hypot(b[0]-a[0],b[1]-a[1]);return names.some(n=>{const p=k.g(n),x=(p[0]-a[0])*u[0]+(p[1]-a[1])*u[1];return x>3&&x<d-3&&Math.abs((p[0]-a[0])*u[1]-(p[1]-a[1])*u[0])<1.5;});};
+    const k2={...k,ang:(t,l='',st='hot',q={})=>{if(l)L.push({k:'ang',t,l,st,q,z:13});const a=k.ang(t,'',st,q);return st==='ink'?a.replace('rgba(242,109,60,.16)','rgba(110,140,220,.18)'):a;},len:(t,l,st='ink',q={})=>{if(!q.plain&&between(t))return dim(t,l,st,q);L.push({k:'len',t,l,st,q,z:14});return '';},note:(x,y,t,c)=>{L.push({k:'note',x,y,l:t,col:c,z:12.5});return '';}};
     const body=[].concat(items(k2)).flat(9).filter(Boolean).join(''),S=strokes(body),pts=names.map(k.g),all=Object.keys(P).map(k.g);
     const mid=(pts.length?pts:all).reduce((a,p,_,A)=>[a[0]+p[0]/A.length,a[1]+p[1]/A.length],[0,0]);
     if(o.dots!==false)for(const p of pts)S.push([p[0]-3,p[1],p[0]+3,p[1]],[p[0],p[1]-3,p[0],p[1]+3]);
-    const dir=(a,b)=>{const l=Math.hypot(b[0]-a[0],b[1]-a[1])||1;return [(b[0]-a[0])/l,(b[1]-a[1])/l];};
+    const dir=dirOf;
     // места для каждой подписи: [x, y, штраф за неудобство]
     const cand=e=>{const w=wide(e.l,e.z),out=[];
       if(e.k==='ang'){const [a,b,c]=idsOf(e.t).map(k.g),u=dir(b,a),v=dir(b,c),r=(e.q.r||20)+((e.q.n||1)-1)*4;let m=[u[0]+v[0],u[1]+v[1]],l=Math.hypot(...m);if(l<.05){m=[-u[1],u[0]];l=1;if(m[1]>0)m=[-m[0],-m[1]];}
@@ -43,6 +50,7 @@ function G(P,items,o={}){
       else if(e.k==='len'){const [a,b]=idsOf(e.t).map(k.g),u=dir(a,b),c=[(a[0]+b[0])/2,(a[1]+b[1])/2];let n=[-u[1],u[0]];if((n[0]*(c[0]-mid[0])+n[1]*(c[1]-mid[1])<0)!==!!e.q.in)n=[-n[0],-n[1]];
         const g=6+Math.abs(n[0])*w/2+Math.abs(n[1])*5;
         for(const s of [1,-1])for(const t of [.5,.42,.58,.34,.66,.25,.75])for(const h of [0,3,7])out.push([a[0]+(b[0]-a[0])*t+n[0]*s*(g+h),a[1]+(b[1]-a[1])*t+n[1]*s*(g+h),(s<0?5:0)+Math.abs(t-.5)*14+h*.3]);}
+      else if(e.k==='dim')return [[e.x,e.y,0]];
       else if(e.k==='note'){const p=k.g([e.x,e.y]);out.push([...p,0]);for(const R of [5,10,15])for(let i=0;i<8;i++)out.push([p[0]+R*Math.cos(i*Math.PI/4),p[1]+R*Math.sin(i*Math.PI/4),R*.4]);}
       else{const p=k.g(e.n),d=(o.off||{})[e.n];if(d)return [[p[0]+d[0],p[1]+d[1],0]];let u=dir(mid,p);if(Math.hypot(p[0]-mid[0],p[1]-mid[1])<3)u=[.7,-.7];const t0=Math.atan2(u[1],u[0]);
         for(const R of [14,17,21,27,32])for(let i=0;i<24;i++){const f=i*Math.PI/12,z=Math.min(f,2*Math.PI-f);out.push([p[0]+R*Math.cos(t0+f),p[1]+R*Math.sin(t0+f),z*1.1+(R-14)*.4]);}}
@@ -54,11 +62,12 @@ function G(P,items,o={}){
         for(const q of L)if(q!==e&&q.b){const x=Math.min(b[2],q.b[2])-Math.max(b[0],q.b[0])+2,y=Math.min(b[3],q.b[3])-Math.max(b[1],q.b[1])+1;if(x>0&&y>0)z+=8+x*y*.4;}
         for(const s of S){if(z>=best)break;const i=inBox(s,b);if(i)z+=4+i*1.2;}
         if(z<best){best=z;e.p=p;}}
-      e.b=box(e,e.p);e.bad=best;}
+      e.b=box(e,e.p);e.bad=e.k==='dim'?0:best;}
     G.worst=Math.max(0,...L.map(e=>e.bad));G.bad=L.filter(e=>e.bad>9).map(e=>e.l+':'+Math.round(e.bad)).join(' ');
     const dots=o.dots===false?'':pts.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="2.8" fill="var(--ink)" pointer-events="none"/>`).join('');
     return body+dots+L.map(e=>`<text x="${r1(e.p[0])}" y="${r1(e.p[1]+e.z*.36)}" text-anchor="middle" fill="${e.k==='name'?COL.ink:e.k==='note'?COL[e.col]||'var(--muted)':COL[e.st]||COL.ink}" font-weight="${e.k==='note'?500:700}" font-size="${e.z}" stroke="var(--paper)" stroke-width="3" paint-order="stroke" stroke-linejoin="round" pointer-events="none">${String(e.l).replace(/&/g,'&amp;').replace(/</g,'&lt;')}</text>`).join('');
   },{...o,hide:{includes:()=>true},dots:false});
+  if(dims&&!o.pad)return G(P,items,{...o,pad:39});
   // клетка задачи не спорит с клеткой страницы
   return o.grid?svg.replace('>',`><rect width="${W}" height="${H}" fill="var(--paper)"/>`):svg;
 }
@@ -84,7 +93,7 @@ PL.G=G;
 const row=(pt,labs,dims=[],marks=()=>[])=>{const v=Object.values(pt),w=Math.max(...v),P={},f=x=>x*10/w;for(const n in pt)P[n]=[f(pt[n]),0];
   const hide=[];dims.forEach(([t],i)=>{const [a,b]=idsOf(t),y=-1.15-i*1.1;P['X'+i]=[P[a][0],y];P['Y'+i]=[P[b][0],y];P['U'+i]=[P[a][0],y-.22];P['V'+i]=[P[a][0],y+.22];P['Z'+i]=[P[b][0],y-.22];P['W'+i]=[P[b][0],y+.22];hide.push(...'XYUVZW'.split('').map(c=>c+i));});
   const ns=Object.keys(pt).sort((a,b)=>pt[a]-pt[b]),y0=dims.length?-1.6-dims.length*.8:-1;
-  return G(P,k=>[k.seg([ns[0],ns[ns.length-1]]),...labs.map(([t,l,s='ink'])=>[s==='ink'?'':k.seg(t,s),k.len(t,l,s)]),...dims.map(([t,l,s='soft'],i)=>[k.seg(`X${i}Y${i}`,s),k.seg(`U${i}V${i}`,s),k.seg(`Z${i}W${i}`,s),k.len(`X${i}Y${i}`,l,s==='soft'?'ink':s)]),marks(k)],
+  return G(P,k=>[k.seg([ns[0],ns[ns.length-1]]),...labs.map(([t,l,s='ink'])=>[s==='ink'?'':k.seg(t,s),k.len(t,l,s,{plain:1})]),...dims.map(([t,l,s='soft'],i)=>[k.seg(`X${i}Y${i}`,s),k.seg(`U${i}V${i}`,s),k.seg(`Z${i}W${i}`,s),k.len(`X${i}Y${i}`,l,s==='soft'?'ink':s)]),marks(k)],
     {w:320,h:dims.length?110+dims.length*22:90,hide:hide.join(' '),box:[[0,y0],[10,1.1]],off:Object.fromEntries(ns.map(n=>[n,[0,15]]))});};
 // лучи из точки O: fan({A:0,C:40,B:100}, k=>[…]) — буква луча и его направление в градусах
 const fan=(rays,items,o={})=>{const P={O:[0,0]};for(const n in rays)P[n]=pol(o.len&&o.len[n]||3,rays[n]);return G(P,k=>[...Object.keys(rays).map(n=>o.skip&&o.skip.includes(n)?'':k.seg('O'+n)),items(k)],{h:o.h||190,box:o.box,hide:o.hide,off:o.off,pad:o.pad});};
@@ -130,7 +139,7 @@ const F1={
   cross:G({A:[0,0],B:[8,3],C:[1,3.2],D:[8,-.4],O:[4.35,1.63]},k=>[k.seg('AB'),k.seg('CD'),k.dot('O','var(--accent)')],{h:160}),
   sum:row({A:0,C:5,B:8},[['AC','5 см','giv'],['CB','3 см','giv']],[['AB','5 + 3 = 8 см']]),
   half:G({A:[0,0],M:[4,0],B:[8,0],K:[10.5,0]},k=>[k.seg('AK'),k.seg('AM','ink',{tap:1}),k.seg('MB','ink',{tap:1}),k.seg('BK','ink',{tap:1}),k.tick('AM'),k.tick('MB')],{h:90,off:{A:[0,17],M:[0,17],B:[0,17],K:[0,17]}}),
-  two:G({X:[0,0],A:[1.5,0],C:[4.5,0],B:[6.5,0],D:[8.5,0],Y:[10,0]},k=>[k.seg('XY'),k.len('AB','5 см','giv'),k.seg('AB','giv')],{hide:'X Y',h:90,off:{C:[0,16],D:[0,16],A:[0,16],B:[0,16]}}),
+  two:G({X:[0,0],A:[1.5,0],C:[4.5,0],B:[6.5,0],D:[8.5,0],Y:[10,0]},k=>[k.seg('XY'),k.len('AB','5 см','giv',{plain:1}),k.seg('AB','giv')],{hide:'X Y',h:90,off:{C:[0,16],D:[0,16],A:[0,16],B:[0,16]}}),
   angle:fan({A:8,B:62},k=>[k.ang('AOB','','hot',{r:30}),k.seg('OA','ink',{tap:1}),k.seg('OB','ink',{tap:1}),k.dot('O','var(--ink)',{tap:1})],{h:180}),
   kinds:G({O:[0,0],A:[2.4,0],B:pol(2.4,48),P:[4,0],Q:[6.4,0],R:[4,2.4],S:[1.6,-4],T:[4,-4],U:pol(2.4,125,[1.6,-4]),K:[7,-4],L:[4.6,-4],M:[9.4,-4]},k=>[k.seg('AOB'),k.seg('QPR'),k.seg('TSU'),k.seg('LM'),k.ang('AOB','','hot'),k.right('QPR','hot'),k.ang('TSU','','hot'),k.ang('MKL','','hot'),k.note(1.2,-.9,'острый'),k.note(5.2,-.9,'прямой, 90°'),k.note(2,-4.9,'тупой'),k.note(7,-4.9,'развёрнутый, 180°')],{hide:'O A B P Q R S T U K L M',dots:false,h:230,box:[[-.6,-5.2],[10,2.4]]}),
   kindsQ:G({O:[0,0],A:[2.4,0],B:pol(2.4,48),P:[4.2,0],Q:[6.6,0],R:[4.2,2.4],S:[9.2,0],T:[11.6,0],U:pol(2.4,125,[9.2,0])},k=>[k.seg('AOB'),k.seg('QPR'),k.seg('TSU'),k.ang('AOB','','ink',{tap:'os',r:22}),k.ang('QPR','','ink',{tap:'pr',r:22}),k.ang('TSU','','ink',{tap:'tu',r:22}),k.note(1.2,-.8,'1'),k.note(5.4,-.8,'2'),k.note(10.4,-.8,'3')],{hide:'O A B P Q R S T U',dots:false,h:150,box:[[0,-1],[11.6,2.6]]}),
@@ -554,7 +563,7 @@ LES('Параллельные прямые: сам','Все задачи тем�
 const RT=(a,c=8)=>({A:[c*Math.cos(rad(a)),0],B:[0,c*Math.sin(rad(a))],C:[0,0]}),RH=(a,c=8)=>{const P={A:[0,0],B:[c,0],C:pol(c*Math.cos(rad(a)),a)};P.H=[P.C[0],0];P.M=[c/2,0];return P;};
 const rtp=(P,items,o={})=>T3(P,k=>[k.right('ACB'),items(k)],o);
 
-D('triAng',(R)=>{const a=R(28,85),c=R(28,85),b=180-a-c,t=R(0,1);return t?{q:`В треугольнике ABC ∠A = ${a}°, ∠C = ${c}°. Найди угол B.`,value:b,pic:T3(triA(a,c),k=>[k.ang('BAC',a+'°','giv'),k.ang('ACB',c+'°','giv'),k.ang('ABC','?','hot')]),hint:'Сумма трёх углов треугольника 180°.',sol:['∠A + ∠B + ∠C = 180°.',`∠B = 180° − ${a}° − ${c}° = ${b}°.`]}
+D('triAng',(R)=>{const a=R(28,77),c=R(28,77),b=180-a-c,t=R(0,1);return t?{q:`В треугольнике ABC ∠A = ${a}°, ∠C = ${c}°. Найди угол B.`,value:b,pic:T3(triA(a,c),k=>[k.ang('BAC',a+'°','giv'),k.ang('ACB',c+'°','giv'),k.ang('ABC','?','hot')]),hint:'Сумма трёх углов треугольника 180°.',sol:['∠A + ∠B + ∠C = 180°.',`∠B = 180° − ${a}° − ${c}° = ${b}°.`]}
   :{q:`В треугольнике ABC ∠A = ${a}°, ∠B = ${b}°. Найди угол C.`,value:c,pic:T3(triA(a,c),k=>[k.ang('BAC',a+'°','giv'),k.ang('ABC',b+'°','giv'),k.ang('ACB','?','hot')]),hint:'Сумма трёх углов треугольника 180°.',sol:['∠A + ∠B + ∠C = 180°.',`∠C = 180° − ${a}° − ${b}° = ${c}°.`]};});
 D('triAngK',(R,of)=>{const [x,y,z]=of([[1,2,3],[2,3,4],[3,4,5],[2,3,5],[2,5,5],[3,3,4],[4,5,6],[2,3,7],[3,4,8],[5,6,7],[3,5,7],[4,4,7]]),s=x+y+z,u=180/s,t=R(0,1),L=[x,y,z],n=t?z:x;
   return {q:`Углы треугольника ABC относятся как ∠A : ∠B : ∠C = ${x} : ${y} : ${z}. Найди ${t?'больший':'меньший'} угол.`,value:n*u,pic:T3(triA(x*u,z*u),k=>[k.ang('BAC',x+'x',t?'giv':'hot'),k.ang('ABC',y+'x','giv'),k.ang('ACB',z+'x',t?'hot':'giv')]),hint:`Обозначь углы ${x}x, ${y}x и ${z}x. Чему равна их сумма?`,sol:[`Углы равны ${x}x, ${y}x и ${z}x.`,`${x}x + ${y}x + ${z}x = 180°, то есть ${s}x = 180°, x = ${u}°.`,`${t?'Больший':'Меньший'} угол: ${n} · ${u}° = ${n*u}°.`]};});
@@ -940,7 +949,7 @@ D('areaSq',(R)=>{const a=R(3,15),t=R(0,1),pc=l=>Q4(RC(a,a),k=>[k.right('BAD'),k.
 D('areaPar',(R)=>{const a=R(6,14),h=R(3,8),x=R(2,3),t=R(0,1),P={A:[0,0],B:[x,h],C:[x+a,h],D:[a,0],H:[x,0]},pc=(u,v)=>Q4(P,k=>[k.seg('BH','hot'),k.right('BHD'),k.len('AD',u,u==='?'?'hot':'giv'),k.len('BH',v,v==='?'?'hot':'giv')]);
   return t?{q:`Сторона AD параллелограмма ${a} см, высота BH, проведённая к ней, ${h} см. Найди площадь в см².`,value:a*h,pic:pc(a+'',h+''),hint:'Площадь параллелограмма — сторона на высоту, проведённую к ней.',sol:['S = AD · BH.',`S = ${a} · ${h} = ${a*h} (см²).`]}
     :{q:`Площадь параллелограмма ABCD ${a*h} см², сторона AD = ${a} см. Найди высоту BH.`,value:h,pic:pc(a+'','?'),hint:'Площадь — сторона на высоту. Высота — неизвестный множитель.',sol:['S = AD · BH, поэтому BH = S : AD.',`BH = ${a*h} : ${a} = ${h} (см).`]};});
-D('areaPar2',(R,of)=>{const [a,b,h]=of([[12,8,6],[10,6,3],[12,9,6],[15,10,6],[14,8,4],[16,10,5],[12,10,5],[9,6,4],[18,12,8],[15,9,6],[20,12,9],[14,10,5]]),h2=a*h/b,x=Math.sqrt(b*b-h*h),P={A:[0,0],B:[x,h],C:[x+a,h],D:[a,0],H:[x,0]};P.K=foot(P.B,P.C,P.D);
+D('areaPar2',(R,of)=>{const [a,b,h]=of([[10,6,3],[15,10,6],[14,8,4],[16,10,5],[12,15,9],[10,12,6],[12,14,7],[18,12,8],[15,9,6],[20,12,9],[14,10,5]]),h2=a*h/b,x=Math.sqrt(b*b-h*h),P={A:[0,0],B:[x,h],C:[x+a,h],D:[a,0],H:[x,0]};P.K=foot(P.B,P.C,P.D);
   return {q:`Стороны параллелограмма AD = ${a} см и CD = ${b} см. Высота, проведённая к AD, равна ${h} см. Найди высоту, проведённую к CD.`,value:h2,chk:{},pic:Q4(P,k=>[k.seg('BH','giv'),k.seg('BK','hot'),P.K[1]<0?k.seg('DK','hid'):'',k.right('BHD'),k.right(['B','K',P.K[1]<0?'C':'D']),k.len('AD',a+'','giv'),k.len('CD',b+'','giv'),k.len('BH',h+'','giv'),k.len('BK','?','hot')],{h:210}),hint:'Площадь одна и та же, какую сторону ни возьми. Найди её через AD.',sol:[`S = ${a} · ${h} = ${a*h} (см²).`,`Эта же площадь равна CD · BK = ${b} · BK.`,`BK = ${a*h} : ${b} = ${d1(h2)} (см).`]};});
 D('areaTri',(R)=>{const c=R(5,14),h=(c%2?2*R(2,4):R(3,9)),x=R(1,c-1),t=R(0,1),P=triH(c,h,x),pc=(u,v)=>T3(P,k=>[k.seg('BH','hot'),k.right('BHC'),k.len('AC',u,'giv'),k.len('BH',v,v==='?'?'hot':'giv')]);
   return t?{q:`В треугольнике ABC сторона AC = ${c} см, высота BH = ${h} см. Найди площадь в см².`,value:c*h/2,pic:pc(c+'',h+''),hint:'Площадь треугольника — половина произведения стороны на высоту.',sol:['S = AC · BH : 2.',`S = ${c} · ${h} : 2 = ${c*h/2} (см²).`]}
@@ -948,15 +957,15 @@ D('areaTri',(R)=>{const c=R(5,14),h=(c%2?2*R(2,4):R(3,9)),x=R(1,c-1),t=R(0,1),P=
 D('areaRt',(R)=>{const a=R(3,12),b=2*R(2,6),t=R(0,1),pc=(u,v)=>rtp(rl(a,b),k=>[k.len('AC',u,u==='?'?'hot':'giv'),k.len('BC',v,'giv')]);
   return t?{q:`Катеты прямоугольного треугольника ${a} см и ${b} см. Найди площадь в см².`,value:a*b/2,pic:pc(a+'',b+''),hint:'Два таких треугольника складываются в прямоугольник.',sol:['Площадь — половина произведения катетов.',`S = ${a} · ${b} : 2 = ${a*b/2} (см²).`]}
     :{q:`Площадь прямоугольного треугольника ${a*b/2} см², один катет ${b} см. Найди другой катет.`,value:a,pic:pc('?',b+''),hint:'Удвой площадь: получится произведение катетов.',sol:[`Произведение катетов: 2 · ${a*b/2} = ${a*b}.`,`Другой катет: ${a*b} : ${b} = ${a} (см).`]};});
-D('areaTriH',(R,of)=>{const [c,b,h]=of([[12,8,6],[10,8,4],[15,10,8],[16,12,9],[12,10,5],[14,10,5],[9,6,4],[18,12,8],[20,15,12],[15,12,8],[16,10,5],[10,6,3]]),h2=c*h/b,x=c-Math.sqrt(b*b-h*h),P=triH(c,h,x);P.K=foot(P.A,P.B,P.C);
+D('areaTriH',(R,of)=>{const [c,b,h]=of([[15,10,8],[16,12,9],[14,10,5],[12,15,9],[14,16,8],[12,16,12],[9,6,4],[18,12,8],[20,15,12],[15,12,8],[16,10,5],[10,6,3]]),h2=c*h/b,x=c-Math.sqrt(b*b-h*h),P=triH(c,h,x);P.K=foot(P.A,P.B,P.C);
   return {q:`В треугольнике ABC стороны AC = ${c} см и BC = ${b} см. Высота BH = ${h} см. Найди высоту AK.`,value:h2,pic:T3(P,k=>{const out=(P.K[0]-P.B[0])*(P.C[0]-P.B[0])+(P.K[1]-P.B[1])*(P.C[1]-P.B[1])<0;return [k.seg('BH','giv'),k.seg('AK','hot'),x<0?k.seg('HA','hid'):'',out?k.seg('BK','hid'):'',k.right('BHC'),k.right('AKC'),k.len('AC',c+'','giv'),k.len('BC',b+'','giv'),k.len('BH',h+'','giv'),k.len('AK','?','hot')];},{h:215}),hint:'Площадь одна и та же. Запиши её через AC и BH, потом через BC и AK.',sol:[`AC · BH = BC · AK: это удвоенная площадь.`,`${c} · ${h} = ${c*h}.`,`AK = ${c*h} : ${b} = ${d1(h2)} (см).`]};});
 D('areaTrap',(R)=>{const b=R(3,8),a=b+2*R(1,4),h=R(3,7),t=R(0,1),x=R(1,a-b-1),P={...TR(a,b,h,x),H:[x,0]},pc=v=>Q4(P,k=>[k.seg('BH','hot'),k.right('BHD'),k.len('AD',a+'','giv'),k.len('BC',b+'','giv'),k.len('BH',v,v==='?'?'hot':'giv')]);
   return t?{q:`Основания трапеции ${b} см и ${a} см, высота ${h} см. Найди площадь в см².`,value:(a+b)/2*h,pic:pc(h+''),hint:'Полусумма оснований на высоту.',sol:[`Полусумма оснований: (${b} + ${a}) : 2 = ${(a+b)/2}.`,`S = ${(a+b)/2} · ${h} = ${(a+b)/2*h} (см²).`]}
     :{q:`Площадь трапеции ${(a+b)/2*h} см², основания ${b} см и ${a} см. Найди высоту.`,value:h,pic:pc('?'),hint:'Найди полусумму оснований. Площадь — это она, умноженная на высоту.',sol:[`Полусумма оснований: (${b} + ${a}) : 2 = ${(a+b)/2}.`,`h = ${(a+b)/2*h} : ${(a+b)/2} = ${h} (см).`]};});
-D('areaRh',(R)=>{const x=2*R(3,8),y=2*R(2,x/2),t=R(0,1),P={A:[-x/2,0],B:[0,y/2],C:[x/2,0],D:[0,-y/2]},pc=(u,v)=>Q4(P,k=>[k.seg('AC','giv'),k.seg('BD',v==='?'?'hot':'giv')],{h:200});
+D('areaRh',(R)=>{const x=2*R(3,8),y=2*R(2,x/2-1),t=R(0,1),P={A:[-x/2,0],B:[0,y/2],C:[x/2,0],D:[0,-y/2]},pc=(u,v)=>Q4(P,k=>[k.seg('AC','giv'),k.seg('BD',v==='?'?'hot':'giv')],{h:200});
   return t?{q:`Диагонали ромба ${x} см и ${y} см. Найди его площадь в см².`,value:x*y/2,pic:pc(x+'',y+''),hint:'Площадь ромба — половина произведения диагоналей.',sol:['S = AC · BD : 2.',`S = ${x} · ${y} : 2 = ${x*y/2} (см²).`]}
     :{q:`Площадь ромба ${x*y/2} см², диагональ AC = ${x} см. Найди диагональ BD.`,value:y,pic:pc(x+'','?'),hint:'Удвой площадь: получится произведение диагоналей.',sol:[`AC · BD = 2 · ${x*y/2} = ${x*y}.`,`BD = ${x*y} : ${x} = ${y} (см).`]};});
-const lat=(pts,o={})=>{const L='ABCDEF',P={};pts.forEach((p,i)=>P[L[i]]=p);const s=L.slice(0,pts.length),X=Math.max(...pts.map(p=>p[0])),Y=Math.max(...pts.map(p=>p[1]));return G(P,k=>[k.poly(s),o.extra?o.extra(k):''],{grid:1,h:215,hide:s,dots:false,box:[[-1,-1],[Math.max(X+1,8),Math.max(Y+1,5)]],pad:4});};
+const lat=(pts,o={})=>{const L='ABCDEF',P={};pts.forEach((p,i)=>P[L[i]]=p);const s=L.slice(0,pts.length),X=Math.max(...pts.map(p=>p[0])),Y=Math.max(...pts.map(p=>p[1]));return G(P,k=>[k.poly(s),o.extra?o.extra(k):''],{grid:1,h:215,hide:[...s].join(' '),dots:false,box:[[-1,-1],[Math.max(X+1,8),Math.max(Y+1,5)]],pad:4});};
 const shoe=p=>Math.abs(p.reduce((s,a,i)=>{const b=p[(i+1)%p.length];return s+a[0]*b[1]-a[1]*b[0];},0))/2;
 D('areaGrid',(R)=>{const t=R(0,3);let pts,nm,sol,hint;
   if(t===0){const c=2*R(2,4),h=R(2,5),x=R(0,c);pts=[[0,0],[x,h],[c,0]];nm='треугольника';sol=[`Основание — ${c} клеток, высота — ${h}.`,`S = ${c} · ${h} : 2 = ${c*h/2} (см²).`];hint='Возьми сторону, которая идёт по линии клетки. Посчитай клетки вдоль неё и высоту.';}
@@ -968,8 +977,8 @@ D('areaGrid',(R)=>{const t=R(0,3);let pts,nm,sol,hint;
   return {q:`Сторона клетки 1 см. Найди площадь ${nm} на рисунке в см².`,value:shoe(pts),chk:{pts},pic:lat(pts),hint,sol};});
 D('areaRatio',(R,of)=>{const t=R(0,2);if(t===2){const S=4*R(3,15),P=triH(8,4.4,2.6);P.M=[4,0];P.K=mid(P.B,P.M);return {q:`BM — медиана треугольника ABC, K — середина BM. Площадь треугольника ABC равна ${S} см². Найди площадь треугольника ABK.`,value:S/4,pic:T3(P,k=>[k.poly('ABK','no','hot'),k.seg('BM'),k.seg('AK','hot'),k.tick('AM'),k.tick('MC'),k.tick('BK',2),k.tick('KM',2)],{hide:'H'}),hint:'Медиана делит треугольник на две части равной площади. Примени это дважды.',sol:[`BM — медиана: S(ABM) = ${S} : 2 = ${S/2} (см²).`,`AK — медиана треугольника ABM: S(ABK) = ${S/2} : 2 = ${S/4} (см²).`]};}
   const [m,n]=of([[1,2],[2,1],[1,3],[3,1],[2,3],[3,2],[1,4],[3,4],[2,5]]),u=R(2,8),S=(m+n)*u,P=triH(8,4.4,2.8);P.M=[8*m/(m+n),0];
-  return t?{q:`Точка M лежит на стороне AC треугольника ABC, AM : MC = ${m} : ${n}. Площадь треугольника ABC равна ${S} см². Найди площадь треугольника ABM.`,value:m*u,pic:T3(P,k=>[k.poly('ABM','no','hot'),k.seg('BM'),k.len('AM',m+'x','hot'),k.len('MC',n+'x','giv')],{hide:'H'}),hint:'Высота из B у всех треугольников общая. Площади относятся как основания.',sol:[`AM составляет ${m} ${m===1?'часть':'части'} из ${m+n}.`,`Одна часть площади: ${S} : ${m+n} = ${u} (см²).`,`S(ABM) = ${m} · ${u} = ${m*u} (см²).`]}
-    :{q:`Точка M лежит на стороне AC треугольника ABC, AM : MC = ${m} : ${n}. Площадь треугольника ABM равна ${m*u} см². Найди площадь треугольника CBM.`,value:n*u,pic:T3(P,k=>[k.poly('ABM','no','giv'),k.poly('CBM','no','hot'),k.seg('BM'),k.len('AM',m+'x','giv'),k.len('MC',n+'x','hot')],{hide:'H'}),hint:'Высота из B у треугольников общая. Площади относятся как основания AM и MC.',sol:[`S(ABM) : S(CBM) = ${m} : ${n}.`,`Одна часть: ${m*u} : ${m} = ${u} (см²).`,`S(CBM) = ${n} · ${u} = ${n*u} (см²).`]};});
+  return t?{q:`Точка M лежит на стороне AC треугольника ABC, AM : MC = ${m} : ${n}. Площадь треугольника ABC равна ${S} см². Найди площадь треугольника ABM.`,value:m*u,pic:T3(P,k=>[k.poly('ABM','no','hot'),k.seg('BM'),k.len('AM',(m>1?m:'')+'x','hot'),k.len('MC',(n>1?n:'')+'x','giv')],{hide:'H'}),hint:'Высота из B у всех треугольников общая. Площади относятся как основания.',sol:[`AM составляет ${m} ${m===1?'часть':'части'} из ${m+n}.`,`Одна часть площади: ${S} : ${m+n} = ${u} (см²).`,`S(ABM) = ${m} · ${u} = ${m*u} (см²).`]}
+    :{q:`Точка M лежит на стороне AC треугольника ABC, AM : MC = ${m} : ${n}. Площадь треугольника ABM равна ${m*u} см². Найди площадь треугольника CBM.`,value:n*u,pic:T3(P,k=>[k.poly('ABM','no','giv'),k.poly('CBM','no','hot'),k.seg('BM'),k.len('AM',(m>1?m:'')+'x','giv'),k.len('MC',(n>1?n:'')+'x','hot')],{hide:'H'}),hint:'Высота из B у треугольников общая. Площади относятся как основания AM и MC.',sol:[`S(ABM) : S(CBM) = ${m} : ${n}.`,`Одна часть: ${m*u} : ${m} = ${u} (см²).`,`S(CBM) = ${n} · ${u} = ${n*u} (см²).`]};});
 D('pyt',(R,of)=>{const [a,b,c]=of(TRI.slice(0,10)),sw=R(0,1),x=sw?a:b,y=sw?b:a,t=R(0,1),pc=(u,v,w)=>rtp(rl(x,y),k=>[k.len('AC',u,u==='?'?'hot':'giv'),k.len('BC',v,v==='?'?'hot':'giv'),k.len('AB',w,w==='?'?'hot':'giv')]);
   return t?{q:`Катеты прямоугольного треугольника ${x} см и ${y} см. Найди гипотенузу.`,value:c,pic:pc(x+'',y+'','?'),hint:'Квадрат гипотенузы равен сумме квадратов катетов.',sol:[`c² = ${x}² + ${y}² = ${x*x} + ${y*y} = ${c*c}.`,`c = √${c*c} = ${c} (см).`]}
     :{q:`Гипотенуза прямоугольного треугольника ${c} см, один катет ${x} см. Найди другой катет.`,value:y,pic:pc(x+'','?',c+''),hint:'Квадрат катета — квадрат гипотенузы минус квадрат другого катета.',sol:[`b² = ${c}² − ${x}² = ${c*c} − ${x*x} = ${y*y}.`,`b = √${y*y} = ${y} (см).`]};});
@@ -1046,7 +1055,7 @@ LES('Площадь треугольника','Половина параллел
   TH('Прямоугольный и тупоугольный',F6.obt,'У прямоугольного треугольника катеты перпендикулярны. Один — сторона, другой — высота: S = ab/2.','У тупоугольного высота может стоять снаружи, но формула та же: сторона a и высота h к ней.'),
   N('pa_areaRt'),
   QQ('Вершину B передвинули вдоль прямой, параллельной AC. Что стало с площадью треугольника?',G({A:[0,0],B:[1.4,3.2],C:[5,0],D:[6.6,3.2],X:[-.6,3.2],Y:[8,3.2]},k=>[k.poly('ABC','ink','giv'),k.poly('ADC','hot','hot'),k.seg('XY','hid')],{hide:'X Y',h:180}),'Основание AC то же, высота та же: расстояние между параллельными прямыми не меняется.','Не изменилась',['Увеличилась: треугольник вытянулся','Стороны стали длиннее, но площадь зависит только от AC и высоты.'],['Уменьшилась: треугольник стал уже','Основание AC и высота остались прежними.']),
-  CALCN('В треугольнике ABC AC = 12 см, BC = 9 см, высота BH = 6 см. Найди высоту AK.',(()=>{const x=12-Math.sqrt(81-36),P=triH(12,6,x);P.K=foot(P.A,P.B,P.C);return T3(P,k=>[k.seg('BH','giv'),k.seg('AK','hot'),k.right('BHC'),k.right('AKC'),k.len('AC','12','giv'),k.len('BC','9','giv'),k.len('BH','6','giv'),k.len('AK','?','hot')],{h:200});})(),'AK =',8,['Площадь можно записать двумя способами.','12 · 6 = 9 · AK.'],'Удвоенная площадь: AC · BH = 12 · 6 = 72.','Она же: BC · AK = 9 · AK.','AK = 72 : 9 = 8 (см).'),
+  CALCN('В треугольнике ABC AC = 15 см, BC = 18 см, высота BH = 12 см. Найди высоту AK.',(()=>{const x=15-Math.sqrt(324-144),P=triH(15,12,x);P.K=foot(P.A,P.B,P.C);return T3(P,k=>[k.seg('BH','giv'),k.seg('AK','hot'),k.right('BHC'),k.right('AKC'),k.len('AC','15','giv'),k.len('BC','18','giv'),k.len('BH','12','giv'),k.len('AK','?','hot')],{h:220});})(),'AK =',10,['Площадь можно записать двумя способами.','15 · 12 = 18 · AK.'],'Удвоенная площадь: AC · BH = 15 · 12 = 180.','Она же: BC · AK = 18 · AK.','AK = 180 : 18 = 10 (см).'),
   N('pa_areaTriH'),N('pa_areaTriH'),N('pa_areaRt')
 ],'S = ah/2. У прямоугольного — половина произведения катетов.'),
 LES('Площадь трапеции и ромба','Снова режем на треугольники',['Новых идей почти нет: всё сводится к треугольникам.'],[
