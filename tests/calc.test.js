@@ -25,6 +25,8 @@ const area=p=>len(p.slice(1,-1).reduce((s,x,i)=>add(s,cr(sub(x,p[0]),sub(p[i+2],
 const ngon=(n,a,z=0)=>{const r=a/2/Math.sin(Math.PI/n);return Array.from({length:n},(_,k)=>[r*Math.cos(2*Math.PI*k/n),r*Math.sin(2*Math.PI*k/n),z]);};
 // призма: основание B и вектор бокового ребра; пирамида: основание и вершина. Объём — суммой тетраэдров от центра
 const prism=(B,e)=>{const U=B.map(p=>add(p,e)),n=B.length,lat=B.reduce((s,p,i)=>s+area([p,B[(i+1)%n],U[(i+1)%n],U[i]]),0);return {lat,base:area(B),V:Math.abs(dot(B.slice(1,-1).reduce((s,x,i)=>add(s,cr(sub(x,B[0]),sub(B[i+2],B[0]))),[0,0,0]),e))/2};};
+// правильная пирамида: боковое ребро, апофема, площади
+const reg=(n,a,h)=>{const B=ngon(n,a),S=[0,0,h];return {b:dist(S,B[0]),m:toLine(S,B[0],B[1]),lat:B.reduce((s,p,i)=>s+area([S,p,B[(i+1)%n]]),0),base:area(B)};};
 // корень функции на отрезке (деление пополам)
 const root=(f,a,b)=>{let fa=f(a);need(fa*f(b)<=0,'нет корня');for(let i=0;i<200;i++){const m=(a+b)/2,fm=f(m);if(fa*fm<=0)b=m;else{a=m;fa=fm;}}return (a+b)/2;};
 
@@ -94,7 +96,23 @@ const CHECK={
   perpSec(c){
     // строим перпендикулярное сечение, а основание режем наклонной плоскостью: площадь и объём — по граням самой призмы
     const T0=tri(...c.s),n=[R()-.5,R()-.5,1],low=P=>[P[0],P[1],-(n[0]*P[0]+n[1]*P[1])/n[2]],B=T0.map(low),f=l=>prism(B,[0,0,l]);
-    return c.t==='lat'?f(c.l).lat:c.t==='v'?f(c.l).V:root(l=>f(l).lat-c.S,1e-6,1e4);}
+    return c.t==='lat'?f(c.l).lat:c.t==='v'?f(c.l).V:root(l=>f(l).lat-c.S,1e-6,1e4);},
+  // ---------- пирамида: вершины в координатах, грани считаем как треугольники ----------
+  pyrEl4(c){const f=h=>reg(4,c.a,h);if(c.t==='m')return f(c.h).m;if(c.t==='edge')return f(c.h).b;if(c.t==='h')return root(h=>f(h).m-c.m,1e-6,1e4);return f(root(h=>f(h).b-c.b,1e-6,1e4)).m;},
+  polyR(c){const f=a=>{const P=ngon(c.n,a);return {R:len(P[0]),r:toLine([0,0,0],P[0],P[1])};};return c.t==='a'?root(a=>f(a).R-c.R,1e-6,1e4):f(c.a)[c.t];},
+  pyrEl36(c){const f=h=>reg(c.n,c.a,h);return c.t==='b'?f(c.h).b:c.t==='m'?f(c.h).m:root(h=>f(h).b-c.b,1e-6,1e4);},
+  pyrS(c){const f=h=>reg(c.n,c.a,h);if(c.t==='full'){const p=f(c.h);return p.lat+p.base;}return f(root(h=>c.t==='lat'?f(h).m-c.m:f(h).b-c.b,1e-6,1e4)).lat;},
+  pyrEqE(c){const C=[0,0,0],A=[c.p,0,0],B=[0,c.q,0],O=lerp(A,B,.5),S=h=>[O[0],O[1],h],l=h=>{const s=S(h),d=[A,B,C].map(P=>dist(s,P));need(Math.max(...d)-Math.min(...d)<1e-9,'рёбра не равны');return d[0];};return c.t==='l'?l(c.h):root(h=>l(h)-c.l,1e-6,1e4);},
+  pyrEqA(c){
+    // центр вписанной окружности — по расстояниям до сторон; наклон всех трёх граней проверяем
+    const C=[0,0,0],A=[c.p,0,0],B=[0,c.q,0],r=root(r=>toLine([r,r,0],A,B)-r,1e-6,Math.min(c.p,c.q)/2),S=h=>[r,r,h],E=[[A,B],[B,C],[C,A]],ang=h=>angP([S(h),A,B],[A,B,C]),h=root(h=>ang(h)-c.f*RD,1e-9,1e4);
+    for(const [X,Y] of E)need(Math.abs(angP([S(h),X,Y],[A,B,C])-c.f*RD)<1e-7,'грани наклонены по-разному');
+    return c.t==='h'?h:c.t==='m'?toLine(S(h),A,B):E.reduce((s,[X,Y])=>s+area([S(h),X,Y]),0);},
+  frust4(c){
+    const f=h=>{const L=ngon(4,c.a),U=ngon(4,c.b,h),m=dist(lerp(L[0],L[1],.5),lerp(U[0],U[1],.5));return {m,lat:4*area([L[0],L[1],U[1],U[0]])};};need(c.a>c.b,'верх больше низа');
+    if(c.t==='m')return f(c.h).m;if(c.t==='lat')return f(c.h).lat;if(c.t==='h')return root(h=>f(h).m-c.m,1e-6,1e4);
+    // объём — суммой тонких слоёв (Симпсон точен для квадратичной функции)
+    const s=z=>(c.a+(c.b-c.a)*z/c.h)**2;return c.h/6*(s(0)+4*s(c.h/2)+s(c.h));}
 };
 
 // подсказки-ступени: 2–3 разных, ответа в них нет
