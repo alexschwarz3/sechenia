@@ -82,9 +82,24 @@ const CHK={
   pb_disk:c=>c.t==='S'?SEC(c.d/2,360):c.t==='C'?SEC(root(r=>LEN(r,360)-c.C,0,1e3),360):c.t==='ring'?SEC(c.R,360)-SEC(c.r,360):SEC(c.a/2,360),
   pb_sector:c=>c.t==='S'?SEC(c.r,c.w):c.t==='w'?root(w=>SEC(c.r,w)-c.S,0,360):SEC(c.r,360)-SEC(c.r,c.w),
   pb_shade:c=>{if(c.t==='two')return SEC(Math.hypot(c.a,c.a)/2,360)-SEC(c.a/2,360);if(c.t==='tri'){const T=tri(c.a,c.a,c.a);return SEC(c.big?d(circ(...T),T[0]):toLine(inc(...T),T[0],T[1]),360);}const H=x=>SEC(x/2,180);return c.t==='half'?H(c.a)+H(c.b):c.a*c.b/2+(H(c.a)+H(c.b)-H(Math.hypot(c.a,c.b)))*Math.PI;},
+  // ---------- векторы и координаты ----------
+  pb_vCoord:c=>{if(c.t==='end'){const B=add(c.A,c.v);return B[0]+B[1];}const v=sub(c.B,c.A);return c.t==='x'?v[0]:c.t==='y'?v[1]:v[0]+v[1];},
+  pb_vSum:c=>{if(c.t==='rect'){const A=[0,0],B=[c.b,0],v=[0,c.a];return len(c.mi?sub(B,v):add(B,v));}return len(add(mul(c.a,c.k),mul(c.b,c.m)));},
+  pb_vLen:c=>{if(c.t==='d')return d(c.A,c.B);if(c.t==='mid')return lerp(c.A,c.B,.5)[c.w];const [a,b,m]=[d(c.B,c.C),d(c.A,c.C),d(c.A,c.B)];return Math.sqrt(2*b*b+2*m*m-a*a)/2;},
+  pb_dot:c=>c.t==='c'?(len(add(c.a,c.b))**2-len(c.a)**2-len(c.b)**2)/2:c.t==='la'?dot(pol(c.x,20),pol(c.y,20+c.f)):root(y=>ang(c.a,[0,0],[c.x,y])-90,-500,500),
+  pb_vAng:c=>{const f=ang(c.a,[0,0],c.b);return c.deg?f:Math.cos(f*RD);},
+  pb_line:c=>{const P=(k,b)=>[[0,b],[1,k+b]];if(c.t==='on')return meet(...P(c.k,c.b),[c.x,0],[c.x,1])[1];if(c.t==='cross')return meet(...P(c.k1,c.b1),...P(c.k2,c.b2))[c.w?0:1];if(c.t==='k'){const p=meet(c.A,c.B,[0,0],[0,1]),q=meet(c.A,c.B,[1,0],[1,1]);return q[1]-p[1];}return meet(c.M,add(c.M,[1,c.k]),[0,0],[0,1])[1];},
+  pb_circEq:c=>c.t==='r'?root(R=>R*R-c.R2,0,1e3):c.t==='cen'?c.a+c.b:c.t==='thr'?d(c.C,c.A):(()=>{const f=x=>(x-c.a)**2+c.b**2-25;return root(f,c.a,c.a+50)-root(x=>f(x),c.a-50,c.a);})(),
+  pb_move:c=>{const [x,y]=c.A,B=c.t==='v'?add(c.A,c.v):c.t==='rot'?pol(len(c.A),Math.atan2(y,x)/RD+90):c.t==='o'?pol(len(c.A),Math.atan2(y,x)/RD+180):c.t==='ox'?[x,-y]:[-x,y];return B[c.w];},
 //CHK//
 };
 
+// уравнения в условии задач на прямые и окружности читаем из текста и сверяем с данными
+const num=s=>+s.replace(/\s/g,'').replace('−','-').replace(',','.');
+const TEXT={
+  pb_circEq:(q,c)=>{const m=q.match(/уравнением (?:\(x ([−+] \d+)\)²|x²) \+ (?:\(y ([−+] \d+)\)²|y²) = (\d+)/);if(!m)return c.t==='thr';const a=m[1]?-num(m[1]):0,b=m[2]?-num(m[2]):0,R=Math.sqrt(+m[3]);return c.t==='r'?+m[3]===c.R2:c.a===a&&c.b===b&&(c.t==='cen'?R===c.R:R===5);},
+  pb_line:(q,c)=>{const L=[...q.matchAll(/y = (−?[\d,]*)x(?: ([−+] \d+))?/g)].map(m=>[m[1]===''?1:m[1]==='−'?-1:num(m[1]),m[2]?num(m[2]):0]);return c.t==='on'?L[0][0]===c.k&&L[0][1]===c.b:c.t==='cross'?L[0][0]===c.k1&&L[0][1]===c.b1&&L[1][0]===c.k2&&L[1][1]===c.b2:c.t==='par'?L[0][0]===c.k:!L.length;}
+};
 // ---------- задачи с новыми числами ----------
 const kinds=Object.keys(P3).filter(k=>!before.P.has(k));
 const nums=s=>(String(s).replace(/√?\([^)]*\)/g,' $& ').match(/\d+(?:,\d+)?/g)||[]);
@@ -101,6 +116,7 @@ for(const k of kinds){
       need(!/undefined|NaN|null|\d{6,}|\d\.\d{3,}/.test(r.q+r.sol.join(' ')+r.hints.join(' ')),'мусор в тексте: '+r.q);
       need(nice(r.value),'некрасивый ответ '+r.value);
       const v=f(r.chk,r);need(Number.isFinite(v),'проверка не посчиталась');need(Math.abs(v-r.value)<=1e-6*Math.max(1,Math.abs(v)),`ответ ${r.value}, проверка ${v}: ${r.q}`);
+      if(TEXT[k])need(TEXT[k](r.q,r.chk),'уравнение в тексте не то: '+r.q);
       need(!/\d\.\d/.test(r.q+r.sol.join(' ')+(r.pic||'').replace(/<[^>]*>/g,' ')),'точка вместо запятой: '+r.q+r.sol.join(' '));
       if(r.pic){need(r.pic[0]==='<'||PICS[r.pic],'нет рисунка');need(!/NaN|undefined/.test(r.pic),'рисунок с NaN');
         // каждое число с рисунка есть в условии
