@@ -4,7 +4,7 @@
 const {CALC}=require('../js/calc.js');
 const {PICS,LESSONS,QUIZ}=require('../js/lessons.js');
 const N=+process.argv[2]||400,R=Math.random;
-let fails=0;const fail=(f,m)=>{if(++fails<30)console.log('  ✗',f,m);};
+let fails=0;const shown={},fail=(f,m)=>{fails++;if((shown[f]=(shown[f]||0)+1)<=3)console.log('  ✗',f,m);};
 // ---------- векторы ----------
 const add=(a,b)=>a.map((x,i)=>x+b[i]),sub=(a,b)=>a.map((x,i)=>x-b[i]),mul=(a,k)=>a.map(x=>x*k),dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0),len=a=>Math.sqrt(dot(a,a));
 const cr=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],dist=(a,b)=>len(sub(a,b)),lerp=(a,b,t)=>add(a,mul(sub(b,a),t));

@@ -2200,7 +2200,7 @@ LESSONS.sort((a,b)=>a.level-b.level);
 
 // Входной тест: короткая проверка по темам, после неё ученик начинает со своей темы.
 const PLACEMENT={title:'Входной тест',solid:'cube',hideGivens:true,given:CUBE_HIDDEN,
-  intro:['10 заданий, около 7 минут. Тест определит, с какой темы тебе начать: знакомое можно не проходить заново.',
+  intro:['13 заданий, около 9 минут. Тест определит, с какой темы тебе начать: знакомое можно не проходить заново.',
          'Не знаешь ответ — нажми «Не знаю». Это честнее, чем угадывать, и тест подберёт уроки точнее.'],
   steps:[
     {level:0,type:'choice',text:'Сколько рёбер у куба?',options:[{t:'8'},{t:'12'},{t:'6'}],correct:1},
@@ -2212,6 +2212,9 @@ const PLACEMENT={title:'Входной тест',solid:'cube',hideGivens:true,gi
     {level:4,type:'solve',gen:GEN.trace,free:true,text:'Построй сечение'},
     {level:5,type:'solve',gen:GEN.combo,free:true,text:'Построй сечение'},
     {level:6,type:'solve',gen:GEN.face,free:true,text:'Построй сечение: одна точка внутри грани'},
+    {level:14,type:'choice',pic:'lamp',text:'Плоскости α и β параллельны, OA = 2, AA₁ = 4, AB = 5. Чему равен отрезок A₁B₁?',options:[{t:'10'},{t:'15'},{t:'20'}],correct:1},
+    {level:15,type:'choice',pic:'pyrDih',text:'Правильная пирамида SABCD: сторона основания 6, высота SO = 3. Чему равен угол между гранью SBC и основанием?',options:[{t:'45°'},{t:'30°'},{t:'60°'}],correct:0},
+    {level:17,type:'choice',pic:'pyrDih',text:'Правильная пирамида SABCD: сторона основания 16, апофема SH = 10. Чему равна высота SO?',options:[{t:'√356'},{t:'8'},{t:'6'}],correct:2},
     {level:7,type:'choice',text:'Площадь равностороннего треугольника со стороной a равна…',options:[{t:'a²√3/4'},{t:'a²/2'},{t:'a²√3/2'}],correct:0}
   ]};
 
