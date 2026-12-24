@@ -569,7 +569,7 @@ function vecSum(rnd){
 }
 
 // мешок видов: пока не вынули все виды группы, ни один не повторяется; одинаковая задача подряд тоже не выпадает
-const BAG={},SEEN=[];
+const BAG={},SEEN=[],key=r=>(r.q||r.text)+(r.pic||'');// у задач на клетке текст один, различает их чертёж
 function draw(name,list,rnd){
   let b=BAG[name];
   if(!b||!b.left.length){const last=b&&b.last,l=shuf(list,rnd);if(l.length>1&&l[l.length-1]===last)l.unshift(l.pop());b=BAG[name]={left:l,last};}
@@ -615,9 +615,9 @@ function make(name,rnd=Math.random,kinds){
   const list=P3G[name]||(name.includes('+')?name.split('+'):null);let r=null;
   for(let t=0;t<12;t++){
     const fam=list?draw(name,list,rnd):name;r=makeOne(fam,rnd,kinds);if(!r)return null;r.fam=fam;
-    if(!SEEN.includes(r.q||r.text))break;
+    if(!SEEN.includes(key(r)))break;
   }
-  SEEN.push(r.q||r.text);if(SEEN.length>6)SEEN.shift();return r;
+  SEEN.push(key(r));if(SEEN.length>6)SEEN.shift();return r;
 }
 return {make,exact,ex,GEO,P3,P3G,KINDS,solidR};
 })();
