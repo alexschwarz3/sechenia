@@ -105,12 +105,12 @@ function nice(n){
 }
 function term(c,v,first){
   if(Math.abs(c)<1e-9)return '';
-  const s=ex(Math.abs(c)),neg=c<0,body=v?(s==='1'?v:s.includes('√')||s.includes('/')?`${s}·${v}`:s+v):s;
+  const s=ex(Math.abs(c)),neg=c<0,body=v?(s==='1'?v:s.includes('/')?`(${s})${v}`:s.includes('√')?`${s}·${v}`:s+v):s;
   return first?(neg?'−':'')+body:(neg?' − ':' + ')+body;
 }
 const eqStr=(n,D)=>{let s='';['x','y','z'].forEach((v,i)=>{const t=term(n[i],v,!s);s+=t;});s+=term(D,'',!s);return s+' = 0';};
-// уравнение вида 6x + 4y = 0 сокращаем на общий множитель (знаки не трогаем)
-function nice1(u){const es=u.map(exact);if(es.some(e=>!e||e.r!==1||e.q!==1))return u;let g=0;for(const e of es)g=gcd(g,e.p);return g>1?u.map(x=>x/g):u;}
+// уравнение вида 6x + 4y = 0 или x/2 + y = 0 приводим к целым числам без общего множителя (знаки не трогаем)
+function nice1(u){const es=u.map(exact);if(es.some(e=>!e||e.r!==1))return u;let L=1;for(const e of es)L=lcm(L,e.q);let g=0;for(const e of es)g=gcd(g,Math.round(e.p*L/e.q));return u.map(x=>x*L/(g||1));}
 function planeOf(sc,ps,L='n'){
   const [a,b,c]=ps.map(p=>p.real),u=sub3(b,a),v=sub3(c,a),n0=cr3(u,v);if(ln3(n0)<1e-6)return null;
   const n=nice(n0),D=-dot3(n,a),nm=ps.map(p=>F(p.name)).join('');
@@ -169,7 +169,7 @@ const GEO={
     const [M,P1,P2,P3]=p.map(sc.name),pl=planeOf(sc,[P1,P2,P3]);if(!pl)return null;
     const num=dot3(pl.n,M.real)+pl.D,d=Math.abs(num)/ln3(pl.n);if(d<1e-6||!niceOk(d))return null;
     return {flat:pl.n.filter(x=>Math.abs(x)>1e-9).length===1,q:`${R.title}. ${sc.desc()?sc.desc()+'. ':''}Найдите расстояние от точки ${F(M.name)} до плоскости ${pl.nm}.`,value:d,ask:'расстояние',
-      sol:[R.axes,sc.coords(),...pl.text,`Подставим ${F(M.name)}${vec(M.real)} в левую часть уравнения: получится ${ex(num)}.`,`d = |${ex(num)}| / |n| = ${ex(Math.abs(num))} / √(${pl.n.map(x=>x<0||ex(x).includes('√')?`(${ex(x)})²`:ex(x)+'²').join(' + ')}) = ${ex(Math.abs(num))} : ${ex(ln3(pl.n))} = ${ex(d)}.`],
+      sol:[R.axes,sc.coords(),...pl.text,`Подставим ${F(M.name)}${vec(M.real)} в левую часть уравнения: получится ${ex(num)}.`,`d = |${ex(num)}| : |n| = ${ex(Math.abs(num))} : √(${pl.n.map(x=>x<0||ex(x).includes('√')?`(${ex(x)})²`:ex(x)+'²').join(' + ')}) = ${ex(Math.abs(num))} : ${ex(ln3(pl.n))} = ${ex(d)}.`],
       draw:drawOf(sc,[],[[P1,P2,P3]])};
   },
   dPL(R,sc,rnd){

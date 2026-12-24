@@ -114,9 +114,9 @@ const WELCOME=(()=>{
     <g class="wc-lab">${Object.entries(CUBE).map(([k,[x,y]])=>`<text x="${x+(x<100?-14:10)}" y="${y+(y>150?18:-6)}">${k[0]}${k[1]?'<tspan dy="4" font-size="10">1</tspan>':''}</text>`).join('')}</g></svg>`;
   const lerp2=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
   const CH=[
-    {k:'Курс',h:'Курс с нуля до ЕГЭ',t:'14 тем и 130 коротких уроков по 3–5 минут. Каждая тема — своя фигура: пройденное закрашивается сечением',
+    {k:'Курс',h:'Курс с нуля до ЕГЭ',t:'19 тем и 170 коротких уроков по 3–5 минут. Каждая тема — своя фигура: пройденное закрашивается сечением',
      build(v){const L=typeof LEVELS!=='undefined'?LEVELS:[];
-       v.innerHTML=`<div class="wc-course">${[0,1,2,3,4].map(k=>`<div class="wc-row"><span class="wc-fig" data-k="${k}"></span><span class="wc-tt"><b>Тема ${k+1}</b>${(L[k]||{}).title||''}</span><i class="wc-bar"><i></i></i></div>`).join('')}<p class="wc-more">и ещё 8 тем — до задания 14</p></div>`;
+       v.innerHTML=`<div class="wc-course">${[0,1,2,3,4].map(k=>`<div class="wc-row"><span class="wc-fig" data-k="${k}"></span><span class="wc-tt"><b>Тема ${k+1}</b>${(L[k]||{}).title||''}</span><i class="wc-bar"><i></i></i></div>`).join('')}<p class="wc-more">и ещё 14 тем — до задания 14</p></div>`;
        const figs=[...v.querySelectorAll('.wc-fig')],bars=[...v.querySelectorAll('.wc-bar i')],last=[];
        return a=>figs.forEach((f,k)=>{const t=Math.round(clamp(a*5.4-k,0,1)*25)/25;if(last[k]!==t){last[k]=t;f.innerHTML=svgOf(solidOf(k),t,52);bars[k].style.width=(t*100)+'%';f.parentNode.classList.toggle('wc-done',t>=1);}});}},
     {k:'Урок',h:'Строишь сам, а сайт подсказывает',t:'Нажимаешь на точки — проводишь прямые. Застрял — подсказка ровно про твой шаг, а не готовый ответ',
