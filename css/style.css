@@ -2505,3 +2505,10 @@ body:has(#settings:not([hidden])) .stats-ban{display:none}
 .num-key[hidden]{display:none}
 /* низкий экран (открыты панели браузера): рисунок меньше, чтобы условие было видно */
 @media (max-height:760px) and (max-width:760px){.slide-task .slide-pic svg{max-height:25vh}.slide-task .slide-inner{padding-top:12px;gap:8px}.slide-task .slide-title{display:none}}
+
+/* разбор, три кнопки в ряд на узком телефоне: главная кнопка шире соседних — «Решить самому» обрезалась (сюда ведут адреса задач из роликов) */
+@media (max-width:600px){
+  .goalbar.walking .goal-actions>#btn-wnext{flex:1.5 1 0!important;padding-left:8px!important;padding-right:8px!important}
+  .goalbar.walking .goal-actions>#btn-wprev:not([hidden]){flex:.8 1 0!important}
+}
+@media (max-width:400px){.goalbar.walking #btn-wprev:not([hidden])~#btn-wnext svg{display:none}}

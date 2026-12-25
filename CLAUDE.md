@@ -27,6 +27,7 @@
 - `js/install.js` — плашка «поставить как приложение» на главной и кнопка в настройках: Android/Chrome — окно установки браузера, iPhone — шаги (кнопки для сайтов у Apple нет).
 - `tests/` — `node tests/lessons.test.js`, `node tests/calc.test.js` (каждую задачу учебника пересчитывает координатами или численно; новому виду нужна своя проверка в `CHECK`), `node tests/parse.test.js`, `node tests/homework.test.js`, `node tests/sync.test.js`, `node tests/constructions.test.js` (верные построения разными способами не считаются ошибкой, оценка хода — `judgeBuild` в core.js), `node tests/solver.test.js` (большой прогон решателя: `node tests/solver.stress.js 1000`); стенд фото `tests/ocr-bench` (см. его README).
 - Страницы для поиска: `/<адрес>/index.html` (82 шт., `sechenie-kuba-cherez-tri-tochki/` и т. п.), `sitemap.xml`, `robots.txt` — собирает `node tools/seo/build.js` (задачи и шаги — решатель, тексты — `tools/seo/content.js`, адрес сайта — `BASE` в `tools/seo/config.js`), проверка `node tools/seo/check.js`. Руками страницы не править. Свой вид и скрипты — `seo/` (без style.css). Вход в тренажёр: `#task=` (разбор задачи), `#solve-text=` (условие в «Разбор»), `#practice`.
+- `/<номер>/` (`/23/`, `/29/`…) — короткие адреса задач из роликов: открывают ту же фигуру в «Разборе» (`#task=`) с меткой `utm_campaign=rolik-N`. Собирает `node tools/video/zadachi.js` (список и проверка решателем — там же), руками не править.
 - `design/` — макеты, в git не идут.
 
 ## Правила
