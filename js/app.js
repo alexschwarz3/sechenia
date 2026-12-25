@@ -3475,8 +3475,8 @@ function dailyStep(){
     if(g&&!g.options&&g.pic&&!g.draw){const y={...x,made:g};store.set('sech-daily-flat',JSON.stringify({key,x:y}));return y;}}
   return PRACTICE.pick(PRACTICE.levels(tr));
 }
-function startDrill(L,daily){
-  const x=daily?dailyStep():PRACTICE.pick(L);L=L||[x.level];
+function startDrill(L,daily,kind){
+  const x=daily?dailyStep():kind&&PRACTICE.kinds(L[0]).find(s=>[].concat(s.calc)[0]==='pc_'+kind)||PRACTICE.pick(L);L=L||[x.level];
   const base=LESSONS.find(l=>l.solid==='cube');
   const def={title:daily?'Задача дня':L.length>1?curTrack().title:LEVELS[L[0]].title,level:x.level,solid:'cube',given:base.given,hideGivens:true,noTrig:x.noTrig,steps:[x]};
   beginRun({i:-1,def,step:0,finished:false,results:[],secDone:false,drill:{L,n:1,daily:!!daily}},def.given,daily?'#daily':'#tasks');
@@ -3526,6 +3526,8 @@ function route(){
   if(m&&LESSONS[+m[1]-1]){if(!lesson||lesson.i!==+m[1]-1)startLesson(+m[1]-1);return;}
   if(h==='#test'){if(!lesson||!lesson.placement)startPlacement();return;}
   if(h==='#review'){if(!lesson||!lesson.review)startReview();return;}
+  // #tasks=15 — сразу задачи этого задания ОГЭ, #tasks=15-15sin — первой задача этого вида (ссылки со страниц для поиска)
+  {const n=h.match(/^#tasks=(\d+)(?:-(\w+))?$/),t=n&&COURSES.track('oge'),k=t?t.L.find(k=>{const e=t.ex(k);return e&&e[0]===+n[1]&&PRACTICE.has(k);}):null;if(k!=null){store.set('sech-track','oge');startDrill([k],false,n[2]);return;}if(n){goTasks();return;}}
   if(h==='#tasks'){if(!lesson||!lesson.drill)goTasks();return;}
   if(h==='#daily'){if(!lesson||!lesson.drill)startDaily();return;}
   goPractice();

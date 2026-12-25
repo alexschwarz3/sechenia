@@ -6,7 +6,7 @@ const {FIG,LES,TAP,Q,TH,QQ,CALCN,N}=PL;
 const theme=(lv,lessons,quiz)=>PL.theme({course:'oge',grade:'ОГЭ',...lv},lessons,quiz);
 const R=(a,b,rnd)=>a+Math.floor(rnd()*(b-a+1)),pick=(a,rnd)=>a[Math.floor(rnd()*a.length)];
 const D=v=>String(Math.round(v*1000)/1000).replace('.',',').replace('-','−'),rad=d=>d*Math.PI/180;
-const BUILD={},ALL=[];
+const BUILD={},ALL=[];PL.OGE_BUILD=BUILD;// задачи с нужными числами — для страниц поиска (tools/seo/oge.js)
 const cut=t=>{const i=t.lastIndexOf('=');return i<0?'':t.slice(0,i).trimEnd()+' = ?';};
 function K(name,gen,build){
   BUILD[name]=(...a)=>{const r=build(...a);r.ans=D(r.value);r.hints=[...[].concat(r.h),cut(r.sol[r.sol.length-1])].filter(Boolean).slice(0,3);return r;};
