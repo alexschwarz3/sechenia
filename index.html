@@ -48,8 +48,8 @@
 <link rel="apple-touch-startup-image" href="icons/splash/dark-640x1136.png" media="(device-width: 320px) and (device-height: 568px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: dark)">
 <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
-<link rel="stylesheet" href="css/style.css?v=241">
-<link rel="stylesheet" href="css/home.css?v=241">
+<link rel="stylesheet" href="css/style.css?v=242">
+<link rel="stylesheet" href="css/home.css?v=242">
 </head>
 <body>
 <div class="onb" id="onb" hidden role="dialog" aria-modal="true" aria-labelledby="onb-title">
@@ -154,6 +154,7 @@
     <button class="streak-pill" id="streak-pill" aria-label="Серия дней"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21c-4 0-6.5-2.6-6.5-6 0-3.6 3-5.5 3.5-9 2 1.3 3 3 3 4.8 1-.6 1.6-1.6 1.8-2.8 2 1.6 4.7 4 4.7 7 0 3.4-2.5 6-6.5 6z"/></svg><b id="streak-n">0</b></button>
   </div>
 
+  <div class="track-seg" id="track-seg" role="group" aria-label="Класс или экзамен"></div>
   <div class="course-column">
   <div class="hc hc-main1">
   <div class="cont-card">
@@ -170,9 +171,8 @@
 
   </div>
   <div class="hc hc-main2">
-<div class="path-head">  <button class="textbtn course-back" id="course-back" type="button" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Главная</button><h2 class="sec-title"><span id="path-title">Твой путь</span><span id="path-count"></span></h2></div>
+<div class="path-head">  <h2 class="sec-title"><span id="path-title">Твой путь</span><span id="path-count"></span></h2></div>
       <div class="cont-bar" aria-hidden="true"><i id="cont-bar"></i></div>
-  <div class="course-cards" id="course-cards" hidden></div>
   <div class="topics" id="learn-list"></div>
   <button class="btn ghost more-btn" id="topics-all" hidden></button>
 
@@ -527,33 +527,33 @@
 
 <!-- аккаунт и синхронизация — до app.js: прогресс с сервера должен лечь в localStorage раньше, чем app.js его прочитает -->
 <!-- Яндекс Метрика — только после согласия (баннер внизу); до этого запросов к mc.yandex.ru нет -->
-<script src="js/metrika.js?v=241"></script>
-<script src="js/sync.js?v=241"></script>
-<script src="js/account.js?v=241"></script>
+<script src="js/metrika.js?v=242"></script>
+<script src="js/sync.js?v=242"></script>
+<script src="js/account.js?v=242"></script>
 <!-- полный доступ и бесплатная часть: замки включаются, только когда сервер включил оплату -->
-<script src="js/access.js?v=241"></script>
-<script src="js/lessons.js?v=241"></script>
-<script src="js/drills.js?v=241"></script>
-<script src="js/bank.js?v=241"></script>
-<script src="js/core.js?v=241"></script>
-<script src="js/calc.js?v=241"></script>
-<script src="js/justify.js?v=241"></script>
-<script src="js/look.js?v=241"></script>
-<script src="js/courses.js?v=241"></script>
-<script src="js/mathtext.js?v=241"></script>
-<script src="js/welcome3d.js?v=241"></script>
-<script src="js/welcome.js?v=241"></script>
-<script src="js/city.js?v=241"></script>
-<script src="js/parse.js?v=241"></script>
-<script src="js/homework.js?v=241"></script>
-<script src="js/ocr.js?v=241"></script>
-<script src="js/plan.js?v=241"></script>
-<script src="js/plan1.js?v=241"></script>
-<script src="js/plan2.js?v=241"></script>
-<script src="js/plan3.js?v=241"></script>
-<script src="js/app.js?v=241"></script>
-<script src="js/pwa.js?v=241"></script>
-<script src="js/install.js?v=241"></script>
+<script src="js/access.js?v=242"></script>
+<script src="js/lessons.js?v=242"></script>
+<script src="js/drills.js?v=242"></script>
+<script src="js/bank.js?v=242"></script>
+<script src="js/core.js?v=242"></script>
+<script src="js/calc.js?v=242"></script>
+<script src="js/justify.js?v=242"></script>
+<script src="js/look.js?v=242"></script>
+<script src="js/mathtext.js?v=242"></script>
+<script src="js/welcome3d.js?v=242"></script>
+<script src="js/welcome.js?v=242"></script>
+<script src="js/city.js?v=242"></script>
+<script src="js/parse.js?v=242"></script>
+<script src="js/homework.js?v=242"></script>
+<script src="js/ocr.js?v=242"></script>
+<script src="js/plan.js?v=242"></script>
+<script src="js/plan1.js?v=242"></script>
+<script src="js/plan2.js?v=242"></script>
+<script src="js/plan3.js?v=242"></script>
+<script src="js/courses.js?v=242"></script>
+<script src="js/app.js?v=242"></script>
+<script src="js/pwa.js?v=242"></script>
+<script src="js/install.js?v=242"></script>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 </body>
 </html>

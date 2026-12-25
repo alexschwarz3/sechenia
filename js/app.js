@@ -841,7 +841,7 @@ function calcHasSol(c){
 function renderLessonPanel(){
   const d=lesson.def,n=d.steps.length,x=curStep(),hideG=givensHidden();
   const kind=lesson.placement?'test':lesson.review?'review':d.exam?'exam':d.justifyRun?'justify':'lesson';
-  $('eyebrow-task').textContent=lesson.intro?'Попробуй сам':kind==='exam'?'Режим ЕГЭ':kind==='justify'?'Обоснование':kind==='test'?'Определяем уровень':kind==='review'?'Повторение с перерывами':`Тема ${COURSES.no(d.level)+1} · ${LEVELS[d.level].title}`;
+  $('eyebrow-task').textContent=lesson.intro?'Попробуй сам':kind==='exam'?'Режим ЕГЭ':kind==='justify'?'Обоснование':kind==='test'?'Определяем уровень':kind==='review'?'Повторение с перерывами':(([a,b])=>(a?a.split(',')[0]+' · ':'')+b)(COURSES.label(d.level,COURSES.trackOf(d.level,curTrack().id)));
   $('solid-title').textContent=kind==='lesson'?`Урок ${COURSES.lessonNo(lesson.i)+1}. ${d.title}`:d.title;
   $('givens').innerHTML=hideG?'':st.given.map(g=>`<span class="math"><b>${g.name}</b> ${esc(ratioText(g))}</span>`).join('');
   $('task-plane').hidden=hideG;$('task-plane').textContent='Построй сечение '+planePhrase(st.given)+'.';
@@ -945,7 +945,7 @@ function renderLessonPanel(){
   $('btn-step').hidden=kind==='test'||kind==='exam';$('btn-share').hidden=$('btn-guess').hidden=true;
   if($('btn-justify'))$('btn-justify').hidden=true;
   $('btn-next').hidden=!(lesson.finished&&kind==='lesson'&&!lesson.intro);
-  $('btn-next').textContent=lesson.i>=0&&COURSES.nextOf(lesson.i)>=0?'Продолжить':'К практике';$('btn-next').classList.toggle('go',!!lesson.finished);
+  $('btn-next').textContent=lesson.i>=0&&nextAfter(lesson.i)>=0?'Продолжить':'К практике';$('btn-next').classList.toggle('go',!!lesson.finished);
   $('done').hidden=!(lesson.finished&&(kind==='lesson'||kind==='review'));
   if(lesson.finished&&(kind==='lesson'||kind==='review')){$('done-title').textContent=kind==='review'?'Повторение закончено':'Урок пройден!';$('done-text').textContent=kind==='review'?'Темы вернутся по расписанию.':d.outro;}
   $('log').innerHTML=st.log.map(t=>`<li>${esc(t)}</li>`).join('');
@@ -1581,7 +1581,7 @@ $('btn-reset').onclick=()=>{closeMore();if(lesson)return lesson.placement?startP
 $('btn-answer').onclick=()=>{closeMore();if(hwNo('answer'))return;revealed=true;if(!solved){bankSolved();if(!lesson)redoAfter(false);if(hwRun)hwSolvedNow();}solved=true;expected=null;setFeedback('','');renderAll();};
 $('btn-next').onclick=()=>{
   if(hwRun&&!lesson){hwNextTask();if(document.activeElement)document.activeElement.blur();return;}
-  if(lesson){if(lesson.i<0)return goLearn();const n=COURSES.nextOf(lesson.i);if(n>=0)startLesson(n);else goCourse(lesson.i);}
+  if(lesson){if(lesson.i<0)return goLearn();const n=nextAfter(lesson.i);if(n>=0)startLesson(n);else goCourse(lesson.i);}
   else if(ownTask){ownTask=null;customSolid=null;location.hash='solve';}
   else if(redoRun&&dueRedo().length)startRedo();
   else newTask();
@@ -1589,7 +1589,6 @@ $('btn-next').onclick=()=>{
 };
 $('btn-exit').onclick=()=>{closeMore();if(hwRun&&!lesson){location.hash='hw='+hwRun.code;return;}goLearn();};
 $('btn-x').onclick=()=>{closeMore();if(lesson&&lesson.intro){const f=lesson.onDone;lesson=null;document.body.classList.remove('try-mode');f&&f();return;}if(lesson&&lesson.i>=0)return goCourse(lesson.i);goLearn();};
-$('course-back').onclick=goLearn;
 $('btn-cut').onclick=()=>{cutStart=performance.now();liftStart=MOTION?cutStart+CUT_END+1200:-1e9;draw();};
 $('btn-home').onclick=()=>{closeMore();goLearn();};
 $('btn-photo-q').onclick=()=>{closeMore();location.hash='solve';};
@@ -2045,17 +2044,17 @@ function finishQuiz(){
   setTimeout(()=>{if(!lesson||lesson.i!==i)return;showCard({stamp:passed?'Зачтено':'',count:`Тест: ${ok} из ${n}`,
     title:passed?'Тест сдан!':'Тест не сдан',
     paras:[passed?(ok===n?'Без единой ошибки.':`Для зачёта нужно ${need} из ${n}.`)+(weak.length?` Стоит повторить: ${weak.join(', ')}.`:''):`Для зачёта нужно ${need} из ${n}. Повтори ${weak.length>1?'темы':'тему'} ${weak.join(', ')} и попробуй снова — вопросы будут другие.`],
-    go:passed?(COURSES.nextOf(i)>=0?'Следующий урок':'К практике'):'Пройти заново',
-    onGo:()=>passed?(COURSES.nextOf(i)>=0?startLesson(COURSES.nextOf(i)):goPractice()):startLesson(i,false),
+    go:passed?(nextAfter(i)>=0?'Следующий урок':'К практике'):'Пройти заново',
+    onGo:()=>passed?(nextAfter(i)>=0?startLesson(nextAfter(i)):goPractice()):startLesson(i,false),
     alt:'К урокам',onAlt:()=>goCourse(i)});},600);
 }
 function startLesson(i,withIntro=true){
   if(typeof SECH_PAY!=='undefined'&&!SECH_PAY.lesson(i,!!(prog[i]&&prog[i].done)))return; // полный доступ (js/access.js)
   const base=LESSONS[i],def=base.quiz?{...base,steps:buildQuiz(base)}:{...base,steps:base.steps.slice()};
-  store.set('sech-course',COURSES.of(def.level));
+  store.set('sech-track',COURSES.trackOf(def.level,curTrack().id).id);
   beginRun({i,def,step:0,finished:false,secDone:false,results:[]},def.given,'#lesson-'+(i+1));
   if(withIntro)showCard({
-    count:(()=>{const ids=LESSONS.map((l,j)=>j).filter(j=>LESSONS[j].level===def.level);return `Тема ${COURSES.no(def.level)+1} · ${LEVELS[def.level].title} · урок ${ids.indexOf(i)+1} из ${ids.length}`;})(),title:def.title,paras:def.intro,
+    count:(()=>{const ids=LESSONS.map((l,j)=>j).filter(j=>LESSONS[j].level===def.level);const [a,b]=COURSES.label(def.level,COURSES.trackOf(def.level,curTrack().id));return `${a?a.split(',')[0]+' · ':''}${b} · урок ${ids.indexOf(i)+1} из ${ids.length}`;})(),title:def.title,paras:def.intro,
     go:def.quiz?'Начать тест':'Начать урок',alt:'К урокам',onAlt:()=>goCourse(i)
   });
 }
@@ -2103,7 +2102,7 @@ function handleChoice(k){
 }
 function showLessonEnd(){
   if(!lesson||!lesson.finished||lesson.i<0)return;
-  const li=lesson.i,ni=COURSES.nextOf(li),last=ni<0,lv=LESSONS[li].level,nextLv=last?null:LESSONS[ni].level;
+  const li=lesson.i,ni=nextAfter(li),last=ni<0,lv=LESSONS[li].level,nextLv=last?null:LESSONS[ni].level;
   const tids=LESSONS.map((l,i)=>i).filter(i=>LESSONS[i].level===lv),tdone=tids.filter(i=>prog[i]&&prog[i].done).length;
   showCard({
     stamp:'Зачтено',solid:COURSES.of(lv)==='stereo'?{key:SOLIDLOOK.themeSolid(COURSES.no(lv)),from:Math.max(0,tdone-1)/tids.length,to:tdone/tids.length}:null,icon:COURSES.of(lv)==='stereo'?'':COURSES.icon(lv,tdone/tids.length,96),
@@ -2138,18 +2137,24 @@ const lessonMinutes=l=>Math.max(3,Math.round(l.steps.reduce((m,x)=>m+(['theory',
 // the profile exam is in early June: the countdown is to June 1, said as «около»
 function examDays(){const n=new Date();let y=n.getFullYear();if(n>new Date(y,5,20))y++;return Math.ceil((new Date(y,5,1)-n)/DAY);}
 let goalOwnOpen=false,city=null;
-// раздел, которым ученик занимается сейчас: последний открытый; courseView — раскрытая страница раздела
-let courseView=null;
-const curCourse=()=>{const c=store.get('sech-course','');return COURSES.list().some(x=>x.id===c)?c:COURSES.list().some(x=>x.id==='stereo')?'stereo':COURSES.list()[0].id;};
-const nextIn=id=>{const d=new Set(lessonsDone()),a=COURSES.lessons(id).find(i=>!d.has(i));return a==null?-1:a;};
-const nextLessonLevel=()=>{const n=nextIn(curCourse());return n<0?-1:LESSONS[n].level;};
-function openCourse(id,level){
-  courseView=id;history.replaceState(null,'',COURSES.get(id).hash);showView('learn');
+// путь, который ученик выбрал на главной: класс, ОГЭ или ЕГЭ (COURSES.TRACKS). У тех, кто пришёл до путей, берём из прежнего раздела
+const curTrack=()=>{const t=COURSES.track(store.get('sech-track',''));if(t)return t;
+  const c=store.get('sech-course','');if(c==='oge')return COURSES.track('oge')||COURSES.TRACKS[0];
+  if(c==='plan'){const d=new Set(lessonsDone());return COURSES.TRACKS.find(t=>/^g[789]$/.test(t.id)&&COURSES.trackLessons(t).some(i=>!d.has(i)))||COURSES.TRACKS[0];}
+  return COURSES.track('g10')||COURSES.TRACKS[0];};
+const nextAfter=i=>COURSES.nextOf(i,curTrack().id);
+const nextIn=t=>{const d=new Set(lessonsDone()),a=COURSES.trackLessons(t).find(i=>!d.has(i));return a==null?-1:a;};
+const nextLessonLevel=()=>{const n=nextIn(curTrack());return n<0?-1:LESSONS[n].level;};
+function setTrack(id){store.set('sech-track',id);renderLearn();}
+// главная, прокрученная к списку тем; level — тема, которую раскрыть
+function openTrack(id,level){
+  if(id)store.set('sech-track',id);history.replaceState(null,'','#learn');showView('learn');
   const d=level==null?null:$('learn-list').querySelector(`[data-topic="${level}"]`);
-  if(d){d.querySelector('.topic-head').click();setTimeout(()=>d.scrollIntoView({block:'start'}),30);}else scrollTo(0,0);
+  if(d&&!d.open)d.querySelector('.topic-head').click();
+  setTimeout(()=>(d||$('path-title').closest('.path-head')).scrollIntoView({block:'start'}),30);
 }
-// из урока — к списку его раздела, с раскрытой темой
-function goCourse(i){if(!(i>=0)||COURSES.list().length<2)return goLearn();hwOff();$('lcard').hidden=true;lesson=null;walk=null;ownTask=null;openCourse(COURSES.of(LESSONS[i].level),LESSONS[i].level);}
+// из урока — к его теме в списке
+function goCourse(i){if(!(i>=0))return goLearn();hwOff();$('lcard').hidden=true;lesson=null;walk=null;ownTask=null;const k=LESSONS[i].level;openTrack(COURSES.trackOf(k,curTrack().id).id,k);}
 // главная: цель дня одной строкой — полная карточка раскрывается под ней
 function openGoal(show){const c=$('goal-card');c.hidden=!show;$('goal-line').setAttribute('aria-expanded',show);
   if(show)requestAnimationFrame(()=>$('goal-line').scrollIntoView({behavior:MOTION?'smooth':'auto',block:'start'}));}
@@ -2161,11 +2166,11 @@ $('succ-x').onclick=closeSucc;
 addEventListener('keydown',e=>{if(e.key==='Escape')closeSucc();});
 addEventListener('hashchange',closeSucc);
 function renderLearn(){
-  {const ex=store.get('sech-aim','')==='exam',c=$('exam-card');c.hidden=!ex;
+  {const ex=curTrack().id==='ege'||(store.get('sech-aim','')==='exam'&&curTrack().id==='g10'),c=$('exam-card');c.hidden=!ex;
    if(ex){const d=examDays();$('exam-days').textContent=d>0?`До ЕГЭ около ${d} ${daysWord(d)}`:'ЕГЭ уже идёт — удачи!';
     $('exam-go').onclick=()=>startExam();}}
-  const cid=courseView||curCourse(),cLes=COURSES.lessons(cid),cLev=COURSES.levels(cid),many=COURSES.list().length>1;
-  const allDone=lessonsDone(),done=allDone.filter(i=>COURSES.of(LESSONS[i].level)===cid),next=nextIn(cid),testDone=store.get('sech-test-done','')==='1';
+  const tr=curTrack(),cid=tr.id,cLes=COURSES.trackLessons(tr),cLev=tr.L;
+  const allDone=lessonsDone(),done=allDone.filter(i=>cLev.includes(LESSONS[i].level)),next=nextIn(tr),testDone=store.get('sech-test-done','')==='1';
   const total=cLes.length,pct=Math.round(100*done.length/total),mins=cLes.reduce((m,i)=>m+lessonMinutes(LESSONS[i]),0);
   const fresh=!done.length,hrs=String(Math.round(mins/60*2)/2).replace('.',',');
   // greeting, streak
@@ -2179,9 +2184,9 @@ function renderLearn(){
   const nl=next<0?null:LESSONS[next],lv=nl?LEVELS[nl.level]:null;
   // the city: one building per topic, the sky follows the device clock
   {const hp=$('hero-pic');
-   if(!city){city=CITY.mount(hp,{onTap:b=>{const k=COURSES.levels(curCourse())[b];if(k==null)return;
+   if(!city){city=CITY.mount(hp,{onTap:b=>{const k=curTrack().L[b];if(k==null)return;
      const ids=LESSONS.map((l,i)=>i).filter(i=>LESSONS[i].level===k),dn=ids.filter(i=>lessonsDone().includes(i)).length,cur=k===(nextLessonLevel());
-     showToast({ic:dn===ids.length?'check':'cube',t:`Тема ${b+1} · ${LEVELS[k].title}`,s:dn===ids.length?'Построено — тема пройдена':cur?`Строим: ${dn} из ${ids.length} уроков`:dn?`Начато: ${dn} из ${ids.length} уроков`:'Ещё не построено'});}});}
+     showToast({ic:dn===ids.length?'check':'cube',t:COURSES.label(k,curTrack()).filter(Boolean).join(' · '),s:dn===ids.length?'Построено — тема пройдена':cur?`Строим: ${dn} из ${ids.length} уроков`:dn?`Начато: ${dn} из ${ids.length} уроков`:'Ещё не построено'});}});}
    const built=cLev.map(k=>!!topicDone(k)),k=nl?nl.level:-1;
    const tids=k<0?[]:LESSONS.map((l,i)=>i).filter(i=>LESSONS[i].level===k),frac=tids.length?tids.filter(i=>done.includes(i)).length/tids.length:0;
    city.update({built,n:cLev.length,cur:k<0?-1:cLev.indexOf(k),curFrac:frac,goalMet:!!today().met});
@@ -2190,7 +2195,7 @@ function renderLearn(){
     if(line&&!pill){$('home-sub').insertAdjacentHTML('afterend','<span class="season-pill" id="season-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5v19M3.8 7.2l16.4 9.6M3.8 16.8l16.4-9.6"/><path d="M9.5 4l2.5 2 2.5-2M9.5 20l2.5-2 2.5 2"/></svg><span></span></span>');pill=$('season-pill');}
     if(pill){pill.hidden=!line;pill.lastChild.textContent=line;}}
    // a topic finished since the last visit: its building grows in front of the student
-   const nb=built.filter(Boolean).length,ck=cid==='stereo'?'sech-city-n':'sech-city-n-'+cid,seen=+store.get(ck,'0');
+   const nb=built.filter(Boolean).length,ck=cid==='g10'?'sech-city-n':'sech-city-n-'+cid,seen=+store.get(ck,nb);
    if(nb>seen){const last=built.lastIndexOf(true);setTimeout(()=>city.grow(last),450);}
    store.set(ck,nb);
    $('town-count').textContent='Мой город · '+nb+' из '+cLev.length;
@@ -2200,19 +2205,19 @@ function renderLearn(){
    hp.setAttribute('aria-label',`Город: построено ${nb} из ${cLev.length} зданий`);}
   if(fresh){
     $('cont-kicker').textContent=cLev.length+' тем';
-    $('cont-title').textContent=many?COURSES.get(cid).title:'Сечения многогранников';
+    $('cont-title').textContent=tr.title;
   }else if(nl){
     const ids=LESSONS.map((l,i)=>i).filter(i=>LESSONS[i].level===nl.level),k=ids.indexOf(next);
-    $('cont-kicker').textContent=`${lv.title}, урок ${k+1} из ${ids.length}`;
+    $('cont-kicker').textContent=`${COURSES.label(nl.level,tr)[1]}, урок ${k+1} из ${ids.length}`;
     $('cont-title').textContent=nl.title;
   }else{$('cont-kicker').textContent=`Все ${total} уроков пройдены`;$('cont-title').textContent='Курс пройден!';}
   $('path-count').textContent=done.length+' из '+total+' уроков';
-  $('lesson-note').textContent=nl?(fresh?'Урок 1. '+nl.title:many?COURSES.get(cid).title+' · тема '+(COURSES.no(nl.level)+1):nl.sub)+' · '+lessonMinutes(nl)+' мин':'Закрепи знания на задачах из практики';
+  $('lesson-note').textContent=nl?(fresh?'Урок 1. '+nl.title:tr.title+(COURSES.label(nl.level,tr)[0]?' · '+COURSES.label(nl.level,tr)[0].split(',')[0].toLowerCase():''))+' · '+lessonMinutes(nl)+' мин':'Закрепи знания на задачах из практики';
   $('open-studio').onclick=()=>{closeSucc();$('tile-sandbox').click();};
   $('cont-bar').style.width=pct+'%';
   $('learn-cta').textContent=fresh?'Начать урок':next<0?'К практике':'Продолжить урок';
   $('learn-cta').onclick=()=>next<0?goPractice():startLesson(next);
-  $('learn-test').hidden=!fresh||cid!=='stereo';
+  $('learn-test').hidden=!fresh||cid!=='g10';
   $('learn-test').textContent='Входной тест';
   $('learn-test').onclick=startPlacement;
   // quick entries
@@ -2287,18 +2292,15 @@ function renderLearn(){
   // topics as a path: illustration, what you will learn, progress, lessons
   const openTopic=next<0?-1:LESSONS[next].level;
   let html='';
-  const byGrade=cid!=='stereo'&&new Set(cLev.map(k=>LEVELS[k].grade)).size>1;let gr='';
-  cLev.forEach(k=>{const lv=LEVELS[k],kn=COURSES.no(k)+1;
-    if(byGrade&&lv.grade&&lv.grade!==gr){gr=lv.grade;html+=`<h3 class="topic-grade">${esc(/^\d+$/.test(gr)?gr+' класс':gr)}</h3>`;}
+  cLev.forEach(k=>{const lv=LEVELS[k],[kick,name]=COURSES.label(k,tr);
     const ids=LESSONS.map((l,i)=>i).filter(i=>LESSONS[i].level===k);
     const doneN=ids.filter(i=>done.includes(i)).length,state=doneN===ids.length?'is-done':k===openTopic?'is-current':'';
-    const near=courseView||k===(openTopic<0?cLev[0]:openTopic);
     // на компьютере место есть: текущая тема сразу раскрыта, на телефоне — свёрнута
     const wide=matchMedia('(min-width:1100px)').matches;
-    html+=`<details data-topic="${k}" class="topic ${state}${near?'':' more'}"${wide&&k===openTopic?' open':''}><summary class="topic-head">
-      <span class="topic-num topic-solid" title="Тема ${kn}">${COURSES.icon(k,doneN/ids.length,46)}</span>
-      <span class="topic-main"><span class="topic-kicker">Тема ${kn}${doneN&&doneN<ids.length?`, пройдено ${doneN} из ${ids.length}`:doneN?', пройдена':''}</span>
-        <span class="topic-title">${esc(lv.title)}</span><span class="topic-sub">${esc(lv.sub)}</span>
+    html+=`<details data-topic="${k}" class="topic ${state}"${wide&&k===openTopic?' open':''}><summary class="topic-head">
+      <span class="topic-num topic-solid" >${COURSES.icon(k,doneN/ids.length,46)}</span>
+      <span class="topic-main"><span class="topic-kicker">${[kick,doneN&&doneN<ids.length?`пройдено ${doneN} из ${ids.length}`:doneN?'готово':`${ids.length} ${ids.length%10===1&&ids.length%100!==11?'урок':ids.length%10>=2&&ids.length%10<=4&&(ids.length%100<10||ids.length%100>=20)?'урока':'уроков'}`].filter(Boolean).join(', ')}</span>
+        <span class="topic-title">${esc(name)}</span><span class="topic-sub">${esc(lv.sub.replace(/^\d+ класс: ./,m=>m.slice(-1).toUpperCase()))}</span>
         <span class="topic-bar"><i style="width:${Math.round(100*doneN/ids.length)}%"></i></span></span>
       <span class="topic-chev" aria-hidden="true"></span></summary>
       <div class="topic-body"><details class="topic-learn"><summary>Чему научишься</summary><ul>${lv.learn.map(t=>`<li>${esc(t)}</li>`).join('')}</ul></details>
@@ -2319,16 +2321,10 @@ function renderLearn(){
     if(typeof SECH_PAY!=='undefined')SECH_PAY.decorate(ol,i=>!!(prog[i]&&prog[i].done));};
   $('learn-list').innerHTML=html;
   $('learn-list').querySelectorAll('.topic').forEach(d=>{if(d.open)fillTopic(d);d.querySelector('.topic-head').addEventListener('click',()=>fillTopic(d));d.addEventListener('toggle',()=>{if(d.open)fillTopic(d);});});
-  {const n=$('learn-list').querySelectorAll('.topic.more').length,b=$('topics-all'),all=$('learn-list').classList.contains('all');
-   b.hidden=!n;b.textContent=all?'Свернуть':`Все темы · ${cLev.length}`;if(b.parentNode!==document.querySelector('.path-head'))document.querySelector('.path-head').append(b);b.onclick=()=>{$('learn-list').classList.toggle('all');renderLearn();};}
-  // разделы: на главной — карточки, внутри раздела — список тем
-  const page=many&&!!courseView,home=many&&!courseView,box2=$('course-cards');
-  $('view-learn').classList.toggle('course-page',page);$('course-back').hidden=!page;
-  $('learn-list').hidden=home;box2.hidden=!home;$('cont-bar').parentNode.hidden=home;if(home)$('topics-all').hidden=true;
-  $('path-title').textContent=page?COURSES.get(cid).title:home?'Разделы':'Твой путь';$('path-count').hidden=home;
-  if(home){box2.innerHTML=COURSES.list().map(c=>{const L=COURSES.lessons(c.id),n=L.filter(i=>allDone.includes(i)).length,t=COURSES.levels(c.id).length;
-      return `<button class="course-card" type="button" data-course="${c.id}"><span class="cc-art">${COURSES.art(c)}</span><span class="cc-main"><b>${esc(c.title)}</b><span>${esc(c.sub)}</span><i class="cc-bar"><i style="width:${n?Math.max(3,Math.round(100*n/L.length)):0}%"></i></i><small>${t} ${t%10===1&&t%100!==11?'тема':t%10>=2&&t%10<=4&&(t%100<10||t%100>=20)?'темы':'тем'} · ${n?`пройдено ${n} из ${L.length}`:L.length+' '+(L.length%10===1&&L.length%100!==11?'урок':L.length%10>=2&&L.length%10<=4&&(L.length%100<10||L.length%100>=20)?'урока':'уроков')}</small></span></button>`;}).join('');
-    box2.querySelectorAll('[data-course]').forEach(b=>b.onclick=()=>openCourse(b.dataset.course));}
+  $('topics-all').hidden=true;$('path-title').textContent=tr.list;
+  // что учим: класс или экзамен — один переключатель, список под ним меняется сразу
+  $('track-seg').innerHTML=COURSES.TRACKS.map(t=>`<button type="button" data-track="${t.id}" aria-pressed="${t.id===cid}" aria-label="${esc(t.title)}">${t.tab}</button>`).join('');
+  $('track-seg').querySelectorAll('[data-track]').forEach(b=>b.onclick=()=>{setTrack(b.dataset.track);$('track-seg').querySelector('[aria-pressed="true"]').focus({preventScroll:true});});
 }
 
 // ---------- «Разбор»: своя задача, решение по шагам ----------
@@ -3397,7 +3393,7 @@ function showView(v){
   window.scrollTo(0,0);
   if(v==='train')requestAnimationFrame(draw);
 }
-function goLearn(){courseView=null;hwOff();$('lcard').hidden=true;lesson=null;walk=null;ownTask=null;history.replaceState(null,'','#learn');showView('learn');}
+function goLearn(){hwOff();$('lcard').hidden=true;lesson=null;walk=null;ownTask=null;history.replaceState(null,'','#learn');showView('learn');}
 function startDaily(){
   redoOn=null;redoRun=false;hwOff();
   $('lcard').hidden=true;lesson=null;walk=null;ownTask=null;customSolid=null;presetKey='';
@@ -3415,39 +3411,30 @@ const OI={
   some:'<path d="M4 20l6-14 4 9 2-4 4 9z"/>',
   sure:'<path d="M5 12l4 4 10-10"/>'
 };
-const ONB_COURSE={key:'sech-course',title:'Что будем учить?',sub:'Остальное всегда можно открыть на главной.',opts:[['plan','school','Планиметрия','7–9 класс: углы, треугольники, окружность'],['stereo','solid','Стереометрия','10–11 класс: фигуры в объёме, сечения'],['oge','exam','Готовлюсь к ОГЭ','9 класс, задания по геометрии']]};
-const ONB3=[
-  {key:'sech-aim',title:'Для чего тебе сечения?',sub:'Подберём задачи под твою цель.',opts:[['exam','exam','Готовлюсь к ЕГЭ','Профиль, задача по стереометрии'],['school','school','Проходим в школе','10–11 класс, контрольные'],['fun','fun','Просто интересно','Разобраться для себя']]},
-  {key:'sech-self',title:'Сечения уже строил?',sub:'От этого зависит, с чего начнём.',opts:[['new','new','Ни разу','Начнём с самого начала'],['some','some','Немного умею','Короткий тест покажет, что уже умеешь'],['sure','sure','Строю уверенно','Тест — и сразу к своему уровню']]},
-  {key:'sech-goal',title:'Сколько задач в день?',sub:'Цель дня можно поменять на главной.',opts:[['1','1','Спокойно','1 задача — 5 минут'],['3','3','Обычно','3 задачи — 15 минут'],['5','5','Серьёзно','5 задач — 25 минут']]}
-];
+// один вопрос: что учим. Цель дня и входной тест — на главной
+const ONB_TRACK={key:'sech-track',title:'Что учим?',sub:'Потом можно поменять на главной.',opts:COURSES.TRACKS.map(t=>[t.id,t.tab,/^g/.test(t.id)?t.title:'Готовлюсь к '+t.tab,t.sub])};
 let onbI=0;const onbAns={};
-// про сечения спрашиваем только тех, кто выбрал стереометрию
-let ONB=ONB3;const onbList=()=>COURSES.list().length<2?ONB3:onbAns['sech-course']&&onbAns['sech-course']!=='stereo'?[ONB_COURSE,ONB3[2]]:[ONB_COURSE,...ONB3];
+const ONB=[ONB_TRACK];
 function showOnb(i){
-  ONB=onbList();onbI=i;const q=ONB[i];$('onb').hidden=false;
+  onbI=i;const q=ONB[i];$('onb').hidden=false;
   $('onb-fill').style.width=`${(i+1)/ONB.length*100}%`;
-  $('onb-count').textContent=`Вопрос ${i+1} из ${ONB.length}`;
+  $('onb-count').textContent=ONB.length>1?`Вопрос ${i+1} из ${ONB.length}`:'';$('onb-count').hidden=ONB.length<2;$('onb-fill').parentNode.style.visibility=ONB.length<2?'hidden':'';
   $('onb-title').textContent=q.title;$('onb-sub').textContent=q.sub;
   $('onb-back').style.visibility=i?'visible':'hidden';
-  $('onb-opts').innerHTML=q.opts.map(([v,ic,t,s])=>`<button class="onb-opt" data-v="${v}" aria-pressed="${onbAns[q.key]===v}"><span class="onb-ic">${/^\d$/.test(ic)?`<b>${ic}</b>`:`<svg viewBox="0 0 24 24">${OI[ic]}</svg>`}</span><span><b>${esc(t)}</b><small>${esc(s)}</small></span></button>`).join('');
+  $('onb-opts').innerHTML=q.opts.map(([v,ic,t,s])=>`<button class="onb-opt" data-v="${v}" aria-pressed="${onbAns[q.key]===v}"><span class="onb-ic">${!OI[ic]?`<b${ic.length>2?' class="onb-w"':''}>${ic}</b>`:`<svg viewBox="0 0 24 24">${OI[ic]}</svg>`}</span><span><b>${esc(t)}</b><small>${esc(s)}</small></span></button>`).join('');
   $('onb-opts').querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{onbAns[q.key]=b.dataset.v;
-    $('onb-opts').querySelectorAll('[data-v]').forEach(x=>x.setAttribute('aria-pressed',x===b));$('onb-go').disabled=false;if(q===ONB_COURSE){ONB=onbList();$('onb-count').textContent=`Вопрос 1 из ${ONB.length}`;$('onb-fill').style.width=`${100/ONB.length}%`;}});
+    $('onb-opts').querySelectorAll('[data-v]').forEach(x=>x.setAttribute('aria-pressed',x===b));$('onb-go').disabled=false;});
   $('onb-go').disabled=!onbAns[q.key];
   const last=i===ONB.length-1;
-  $('onb-go').textContent=!last?'Дальше':ONB.includes(ONB3[1])&&onbAns['sech-self']&&onbAns['sech-self']!=='new'?'Пройти входной тест':'Начать первый урок';
+  $('onb-go').textContent=!last?'Дальше':'Начать первый урок';
   const c=$('onb').querySelector('.onb-in');c.classList.remove('in');void c.offsetWidth;c.classList.add('in');
 }
 function closeOnb(go){
   $('onb').hidden=true;store.set('sech-onb','1');store.set('sech-tour-done','1');
   for(const k in onbAns)store.set(k,onbAns[k]);
-  if(onbAns['sech-goal'])goal=+onbAns['sech-goal'];
-  // practice starts at the difficulty the student named
-  const lv={new:0,some:1,sure:2}[onbAns['sech-self']];if(lv!=null){level=lv;store.set('sech-level',lv);stage=[1,3,4][lv];store.set('sech-stage',stage);}
+  if(onbAns['sech-track'])store.set('sech-aim',onbAns['sech-track']==='ege'?'exam':'school');
   renderLearn();
-  // «немного умею» and «уверенно» both take the entrance test: it skips the topics already known
-  const oc=onbAns['sech-course'],st0=!oc||oc==='stereo';
-  if(go)location.hash=st0&&onbAns['sech-self']&&onbAns['sech-self']!=='new'?'test':'lesson-'+(COURSES.lessons(oc||'stereo')[0]+1);
+  if(go){const n=nextIn(curTrack());location.hash='lesson-'+((n<0?COURSES.trackLessons(curTrack())[0]:n)+1);}
 }
 $('onb-go').onclick=()=>onbI<ONB.length-1?showOnb(onbI+1):closeOnb(true);
 $('onb-back').onclick=()=>onbI&&showOnb(onbI-1);
@@ -3469,8 +3456,9 @@ function route(){
   if(h==='#solve'){goSolve();return;}
   if(h==='#solve-try'){if(ownTask){showView('train');renderAll();}else goSolve();return;}
   if(h==='#solve-run'){if(walk){showView('train');renderAll();}else goSolve();return;}
-  if(h==='#learn'){courseView=null;lesson=null;showView('learn');return;}
-  {const c=COURSES.list().find(c=>c.hash===h);if(c){lesson=null;openCourse(c.id);return;}}
+  if(h==='#learn'){lesson=null;showView('learn');return;}
+  // адрес пути (#8-klass, #oge…); прежние адреса разделов (#planimetria, #stereometria) ведут в классы — на них есть ссылки
+  {const id={'#planimetria':/^g[789]$/.test(curTrack().id)?curTrack().id:'g7','#stereometria':'g10'}[h],c=id?COURSES.track(id):COURSES.TRACKS.find(t=>t.hash===h);if(c){lesson=null;openTrack(c.id);return;}}
   if(h==='#sandbox'){if(sbx){showView('train');draw();}else startSandbox();return;}
   if(m&&LESSONS[+m[1]-1]){if(!lesson||lesson.i!==+m[1]-1)startLesson(+m[1]-1);return;}
   if(h==='#test'){if(!lesson||!lesson.placement)startPlacement();return;}

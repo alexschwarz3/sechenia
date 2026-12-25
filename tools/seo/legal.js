@@ -17,7 +17,7 @@ module.exports=function legal(CFG,esc){
   {
     const slug='tarify',title='Тарифы — Сечения',desc=`Что в тренажёре «Сечения» бесплатно и что входит в полный доступ: месяц за ${LP?LP.month:P.month} ₽ или до экзамена за ${LP?LP.exam:P.exam} ₽${LP?' — цена запуска до '+LP.text:''}. Разовая оплата картой или СБП, без автосписаний.`;
     const rows=[
-      ['Первые 3 темы курса: «Чертёж и фигуры», «Аксиомы и прямые», «Как устроено сечение»',OK,OK],
+      ['Первая тема каждого класса и экзамена, а в 7 классе, стереометрии и ОГЭ — первые три',OK,OK],
       ['Разбор задачи по тексту условия',OK,OK],
       ['Песочница',OK,OK],
       ['Задания от учителя',OK,OK],
@@ -32,7 +32,7 @@ module.exports=function legal(CFG,esc){
     pages.push({slug,title,desc,h1:'Тарифы',ld:ld('Тарифы',desc,slug),body:`
 <p class="lead">Начать можно бесплатно и без регистрации. Полный доступ открывает весь курс и снимает дневные лимиты.</p>
 <div class="plans">
-<section class="plan"><h2>Бесплатно</h2><p class="price">0&nbsp;₽</p><p class="note">Первые 3 темы, 5 задач и 1 фото в день</p><a class="btn ghost" href="../">Начать</a></section>
+<section class="plan"><h2>Бесплатно</h2><p class="price">0&nbsp;₽</p><p class="note">Начало каждого класса, ОГЭ и ЕГЭ, 5 задач и 1 фото в день</p><a class="btn ghost" href="../">Начать</a></section>
 <section class="plan"><h2>Месяц</h2>${price('month')}<p class="note">Полный доступ на 30 дней с момента оплаты. Платёж один раз — сам не продлевается.</p><span class="plan-buy" data-plan="month"><button class="btn" type="button" disabled aria-disabled="true">Оплата скоро</button></span></section>
 <section class="plan has-tag"><span class="tag">Выгоднее</span><h2>До экзамена</h2>${price('exam')}<p class="note">Полный доступ до 30 июня ${CFG.EXAM_YEAR} года — до конца экзаменов этого учебного года. Платёж один раз.</p><span class="plan-buy" data-plan="exam"><button class="btn" type="button" disabled aria-disabled="true">Оплата скоро</button></span></section>
 </div>

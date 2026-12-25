@@ -50,20 +50,20 @@ const SECH_PAY = (() => {
   }
 
   // ---------- проверки для app.js ----------
-  // бесплатны первые три темы каждого раздела
-  const topicNo = (k) => (typeof COURSES !== 'undefined' ? COURSES.no(k) : k);
+  // бесплатны первые три темы планиметрии, стереометрии и ОГЭ и первая тема каждого класса и экзамена (COURSES.free)
+  const isFree = (k) => (typeof COURSES !== 'undefined' ? COURSES.free(k) : k < FREE_TOPICS);
   const free = () => !enabled() || full();
   function lesson(i, done) {
     if (free() || done) return true; // пройденные уроки открыты всегда
     const l = typeof LESSONS !== 'undefined' && LESSONS[i];
-    if (!l || topicNo(l.level) < FREE_TOPICS) return true;
-    paywall('topic', { topic: topicNo(l.level) + 1, title: (typeof LEVELS !== 'undefined' && LEVELS[l.level] || {}).title });
+    if (!l || isFree(l.level)) return true;
+    paywall('topic', { title: (typeof LEVELS !== 'undefined' && LEVELS[l.level] || {}).title });
     return false;
   }
   function task() { if (free() || spend('task')) return true; paywall('task'); return false; }
   function photo() { if (free() || spend('photo')) return true; paywall('photo'); return false; }
   function feature(k) { if (free()) return true; paywall(k); return false; }
-  const locked = (i, done) => enabled() && !full() && !done && typeof LESSONS !== 'undefined' && LESSONS[i] && topicNo(LESSONS[i].level) >= FREE_TOPICS;
+  const locked = (i, done) => enabled() && !full() && !done && typeof LESSONS !== 'undefined' && LESSONS[i] && !isFree(LESSONS[i].level);
   const LOCK = '<svg class="ic pay-lock" viewBox="0 0 24 24" aria-hidden="true"><rect x="5.5" y="10.5" width="13" height="9.5" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg>';
   // замки на уроках закрытых тем (список на главной)
   function decorate(list, isDone) {
@@ -78,7 +78,7 @@ const SECH_PAY = (() => {
 
   // ---------- экран «Открыть полный доступ» ----------
   const WHY = {
-    topic: (o) => [`Тема ${o.topic} — в полном доступе`, `Бесплатно открыты первые три темы раздела. «${o.title || 'Эта тема'}» и все остальные откроются с полным доступом.`],
+    topic: (o) => ['Эта тема — в полном доступе', `Бесплатно открыта первая тема каждого класса и экзамена. «${o.title || 'Эта тема'}» и все остальные откроются с полным доступом.`],
     task: () => ['5 задач на сегодня решены', 'Бесплатно — 5 задач в день. Завтра будут новые, а с полным доступом — без лимита.'],
     photo: () => ['Разбор по фото — 1 в день', 'Сегодняшний бесплатный разбор уже был. Завтра — снова, а с полным доступом — без лимита. Условие можно вписать текстом — это всегда бесплатно.'],
     exam: () => ['Режим ЕГЭ — в полном доступе', 'Задание 14 на время, с баллами за пункты а и б.'],
@@ -198,7 +198,7 @@ const SECH_PAY = (() => {
     el.hidden = false;
     el.innerHTML = full()
       ? `<div class="pay-slot"><span><b>Полный доступ до ${esc(untilText())}</b><small>Без автосписаний. Продлить можно в любой момент — дни сложатся.</small></span><button class="btn" type="button" data-buy>Продлить</button></div>`
-      : `<div class="pay-slot"><span><b>Бесплатный тариф</b><small>Первые 3 темы, 5 задач и 1 фото в день.</small></span><button class="btn primary" type="button" data-buy>Полный доступ</button></div>`;
+      : `<div class="pay-slot"><span><b>Бесплатный тариф</b><small>Начало каждого класса, ОГЭ и ЕГЭ, 5 задач и 1 фото в день.</small></span><button class="btn primary" type="button" data-buy>Полный доступ</button></div>`;
     el.querySelector('[data-buy]').onclick = () => { const s = $('settings'); if (s && !s.hidden) { const c = $('set-close'); if (c) c.click(); } paywall('buy'); };
   }
   // карточка «Полный доступ» на главной (index.html, #plus-card) — не нужна тому, у кого он уже есть

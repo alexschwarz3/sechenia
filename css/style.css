@@ -2475,33 +2475,27 @@ body:has(#settings:not([hidden])) .stats-ban{display:none}
 .slide-pic path[data-line][stroke="none"].tap-bad{fill:rgba(214,51,108,.4);stroke:none}
 .slide-pic path[data-tap][stroke="transparent"]{stroke:transparent!important}
 
-/* ---------- разделы: карточки на главной и страница раздела ---------- */
-.course-cards{display:grid;gap:12px}
-.course-cards[hidden],#learn-list[hidden]{display:none!important}
-.course-card{display:grid;grid-template-columns:72px minmax(0,1fr);gap:16px;align-items:center;width:100%;padding:18px;border:0;border-radius:22px;background:var(--panel);color:var(--ink);font:inherit;text-align:left;cursor:pointer;transition:transform .15s}
-.course-card:active{transform:scale(.985)}
-.course-card:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.cc-art svg{display:block;width:72px;height:72px}
-.cc-main{display:flex;flex-direction:column;gap:4px;min-width:0}
-.cc-main b{font-size:20px;line-height:1.2;letter-spacing:-.01em}
-.cc-main span{color:var(--muted);font-size:14.5px;line-height:1.35}
-.cc-main small{color:var(--muted);font-size:13.5px}
-.cc-bar{display:block;height:6px;border-radius:3px;background:var(--chip);overflow:hidden;margin:6px 0 2px}
-.cc-bar i{display:block;height:100%;border-radius:3px;background:var(--section)}
-.course-back{display:inline-flex;align-items:center;gap:4px;min-height:44px;padding:0;flex:1 0 100%;justify-content:flex-start}
-.course-back[hidden]{display:none}
-.path-head:has(#course-back:not([hidden])){flex-wrap:wrap}
-.course-page>.home-top,.course-page .hc-main1,.course-page .activity-column{display:none!important}
-.topic-grade{margin:16px 4px 2px;font:600 15px/1.3 var(--f-body);color:var(--muted)}
 .lcard-flat{display:flex;justify-content:center;margin:4px 0 10px}
 .lcard-flat[hidden]{display:none}
 #path-count[hidden]{display:none}
 .topic .topic-num.topic-solid{color:var(--ink)!important}
 #path-count[hidden]{display:none!important}
-@media (min-width:1100px){#view-learn.course-page:not([hidden]){grid-template-columns:minmax(0,1fr)!important;max-width:860px!important}#view-learn.course-page>*{grid-column:1!important}}
 .num-form{grid-template-columns:minmax(0,1fr) auto auto}
 .num-form:has(.num-key[hidden]) #num-in{grid-column:1/3}
 .num-key{width:48px;height:46px;border:0;border-radius:14px;background:var(--chip);color:var(--ink);font:600 19px var(--f-body);cursor:pointer}
 .num-key[hidden]{display:none}
 /* низкий экран (открыты панели браузера): рисунок меньше, чтобы условие было видно */
 @media (max-height:760px) and (max-width:760px){.slide-task .slide-pic svg{max-height:25vh}.slide-task .slide-inner{padding-top:12px;gap:8px}.slide-task .slide-title{display:none}}
+
+/* ---------- главная: что учим — класс или экзамен (COURSES.TRACKS) ---------- */
+.track-seg{display:grid;grid-template-columns:1fr 1fr 1fr 1.45fr 1.25fr 1.25fr;gap:2px;padding:4px;border-radius:16px;background:var(--panel)}
+.track-seg button{min-height:44px;padding:0 2px;border:0;border-radius:12px;background:transparent;color:var(--ink);font:600 16px/1 var(--f-body);letter-spacing:-.01em;cursor:pointer}
+.track-seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.track-seg button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#learn-list .topic[data-topic]{scroll-margin-top:76px}
+.path-head{scroll-margin-top:76px}
+.onb-w{font-size:13px!important;letter-spacing:-.03em}
+.track-seg{grid-column:1/-1}
+@media (min-width:1100px){.track-seg{max-width:560px;width:100%}}
+/* низкий телефон: шесть ответов и кнопка видны сразу */
+@media (max-height:700px) and (max-width:760px){.onb-opt small{display:none}.onb-opt{min-height:0!important;padding:8px 12px!important}.onb-opts{gap:8px!important}}
