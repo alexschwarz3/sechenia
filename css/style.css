@@ -2505,3 +2505,14 @@ body:has(#settings:not([hidden])) .stats-ban{display:none}
   .goalbar.walking .goal-actions>#btn-wprev:not([hidden]){flex:.8 1 0!important}
 }
 @media (max-width:400px){.goalbar.walking #btn-wprev:not([hidden])~#btn-wnext svg{display:none}}
+
+/* ---------- главная: под списком тем — отдельные блоки «Мой прогресс» и доступ с идеями: общий фон и линии внутри, а не такие же карточки, как темы ---------- */
+#view-learn .home-set{order:3;display:flex;flex-direction:column;gap:12px;min-width:0}
+#view-learn .home-more{order:4}
+.set-in{display:flex;flex-direction:column;border-radius:20px;background:var(--panel);overflow:hidden}
+#view-learn .set-in .goal-stack{gap:0!important}
+.set-in :is(.goal-line,.succ-line,.plus-card,.goal-card){border-radius:0!important;background:none!important}
+.set-in :is(.goal-line,.succ-line,.plus-card):focus-visible{outline-offset:-3px}
+.set-in .goal-stack+.succ-line,.set-in #plus-card+.idea-wrap,.set-in .goal-line+.goal-card{border-top:1px solid var(--rule)!important}
+.set-in .idea-mail{margin:0 14px 12px}
+@media (max-width:1099px){#view-learn .home-me{margin-top:26px}#view-learn .home-more{margin-top:8px}}

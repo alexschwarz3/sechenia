@@ -48,8 +48,8 @@
 <link rel="apple-touch-startup-image" href="icons/splash/dark-640x1136.png" media="(device-width: 320px) and (device-height: 568px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: dark)">
 <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
-<link rel="stylesheet" href="css/style.css?v=243">
-<link rel="stylesheet" href="css/home.css?v=243">
+<link rel="stylesheet" href="css/style.css?v=244">
+<link rel="stylesheet" href="css/home.css?v=244">
 </head>
 <body>
 <div class="onb" id="onb" hidden role="dialog" aria-modal="true" aria-labelledby="onb-title">
@@ -207,6 +207,7 @@
   <div class="cls-home" id="cls-home" hidden></div>
 
   </div>
+  <section class="home-set home-me" aria-labelledby="me-h"><h2 class="sec-title" id="me-h">Мой прогресс</h2><div class="set-in">
   <div class="hc goal-stack">
   <button class="goal-line" id="goal-line" type="button" aria-expanded="false" aria-controls="goal-card"><span class="gl-solid" id="gl-solid" aria-hidden="true"></span><span class="line-t"><b id="gl-title"></b><small id="gl-note"></small></span><span class="gl-week" id="gl-week" aria-hidden="true"></span><svg class="ic line-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
   <div class="goal-card" id="goal-card" hidden>
@@ -228,8 +229,11 @@
 
   </div>
   <button class="succ-line" id="succ-line" type="button" aria-haspopup="dialog"><span class="sl-ic" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="14" r="5.5"/><path d="M8.5 9.5L6 3.5h4l2 4 2-4h4l-2.5 6"/></svg></span><span class="line-t"><b>Мои успехи</b><small id="sl-note"></small></span><span class="sl-forms" id="sl-forms" aria-hidden="true"></span><svg class="ic line-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+  </div></section>
+  <section class="home-set home-more"><div class="set-in">
   <a class="plus-card" id="plus-card" href="tarify/"><span class="plus-ic" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 6.8-1.2"/><circle cx="12" cy="15.5" r="1.3"/></svg></span><span class="plus-t"><b>Полный доступ</b><small>Все 43 темы, задачи и фото без лимита, режим ЕГЭ · <span id="plus-from">от 149 ₽</span></small></span><svg class="ic plus-go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
   <div class="idea-wrap"><a class="plus-card idea-card" href="https://t.me/sechenia_vhod_bot?start=idea" target="_blank" rel="noopener" data-fb="idea"><span class="plus-ic" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2V16h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></svg></span><span class="plus-t"><b>Есть идея, как сделать сайт лучше?</b><small>Напиши нам — читаем каждое сообщение</small></span><svg class="ic plus-go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a><p class="idea-mail">или на почту <a href="mailto:sechenia.help@yandex.ru">sechenia.help@yandex.ru</a></p></div>
+  </div></section>
   </div>
 <div class="succ-screen" id="succ-screen" hidden role="dialog" aria-modal="true" aria-labelledby="succ-h">
  <div class="succ-in">
@@ -527,33 +531,33 @@
 
 <!-- аккаунт и синхронизация — до app.js: прогресс с сервера должен лечь в localStorage раньше, чем app.js его прочитает -->
 <!-- Яндекс Метрика — только после согласия (баннер внизу); до этого запросов к mc.yandex.ru нет -->
-<script src="js/metrika.js?v=243"></script>
-<script src="js/sync.js?v=243"></script>
-<script src="js/account.js?v=243"></script>
+<script src="js/metrika.js?v=244"></script>
+<script src="js/sync.js?v=244"></script>
+<script src="js/account.js?v=244"></script>
 <!-- полный доступ и бесплатная часть: замки включаются, только когда сервер включил оплату -->
-<script src="js/access.js?v=243"></script>
-<script src="js/lessons.js?v=243"></script>
-<script src="js/drills.js?v=243"></script>
-<script src="js/bank.js?v=243"></script>
-<script src="js/core.js?v=243"></script>
-<script src="js/calc.js?v=243"></script>
-<script src="js/justify.js?v=243"></script>
-<script src="js/look.js?v=243"></script>
-<script src="js/mathtext.js?v=243"></script>
-<script src="js/welcome3d.js?v=243"></script>
-<script src="js/welcome.js?v=243"></script>
-<script src="js/city.js?v=243"></script>
-<script src="js/parse.js?v=243"></script>
-<script src="js/homework.js?v=243"></script>
-<script src="js/ocr.js?v=243"></script>
-<script src="js/plan.js?v=243"></script>
-<script src="js/plan1.js?v=243"></script>
-<script src="js/plan2.js?v=243"></script>
-<script src="js/plan3.js?v=243"></script>
-<script src="js/courses.js?v=243"></script>
-<script src="js/app.js?v=243"></script>
-<script src="js/pwa.js?v=243"></script>
-<script src="js/install.js?v=243"></script>
+<script src="js/access.js?v=244"></script>
+<script src="js/lessons.js?v=244"></script>
+<script src="js/drills.js?v=244"></script>
+<script src="js/bank.js?v=244"></script>
+<script src="js/core.js?v=244"></script>
+<script src="js/calc.js?v=244"></script>
+<script src="js/justify.js?v=244"></script>
+<script src="js/look.js?v=244"></script>
+<script src="js/mathtext.js?v=244"></script>
+<script src="js/welcome3d.js?v=244"></script>
+<script src="js/welcome.js?v=244"></script>
+<script src="js/city.js?v=244"></script>
+<script src="js/parse.js?v=244"></script>
+<script src="js/homework.js?v=244"></script>
+<script src="js/ocr.js?v=244"></script>
+<script src="js/plan.js?v=244"></script>
+<script src="js/plan1.js?v=244"></script>
+<script src="js/plan2.js?v=244"></script>
+<script src="js/plan3.js?v=244"></script>
+<script src="js/courses.js?v=244"></script>
+<script src="js/app.js?v=244"></script>
+<script src="js/pwa.js?v=244"></script>
+<script src="js/install.js?v=244"></script>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 </body>
 </html>
