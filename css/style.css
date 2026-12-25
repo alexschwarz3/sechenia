@@ -2499,3 +2499,9 @@ body:has(#settings:not([hidden])) .stats-ban{display:none}
 @media (min-width:1100px){.track-seg{max-width:560px;width:100%}}
 /* низкий телефон: шесть ответов и кнопка видны сразу */
 @media (max-height:700px) and (max-width:760px){.onb-opt small{display:none}.onb-opt{min-height:0!important;padding:8px 12px!important}.onb-opts{gap:8px!important}}
+/* разбор, три кнопки в ряд на узком телефоне: главная кнопка шире соседних — «Решить самому» обрезалась (сюда ведут адреса задач из роликов) */
+@media (max-width:600px){
+  .goalbar.walking .goal-actions>#btn-wnext{flex:1.5 1 0!important;padding-left:8px!important;padding-right:8px!important}
+  .goalbar.walking .goal-actions>#btn-wprev:not([hidden]){flex:.8 1 0!important}
+}
+@media (max-width:400px){.goalbar.walking #btn-wprev:not([hidden])~#btn-wnext svg{display:none}}
