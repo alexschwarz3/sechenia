@@ -2516,3 +2516,17 @@ body:has(#settings:not([hidden])) .stats-ban{display:none}
 .set-in .goal-stack+.succ-line,.set-in #plus-card+.idea-wrap,.set-in .goal-line+.goal-card{border-top:1px solid var(--rule)!important}
 .set-in .idea-mail{margin:0 14px 12px}
 @media (max-width:1099px){#view-learn .home-me{margin-top:26px}#view-learn .home-more{margin-top:8px}}
+
+/* ---------- «Практика»: выбор темы ---------- */
+.tasks-view{display:flex;flex-direction:column;gap:14px;max-width:760px;margin:0 auto;padding:4px max(16px,env(safe-area-inset-right,0px)) 32px max(16px,env(safe-area-inset-left,0px));width:100%;box-sizing:border-box}
+.tasks-view[hidden]{display:none}
+.tasks-view .sec-title{margin:12px 0 0;font-size:22px}
+.tasks-view #tasks-mix{min-height:56px;font-size:17px;width:100%}
+.set-in .task-row+.task-row{border-top:1px solid var(--rule)!important}
+.task-row{min-height:68px}
+.task-ic{flex:none;width:40px;display:grid;place-items:center;color:var(--ink)}
+.task-ic .ic{width:32px;height:32px}
+.tasks-sub{margin:4px 0 0;color:var(--muted);font-size:15px}
+/* компьютер: поле ответа внутри листа — раньше «Проверить» обрезалась справа, а подпись наезжала на полосу сверху */
+@media (min-width:761px) and (min-height:500px){.sheet:has(.slide.slide-task:not([hidden]))>#goal-choices:has(.num-form):not([hidden]){width:auto!important;max-width:640px;margin:16px auto 0!important;padding:0 16px!important;box-sizing:border-box;align-self:stretch;left:auto!important;right:auto!important}.num-form{width:100%;box-sizing:border-box}}
+@media (min-width:761px){.tasks-view{padding-top:34px}}

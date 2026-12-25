@@ -50,6 +50,7 @@ const SYNC = (() => {
     'sech-test-done': { m: flag, reset: 1 },
     'sech-tour-done': { m: flag, reset: 1 },
     'sech-visited': { m: flag, reset: 1 },
+    'sech-drill': { m: perKey((a, b) => Math.max(a || 0, b || 0)), reset: 1 },
     'sech-daily-done': { m: maxStr, reset: 1 },
     'sech-own-done': { m: flag, reset: 1 },
     'sech-onb': { m: flag },

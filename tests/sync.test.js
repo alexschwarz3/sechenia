@@ -10,6 +10,7 @@ const A = snap({
   'sech-prog2': J({ 'Урок 1': { done: true, box: 2, due: 100 }, 'Урок 2': { done: true } }),
   'sech-days': J({ '2026-12-10': { n: 3, met: 1 }, '2026-12-11': { n: 1 } }),
   'sech-badges': J({ first: '2026-12-10' }),
+  'sech-drill': J({ 'Треугольник': 4, 'Подобие': 1 }),
   'sech-solved': '7', 'sech-test-done': '1', 'sech-goal': '3',
   'sech-album': J({ tri: { at: 5 } }),
   'sech-guess': J({ n: 4, ok: 2, keys: { tri: 1 } }),
@@ -21,6 +22,7 @@ const B = snap({
   'sech-prog2': J({ 'Урок 1': { done: true, box: 1, due: 50 }, 'Урок 3': { tested: true } }),
   'sech-days': J({ '2026-12-11': { n: 4, met: 1 }, '2026-12-12': { n: 2 } }),
   'sech-badges': J({ first: '2026-12-11', streak3: '2026-12-12' }),
+  'sech-drill': J({ 'Треугольник': 2, 'Окружность': 3 }),
   'sech-solved': '5', 'sech-goal': '5',
   'sech-album': J({ tri: { at: 9 }, hex: { at: 7 } }),
   'sech-guess': J({ n: 6, ok: 1, keys: { hex: 1 } }),
@@ -37,6 +39,7 @@ ok(days['2026-12-10'].met && days['2026-12-11'].n === 4 && days['2026-12-11'].me
 const badges = P(k['sech-badges']);
 ok(badges.first === '2026-12-10' && badges.streak3, 'достижения объединились, дата — самая ранняя');
 ok(k['sech-solved'] === '7' && k['sech-test-done'] === '1', 'число — большее, флаг — если хоть где-то');
+ok(P(k['sech-drill'])['Треугольник'] === 4 && P(k['sech-drill'])['Подобие'] === 1 && P(k['sech-drill'])['Окружность'] === 3, 'счётчики практики — большее по каждой теме');
 ok(k['sech-goal'] === '5', 'цель дня — поменянная позже');
 ok(P(k['sech-album']).tri.at === 5 && P(k['sech-album']).hex, 'альбом объединился');
 const g = P(k['sech-guess']);
