@@ -2530,3 +2530,14 @@ body:has(#settings:not([hidden])) .stats-ban{display:none}
 /* компьютер: поле ответа внутри листа — раньше «Проверить» обрезалась справа, а подпись наезжала на полосу сверху */
 @media (min-width:761px) and (min-height:500px){.sheet:has(.slide.slide-task:not([hidden]))>#goal-choices:has(.num-form):not([hidden]){width:auto!important;max-width:640px;margin:16px auto 0!important;padding:0 16px!important;box-sizing:border-box;align-self:stretch;left:auto!important;right:auto!important}.num-form{width:100%;box-sizing:border-box}}
 @media (min-width:761px){.tasks-view{padding-top:34px}}
+
+/* ---------- правки после проверки 25.12.2026 ---------- */
+/* «Что учим?»: пока ничего не выбрано, кнопка серая */
+.btn.primary.onb-go:disabled{background:var(--chip)!important;border-color:var(--chip)!important;color:var(--muted)!important;box-shadow:none;cursor:default}
+/* результат ответа над решением */
+.slide-res{margin:0;padding:10px 12px;border-radius:12px;font-size:16px;line-height:1.45;background:var(--chip);color:var(--ink)}
+.slide-res.ok{background:color-mix(in srgb,var(--given) 14%,var(--panel))}
+.slide-res[hidden]{display:none}
+/* «Показать ответ» — под «Посмотреть правило», у того же края */
+.tap-show{grid-column:1/-1;justify-self:start;padding:4px 0}
+body.flat-end #cv,body.flat-end #btn-view{visibility:hidden}

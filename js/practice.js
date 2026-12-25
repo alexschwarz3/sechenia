@@ -20,10 +20,12 @@ const PRACTICE=(()=>{
   const shuffle=(a,rnd)=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
   function draw(id,make,rnd){let b=bags[id];if(!b||!b.length){const last=b&&b.last;b=bags[id]=shuffle(make(),rnd);if(b.length>1&&b[b.length-1]===last)b.unshift(b.pop());}
     const v=b.pop();b.last=v;return v;}
-  function pick(L,rnd=Math.random){
+  // виды темы в пути: на экзамене часть видов темы не встречается (COURSES.TRACKS, only)
+  const inTrack=(k,tr)=>{const all=kinds(k),o=tr&&tr.only&&tr.only(k);return o?all.filter(x=>o.includes([].concat(x.calc)[0])).map(x=>({...x,short:true})):all;};
+  function pick(L,rnd=Math.random,tr){
     const k=L.length>1?draw('L'+L.join(),()=>L.slice(),rnd):L[0];
-    return {...draw('K'+k,()=>kinds(k).slice(),rnd)};
+    return {...draw('K'+k+(tr&&tr.only&&tr.only(k)?tr.id:''),()=>inTrack(k,tr).slice(),rnd)};
   }
-  return {kinds,has,levels,pick};
+  return {kinds,inTrack,has,levels,pick};
 })();
 if(typeof module!=='undefined')module.exports={PRACTICE};

@@ -914,8 +914,7 @@ function renderLessonPanel(){
       ch.querySelector('[data-num="hint"]').onclick=numHint;ch.querySelector('[data-num="sol"]').onclick=()=>numSolution(false);ch.querySelector('[data-num="rule"]').onclick=peekTheory;
       ch.querySelector('form').onsubmit=e=>{e.preventDefault();checkNumber(ch.querySelector('input').value);};
     }
-    // в 7 классе корней ещё нет
-    {const root=!/^7/.test((LEVELS[d.level]||{}).grade||'')&&x.help==null;ch.querySelector('[data-num="root"]').hidden=!root;ch.querySelector('.num-help span').textContent=x.help!=null?x.help:root?'Можно дробь 9/2, корень √3 или 4,5.':'Можно дробь 9/2 или 4,5.';}
+    {const root=hasRoots(x);ch.querySelector('[data-num="root"]').hidden=!root;ch.querySelector('.num-help span').textContent=x.help!=null?x.help:root?'Можно дробь 9/2, корень √3 или округлить до сотых.':'Можно дробь 9/2 или 4,5.';}
     // the form stays between number steps: its label is this step's condition, the old answer goes away
     const lb=ch.querySelector('label');if(lb.textContent!==(x.label||'Ответ')){lb.textContent=x.label||'Ответ';}
     if(lesson.numAt!==lesson.step){lesson.numAt=lesson.step;ch.querySelector('input').value='';}
@@ -957,6 +956,10 @@ function renderAll(){
   if(!st)return; // задача ещё не готова (первые мгновения на главной)
   if(sbx){draw();return;} // песочница: своя панель, задачи нет
   const g=$('goal-text'),before=g.textContent;
+  // после построения начинать заново нечего: в режиме ЕГЭ и в обосновании кнопки нет
+  $('btn-reset').hidden=!!lesson&&(!!lesson.def.justifyRun||!!lesson.def.exam&&(curStep()||{}).type!=='solve');
+  // урок планиметрии закончен: куб под слайдами ученику не показываем
+  document.body.classList.toggle('flat-end',!!(lesson&&lesson.finished&&!lesson.intro&&lesson.def.level!=null&&COURSES.of(lesson.def.level)!=='stereo'));
   renderPanel();
   // the step bar above the drawing repeats the panel's stepper
   // only in a lesson: in a practice task the step number is already in the card
@@ -1579,7 +1582,7 @@ $('btn-step').onclick=()=>{
   const a=expected;
   if(build(()=>runAction(st,a),true)&&!solved){setFeedback('ok','Сделано за тебя. '+narrate(a.why));renderAll();}
 };
-$('btn-reset').onclick=()=>{closeMore();if(lesson)return lesson.drill?drillNext():lesson.placement?startPlacement():lesson.review?startReview():startLesson(lesson.i,false);loadTask(st.given);setFeedback('','Чертёж очищен, задача та же.');renderPanel();};
+$('btn-reset').onclick=()=>{closeMore();if(lesson&&lesson.def.exam){loadTask(st.given);setFeedback('','Чертёж очищен, задача та же.');return renderAll();}if(lesson)return lesson.drill?(lesson.drill.daily?startDaily():drillNext()):lesson.placement?startPlacement():lesson.review?startReview():startLesson(lesson.i,false);loadTask(st.given);setFeedback('','Чертёж очищен, задача та же.');renderPanel();};
 $('btn-answer').onclick=()=>{closeMore();if(hwNo('answer'))return;revealed=true;if(!solved){bankSolved();if(!lesson)redoAfter(false);if(hwRun)hwSolvedNow();}solved=true;expected=null;setFeedback('','');renderAll();};
 $('btn-next').onclick=()=>{
   if(hwRun&&!lesson){hwNextTask();if(document.activeElement)document.activeElement.blur();return;}
@@ -1602,36 +1605,65 @@ $('btn-demo').onclick=()=>{
 // ---------- numeric answers (task 14: area of a section) ----------
 // accepts 4,5√3 · 9√3/2 · 7.79 · 3*sqrt(2) · 18^(1/2)
 function parseAnswer(raw){
-  // «12 см», «45°»: единицы не мешают
-  let e=String(raw).trim().toLowerCase().replace(/[−–—]/g,'-').replace(/корень(\s*из)?\s*/g,'√').replace(/\s*((см|дм|мм|м)\s*[²³23]?|°|град[а-яё]*\.?|ед\.?)\.?$/,'').trim().replace(/,/g,'.').replace(/\s+/g,'').replace(/×|·/g,'*').replace(/:/g,'/');
-  if(!e||!/^[0-9.+\-*/()√^sqrt]+$/.test(e))return NaN;
+  // значки и слова, которыми пишут то же самое: ½, 60º, 5⋅√3, 5х√3, «3 корня из 2»
+  let e=String(raw).trim().toLowerCase().replace(/[−–—]/g,'-').replace(/[½¼¾]/g,c=>' '+{'½':'1/2','¼':'1/4','¾':'3/4'}[c]).replace(/[º˚]/g,'°').replace(/[⋅•∙×·]/g,'*')
+    .replace(/кор(?:ень|ня|ней|ни)(\s*из)?\s*/g,'√').replace(/([\d)])\s*[хx]\s*(?=[√\d(])/g,'$1*').trim();
+  // «x = 57», «AB = 13», «√34 ≈ 5,83»: берём первую часть, которая читается как число
+  if(/[=≈]/.test(e)){for(const q of e.split(/[=≈]/)){const v=parseAnswer(q);if(!isNaN(v))return v;}return NaN;}
+  // «12 см», «12 кв. см», «45°»: единицы не мешают
+  e=e.replace(/[\s.,;]+$/,'').replace(/\s*((кв\.?|куб\.?|квадратн[а-я]*|кубическ[а-я]*)?\s*(см|дм|мм|км|м|сантиметр[а-я]*|метр[а-я]*)\s*(\^?[23]|[²³]|кв|куб)?|°|град[а-яё]*\.?|ед\.?|клет[а-я]*)$/,'').trim().replace(/,/g,'.');
+  // «33 1/2» — смешанная дробь, а не 331/2
+  e=e.replace(/(^|[^\d.\/*])(\d+)\s+(\d+)\s*\/\s*(\d+)/g,(m,p,a,n,d)=>+n<+d?`${p}(${a}+${n}/${d})`:m);
+  if(/\d\s+\d/.test(e)&&!/^-?\d{1,3}(\s\d{3})+$/.test(e))return NaN;
+  e=e.replace(/\s+/g,'').replace(/:/g,'/');
+  if(!e||!/^(?:[0-9.+\-*/()√^]|sqrt)+$/.test(e))return NaN;
   e=e.replace(/sqrt/g,'√').replace(/√\(/g,'Math.sqrt(').replace(/√([0-9.]+)/g,'Math.sqrt($1)');
   e=e.replace(/([0-9.)])(Math)/g,'$1*$2').replace(/\)\(/g,')*(').replace(/\^/g,'**');
   try{const v=Function('"use strict";return ('+e+')')();return typeof v==='number'&&isFinite(v)?v:NaN;}catch(err){return NaN;}
 }
 // exact values the steps can ask about; the model cube has edge 2, a lesson states its own edge length
 
-// целый ответ и конечная десятичная дробь — только точно (129 вместо 130 — ошибка, как на экзамене);
-// корни и бесконечные дроби можно округлить до сотых
-function sameAnswer(v,want){
-  const w=Math.round(want*1e4)/1e4;
-  return Math.abs(want-w)<1e-9?Math.abs(v-want)<1e-6:Math.abs(v-want)<=Math.max(0.0101,0.0005*Math.abs(want));
+// целый ответ и десятичная дробь до трёх знаков — только точно (129 вместо 130 — ошибка, как на экзамене);
+// корни и длинные дроби можно округлить до сотых. Обыкновенную дробь (raw) сравниваем точно: 1/20 — не 1/19
+function sameAnswer(v,want,raw){
+  const w=Math.round(want*1e3)/1e3;
+  if(Math.abs(want-w)<1e-9||/^\s*-?\d+\s*[\/:]\s*\d+\s*$/.test(raw||''))return Math.abs(v-want)<1e-6;
+  return Math.abs(v-want)<=(Math.abs(want)<0.5?0.0051:Math.max(0.0101,0.0005*Math.abs(want)));
 }
+// отношение: дробь и «3 : 2» — точно, десятичная запись — верно округлённая и не грубее 1 %
+function sameRatio(v,want,raw){
+  const t=String(raw).trim().replace(',','.'),m=t.match(/^\d+\.(\d+)$/);
+  if(!m)return Math.abs(v-want)<1e-6;
+  return Math.abs(v-want)<=0.5*10**-m[1].length+1e-9&&Math.abs(v-want)<=0.011*want;
+}
+const numText=v=>String(Math.abs(v*1e4-Math.round(v*1e4))<1e-6?Math.round(v*1e4)/1e4:Math.round(v*1e3)/1e3).replace('.',',').replace('-','−');
+// в 7 классе корней ещё нет
+const hasRoots=x=>!/^7/.test((LEVELS[lesson.def.level]||{}).grade||'')&&x.help==null;
 function checkNumber(raw){
   const x=curStep();if(!x||x.type!=='number')return;
-  const v=parseAnswer(raw),want=x.value!=null?x.value:sectionValue(st,x);
-  if(isNaN(v)){setFeedback('err','Не получилось прочитать ответ. Пиши, например: 4,5√3, 9√3/2 или 7,79.');return renderAll();}
+  const want=x.value!=null?x.value:sectionValue(st,x);
+  // № 19: номера верных утверждений можно писать в любом порядке, с пробелами и запятыми
+  const digits=q=>String(q).replace(/\D/g,''),sorted=q=>[...digits(q)].sort().join('');
+  const v=x.anyOrder?(digits(raw)?+digits(raw):NaN):parseAnswer(raw);
+  if(isNaN(v)){
+    const pi=/π|(^|\d|\s)(пи|pi)\s*$/i.test(raw)&&/π/.test(x.cond||x.label||'');
+    setFeedback('err',pi?'Ответ нужен без π: только число.':'Не получилось прочитать ответ. '+(x.anyOrder?'Напиши номера подряд, например 13.':x.ratio?'Пиши отношение, например 3 : 2 или 3/2.':hasRoots(x)?'Пиши, например: 4,5√3, 9√3/2 или 7,79.':'Пиши только число, например 12 или 4,5.'));
+    return renderAll();
+  }
   if(!drillPay())return;
-  if(lesson.def.exam){lesson.examAnswer=v;return advanceStep(sameAnswer(v,want));}
-  // № 19: номера верных утверждений можно писать в любом порядке
-  const sorted=q=>[...String(q).replace(/\D/g,'')].sort().join('');
-  if(sameAnswer(v,want)||x.anyOrder&&sorted(raw)===sorted(want)){lessonCheck('number');return;}
+  const right=x.anyOrder?sorted(raw)===sorted(want):x.ratio||x.ask==='ratio'?sameRatio(v,want,raw):sameAnswer(v,want,raw);
+  if(lesson.def.exam){lesson.examAnswer=v;return advanceStep(right);}
+  if(right){lessonCheck('number');return;}
+  // верно, но округлено слишком грубо (5,8 вместо √34): попытку не тратим
+  if(!x.anyOrder&&v&&Math.abs(want*1e3-Math.round(want*1e3))>1e-6&&/^\s*-?\d+([.,]\d)?\s*$/.test(raw)&&[0,1].some(k=>Math.abs(v-Math.round(want*10**k)/10**k)<1e-9)){
+    setFeedback('hint','Близко. Запиши точный ответ — дробью или с корнем — или округли до сотых.');renderAll();return showCond();
+  }
   stepHelp=true;(lesson.tried=lesson.tried||[]).push(v);
   if(lesson.tried.length>=3&&hasSolution())return numSolution(true);
   const left=hasSolution()?3-lesson.tried.length:0,H=numHints(x),k=lesson.hintN||0;
   // открытая подсказка остаётся на экране
   const tip=k<H.length?(k?'Открой следующую подсказку.':'Нажми «Подсказка» — покажу, с чего начать.'):hasSolution()?'Проверь вычисления или посмотри решение.':k?'Проверь вычисления.':x.hint||'Проверь вычисления.';
-  setFeedback('err',`${String(Math.round(v*1000)/1000).replace('.',',')} — не подходит. ${tip}${left===1?' Осталась одна попытка.':''}${k&&H[k-1]?` Подсказка была такая: ${H[k-1]}`:''}`);renderAll();showCond();
+  setFeedback('err',`${numText(v)} — не подходит. ${tip}${left===1?' Осталась одна попытка.':''}${k&&H[k-1]?` Подсказка была такая: ${H[k-1]}`:''}`);renderAll();showCond();
 }
 const trigTable=()=>`<table><tr><th></th><th>30°</th><th>45°</th><th>60°</th></tr>${[['sin','1/2','√2/2','√3/2'],['cos','√3/2','√2/2','1/2'],['tg','√3/3','1','√3']].map(r=>'<tr><th>'+r[0]+'</th>'+r.slice(1).map(c=>'<td>'+mt(c)+'</td>').join('')+'</tr>').join('')}</table>`;
 // подсказки числовой задачи по ступеням: свои у задачи (hints), иначе — первые строки её решения, без ответа
@@ -1656,7 +1688,7 @@ function numSolution(tried){
   const x=curStep();if(!x||x.type!=='number'||!drillPay())return;
   const want=x.value!=null?x.value:sectionValue(st,x);
   stepHelp=true;lesson.gaveUp=true;advanceStep(true);
-  setFeedback('warn',`${tried?'Не сошлось три раза — разберём решение. ':''}Правильный ответ: ${String(Math.round(want*1000)/1000).replace('.',',')}.`);renderAll();
+  setFeedback('warn',`${tried?'Не сошлось три раза — разберём решение. ':''}Правильный ответ: ${numText(want)}.`);renderAll();
 }
 // прошлый слайд теории этого урока — чтобы подсмотреть правило, не начиная урок заново; в тестах и на экзамене нельзя
 let slideOf=null;
@@ -1692,6 +1724,8 @@ function renderSlide(x){
   const prev=theoryBefore(lesson&&lesson.peek!=null?lesson.peek:lesson?lesson.step:0),peek=!!(lesson&&lesson.peek!=null);
   $('slide-back').hidden=prev<0||['number','choice','tap'].includes(x.type);
   $('slide-next').firstChild.textContent=peek?'Вернуться':'Дальше';
+  // на слайде «Решение» сразу видно, засчитан ли ответ
+  {const r=$('slide-res'),show=x.type==='theory'&&x.title==='Решение'&&!peek&&!!fb.text&&(fb.kind==='ok'||fb.kind==='warn');r.hidden=!show;r.className='slide-res '+(fb.kind||'');r.innerHTML=show?mt(fb.text):'';}
   // тот же слайд (неверный ответ, подсказка): рисунок не стирается и не рисуется заново
   if(slideOf===x&&!el.hidden)return;
   slideOf=x;el.hidden=false;
@@ -1780,7 +1814,7 @@ document.querySelectorAll('[data-view-opt]').forEach(b=>b.onclick=()=>{cfg.view=
 $('set-reset').onclick=()=>{$('set-reset-confirm').hidden=false;};
 $('set-reset-no').onclick=()=>{$('set-reset-confirm').hidden=true;};
 $('set-reset-yes').onclick=()=>{
-  progByTitle={};for(const k of ['sech-prog2','sech-progress','sech-test-done','sech-solved','sech-tour-done','sech-visited','sech-days','sech-badges','sech-daily-done','sech-own-done','sech-drill'])try{localStorage.removeItem(k);}catch(e){}
+  progByTitle={};for(const k of ['sech-prog2','sech-progress','sech-test-done','sech-solved','sech-tour-done','sech-visited','sech-days','sech-badges','sech-daily-done','sech-own-done','sech-drill','sech-pos'])try{localStorage.removeItem(k);}catch(e){}
   prog={};solvedCount=0;days={};badges={};setPanel.hidden=true;goLearn();
 };
 
@@ -1895,6 +1929,8 @@ function plainGiven(key){
   for(let i=0;i<E;i++)for(let j=i+1;j<E;j++)for(let k=j+1;k<E;k++){const g=[i,j,k].map((e,n)=>({edge:e,t:[1,2],name:'KLM'[n]}));if(newState(S,g))return g;}
   return [];
 }
+// ответ для бланка ЕГЭ: целое число или конечная десятичная дробь
+const shortNum=g=>!!g&&(g.value==null||Math.abs(g.value*1e3-Math.round(g.value*1e3))<1e-6);
 function enterStep(){
   const x=curStep();stepHelp=false;
   if(!x)return;
@@ -1915,7 +1951,7 @@ function enterStep(){
   // a computed task (js/calc.js): new numbers every time, the worked solution follows as a slide
   if(x.calc&&typeof CALC!=='undefined'){
     const names=[].concat(x.calc);let g=x.made||null;
-    for(let t=0;t<5&&!g;t++)g=CALC.make(names[Math.floor(Math.random()*names.length)],Math.random,x.kinds);
+    for(let t=0;t<(x.short?40:5)&&!g;t++){g=CALC.make(names[Math.floor(Math.random()*names.length)],Math.random,x.kinds);if(x.short&&!shortNum(g))g=null;}
     if(g&&g.options){lesson.def.steps[lesson.step]=mixOptions({...x,...g,type:'choice',calc:undefined});hintHL=null;recompute();renderAll();return;}
     if(g){
       const model=g.model||lesson.def.solid;
@@ -1966,11 +2002,11 @@ function advanceStep(passed){
   if(lesson.review&&x.reviewOf!=null){scheduleReview(x.reviewOf,passed&&!stepHelp);lesson.results.push(passed&&!stepHelp);}
   if(SECTION_STEPS.includes(x.type)&&passed)lesson.secDone=true;
   hintHL=null;sel=null;
-  setFeedback(passed?'ok':'',lesson.placement?(passed?'Ответ принят.':'Пропущено.'):(x.ok||'Верно!'));
+  setFeedback(passed?'ok':'',!passed?'Пропущено.':lesson.placement?'Ответ принят.':(x.ok||'Верно!'));
   if(['choice','look','theory','tap'].includes(x.type)&&!lesson.placement)setFeedback('','');
   lesson.step++;
   if(lesson.step>=lesson.def.steps.length)return finishLesson();
-  const next=lesson.def.steps[lesson.step];
+  const next=lesson.def.steps[lesson.step];savePos();
   // after a finished section, give a moment to look at it before the next task replaces it
   if((next.given||next.gen)&&lesson.secDone){
     const tok=lesson;lesson.pending=true;renderAll();
@@ -2003,7 +2039,7 @@ function finishLesson(){
       go:'К урокам',onGo:goLearn,alt:'В практику',onAlt:goTasks});},700);
     return;
   }
-  markDone(lesson.i);
+  markDone(lesson.i);dropPos(LESSONS[lesson.i].title);
   renderAll();
   setTimeout(showLessonEnd,700);
 }
@@ -2053,11 +2089,31 @@ function finishQuiz(){
     onGo:()=>passed?(nextAfter(i)>=0?startLesson(nextAfter(i)):goTasks()):startLesson(i,false),
     alt:'К урокам',onAlt:()=>goCourse(i)});},600);
 }
+// место в незаконченном уроке: номер шага из данных урока (у задач потом будут новые числа)
+const BUILD_STEPS=['line','par','ext','cross','sides','solve','demo'];
+function savePos(){
+  if(!lesson||lesson.i<0||lesson.def.quiz)return;
+  const s=lesson.def.steps.slice(lesson.step).find(q=>q.at!=null),o=loadJSON('sech-pos',{});if(!s)return;
+  o[LESSONS[lesson.i].title]=s.at;store.set('sech-pos',JSON.stringify(o));
+}
+function dropPos(t){const o=loadJSON('sech-pos',{});if(t in o){delete o[t];store.set('sech-pos',JSON.stringify(o));}}
+// чертёж в стереометрии строится шагами: если он уже начат, возвращаемся к началу этой задачи
+function resumeAt(b){
+  const p=loadJSON('sech-pos',{})[b.title];if(!(p>0&&p<b.steps.length))return 0;
+  if(COURSES.of(b.level)!=='stereo')return p;
+  let g=p;while(g>0&&!b.steps[g].given&&!b.steps[g].gen)g--;
+  return g===p||g===0&&!b.steps.slice(0,p).some(s=>BUILD_STEPS.includes(s.type)||s.solid)?p:g;
+}
 function startLesson(i,withIntro=true){
   if(typeof SECH_PAY!=='undefined'&&!SECH_PAY.lesson(i,!!(prog[i]&&prog[i].done)))return; // полный доступ (js/access.js)
-  const base=LESSONS[i],def=base.quiz?{...base,steps:buildQuiz(base)}:{...base,steps:base.steps.slice()};
+  const base=LESSONS[i],def=base.quiz?{...base,steps:buildQuiz(base)}:{...base,steps:base.steps.map((s,k)=>({...s,at:k}))};
+  const from=withIntro&&!base.quiz?resumeAt(base):0;if(!withIntro)dropPos(base.title);
   store.set('sech-track',COURSES.trackOf(def.level,curTrack().id).id);
-  beginRun({i,def,step:0,finished:false,secDone:false,results:[]},def.given,'#lesson-'+(i+1));
+  // пройденные задачи уже с решениями: счёт шагов тот же, что был до выхода
+  let at=from;if(from){const done=def.steps.slice(0,from).flatMap(s=>s.calc?[{...s,calc:undefined},...(calcHasSol(s.calc)?[{type:'theory',title:'Решение',text:[]}]:[])]:[s]);def.steps=[...done,...def.steps.slice(from)];at=done.length;}
+  beginRun({i,def,step:at,finished:false,secDone:false,results:[]},def.given,'#lesson-'+(i+1));
+  if(from)return showCard({count:'Урок начат',title:def.title,paras:['Этот урок уже начат. Можно продолжить с того же места или пройти его с начала.'],
+    go:'Продолжить',alt:'Начать заново',onAlt:()=>startLesson(i,false)});
   if(withIntro)showCard({
     count:(()=>{const ids=LESSONS.map((l,j)=>j).filter(j=>LESSONS[j].level===def.level);const [a,b]=COURSES.label(def.level,COURSES.trackOf(def.level,curTrack().id));return `${a?a.split(',')[0]+' · ':''}${b} · урок ${ids.indexOf(i)+1} из ${ids.length}`;})(),title:def.title,paras:def.intro,
     go:def.quiz?'Начать тест':'Начать урок',alt:'К урокам',onAlt:()=>goCourse(i)
@@ -2213,7 +2269,7 @@ function renderLearn(){
     else $('town-tip').textContent=nb===cLev.length?'Город построен':frac?'Тема пройдена на '+Math.round(frac*100)+'%':'За каждую тему — дом';}
    hp.setAttribute('aria-label',`Город: построено ${nb} из ${cLev.length} зданий`);}
   if(fresh){
-    $('cont-kicker').textContent=cLev.length+' тем';
+    $('cont-kicker').textContent=`${cLev.length} ${cLev.length%10===1&&cLev.length!==11?'тема':cLev.length%10>=2&&cLev.length%10<=4&&(cLev.length<10||cLev.length>20)?'темы':'тем'}`;
     $('cont-title').textContent=tr.title;
   }else if(nl){
     const ids=LESSONS.map((l,i)=>i).filter(i=>LESSONS[i].level===nl.level),k=ids.indexOf(next);
@@ -3468,15 +3524,15 @@ function renderTasks(){
 // в 10–11 классе задача дня — построение сечения, в остальных путях — задача с числом
 const flatDaily=()=>curTrack().id!=='g10';
 function dailyStep(){
-  const tr=curTrack(),key=dayKey()+'|'+tr.id,sv=loadJSON('sech-daily-flat',{});
-  if(sv.key===key&&sv.x)return sv.x;
-  const rnd=seeded('sech-'+key),pool=PRACTICE.levels(tr).flatMap(k=>PRACTICE.kinds(k)).filter(x=>x.type==='number');
+  const tr=curTrack(),day=dayKey(),key=day+'|'+tr.id,sv=loadJSON('sech-daily-flat',{}),by=sv.day===day&&sv.by||{}; // у каждого пути своя задача на весь день
+  if(by[tr.id])return by[tr.id];
+  const rnd=seeded('sech-'+key),pool=PRACTICE.levels(tr).flatMap(k=>PRACTICE.inTrack(k,tr)).filter(x=>x.type==='number');
   for(let t=0;t<20;t++){const x=pool[Math.floor(rnd()*pool.length)],g=CALC.make([].concat(x.calc)[0],rnd,x.kinds);
-    if(g&&!g.options&&g.pic&&!g.draw){const y={...x,made:g};store.set('sech-daily-flat',JSON.stringify({key,x:y}));return y;}}
-  return PRACTICE.pick(PRACTICE.levels(tr));
+    if(g&&!g.options&&g.pic&&!g.draw&&(!x.short||shortNum(g))){const y={...x,made:g};by[tr.id]=y;store.set('sech-daily-flat',JSON.stringify({day,by}));return y;}}
+  return PRACTICE.pick(PRACTICE.levels(tr),Math.random,tr);
 }
 function startDrill(L,daily,kind){
-  const x=daily?dailyStep():kind&&PRACTICE.kinds(L[0]).find(s=>[].concat(s.calc)[0]==='pc_'+kind)||PRACTICE.pick(L);L=L||[x.level];
+  const x=daily?dailyStep():kind&&PRACTICE.kinds(L[0]).find(s=>[].concat(s.calc)[0]==='pc_'+kind)||PRACTICE.pick(L,Math.random,curTrack());L=L||[x.level];
   const base=LESSONS.find(l=>l.solid==='cube');
   const def={title:daily?'Задача дня':L.length>1?curTrack().title:LEVELS[L[0]].title,level:x.level,solid:'cube',given:base.given,hideGivens:true,noTrig:x.noTrig,steps:[x]};
   beginRun({i:-1,def,step:0,finished:false,results:[],secDone:false,drill:{L,n:1,daily:!!daily}},def.given,daily?'#daily':'#tasks');
@@ -3489,6 +3545,7 @@ function drillPay(){
 }
 function drillDone(ok){
   const D=lesson.drill;if(D.done)return;D.done=true;D.ok=ok;if(!ok)return;
+  if(D.daily&&store.get('sech-daily-done','')===dayKey())return; // задача дня засчитывается один раз
   const o=loadJSON('sech-drill',{}),t=LEVELS[lesson.def.level].title;o[t]=(o[t]||0)+1;store.set('sech-drill',JSON.stringify(o));
   solvedCount++;store.set('sech-solved',solvedCount);addActivity(D.daily?'daily':'task');window.SECH_GOAL&&SECH_GOAL('task_solved');
 }
@@ -3496,7 +3553,7 @@ function drillNext(){
   const D=lesson.drill;
   if(D.daily)return showCard({stamp:D.ok?'Решено':'',count:'Задача дня',title:D.ok?'Готово!':'Разобрали',paras:[D.ok?'Новая задача дня будет завтра.':'Решение понятно? Попробуй такую же задачу с другими числами.'],
     go:'Решать ещё',onGo:()=>startDrill([lesson.def.level]),alt:'На главную',onAlt:goLearn});
-  const x=PRACTICE.pick(D.L);
+  const x=PRACTICE.pick(D.L,Math.random,curTrack());
   Object.assign(D,{n:D.n+1,done:false,ok:false,paid:false});
   Object.assign(lesson,{step:0,numAt:null,gaveUp:false,answered:null});
   Object.assign(lesson.def,{level:x.level,noTrig:x.noTrig,steps:[x]});
@@ -3529,6 +3586,7 @@ function route(){
   // #tasks=15 — сразу задачи этого задания ОГЭ, #tasks=15-15sin — первой задача этого вида (ссылки со страниц для поиска)
   {const n=h.match(/^#tasks=(\d+)(?:-(\w+))?$/),t=n&&COURSES.track('oge'),k=t?t.L.find(k=>{const e=t.ex(k);return e&&e[0]===+n[1]&&PRACTICE.has(k);}):null;if(k!=null){store.set('sech-track','oge');startDrill([k],false,n[2]);return;}if(n){goTasks();return;}}
   if(h==='#tasks'){if(!lesson||!lesson.drill)goTasks();return;}
+  if(h==='#exam'){if(!lesson||!lesson.def.exam){lesson=null;showView('learn');startExam();}return;}
   if(h==='#daily'){if(!lesson||!lesson.drill)startDaily();return;}
   goPractice();
 }
@@ -3616,9 +3674,9 @@ function startExam(){
   const def={title:'Задание 14 · режим ЕГЭ',solid:e.solid,given:e.given,exam:true,steps:[
     {type:'solve',free:true,text:`а) Построй сечение плоскостью ${nm}`,ok:'Сечение построено.'},
     {type:'justify'},
-    {type:'number',value:e.value,text:'б) Найди отношение',label:`б) В каком отношении плоскость ${nm} делит ребро ${fmt(e.edge)}, считая от точки ${fmt(e.from)}?`}]};
+    {type:'number',ratio:true,help:'Пиши отношение: 3 : 2 или 3/2.',value:e.value,text:'б) Найди отношение',label:`б) В каком отношении плоскость ${nm} делит ребро ${fmt(e.edge)}, считая от точки ${fmt(e.from)}?`}]};
   clearInterval(examTimer);
-  beginRun({i:-1,def,step:0,finished:false,secDone:false,results:[]},def.given,location.hash||'#train');
+  beginRun({i:-1,def,step:0,finished:false,secDone:false,results:[]},def.given,'#exam');
   const S=st.solid,conds=st.given.map(g=>`${g.name} ${ratioText(g)}`);
   showCard({count:'Режим ЕГЭ · задание 14',title:fmt(S.def.title),
     paras:[`Точки: ${conds.join('; ')}.`,`а) Постройте сечение плоскостью ${nm} и обоснуйте построение. б) В каком отношении плоскость ${nm} делит ребро ${fmt(e.edge)}, считая от точки ${fmt(e.from)}?`,
@@ -3632,6 +3690,7 @@ function finishExam(){
   const a=built&&js.length&&jOk===js.length?1:0,b=num&&num.ok?2:0,nx=lesson.def.steps.find(x=>x.type==='number');
   const secs=Math.round((Date.now()-(lesson.examStart||Date.now()))/1000),time=`${Math.floor(secs/60)} мин ${secs%60} с`;
   const wrong=js.filter(r=>!r.ok).map(r=>`• ${r.x.phrase}.`);
+  if(a+b){solvedCount++;store.set('sech-solved',solvedCount);addActivity('task');}
   renderAll();
   showCard({stamp:a+b===3?'3 балла':'',count:`Режим ЕГЭ · время ${time}`,title:`${a+b} из 3 баллов`,
     paras:[`а) Построение: ${built?'верно':'не построено'}. Обоснование: ${js.length?`${jOk} из ${js.length} шагов верно`:'не проверялось'}. ${a?'+1 балл.':'0 баллов: нужно и построить, и обосновать каждый шаг.'}`,

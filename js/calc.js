@@ -17,7 +17,8 @@ function exact(v){
   for(const r of SQF)for(let q=1;q<=60;q++){const p=v*q/Math.sqrt(r),pr=Math.round(p);if(pr!==0&&Math.abs(p-pr)<1e-7*Math.max(1,Math.abs(p)))return {p:pr,q,r};}
   return null;
 }
-const dec=v=>String(Math.round(v*1000)/1000).replace('.',',').replace('-','−');
+// до четырёх знаков — полностью (0,6875), остальное округляем до тысячных
+const dec=v=>String(Math.abs(v*1e4-Math.round(v*1e4))<1e-6?Math.round(v*1e4)/1e4:Math.round(v*1000)/1000).replace('.',',').replace('-','−');
 function ex(v){
   const e=exact(v);if(!e)return dec(v);
   let {p,q,r}=e;const neg=p<0;p=Math.abs(p);
@@ -26,7 +27,7 @@ function ex(v){
   return (neg?'−':'')+s;
 }
 // ответ: точный вид и десятичное приближение
-const exd=v=>{const e=exact(v);return e&&(e.r!==1||e.q!==1)?`${ex(v)} ${e.r===1&&Number.isInteger(Math.round(v*1e9)/1e6)?'=':'≈'} ${dec(v)}`:ex(v);};
+const exd=v=>{const e=exact(v);return e&&(e.r!==1||e.q!==1)?`${ex(v)} ${e.r===1&&Math.abs(v*1e4-Math.round(v*1e4))<1e-6?'=':'≈'} ${dec(v)}`:ex(v);};
 const vec=a=>`(${a.map(ex).join('; ')})`;
 // ответы как в ЕГЭ: небольшие корни и знаменатели
 const niceOk=v=>{const e=exact(v);return !!e&&e.q<=30&&e.r<=70&&Math.abs(e.p)<=500;};
@@ -175,7 +176,7 @@ const GEO={
   dPL(R,sc,rnd){
     const p=[sc.take(),sc.take(),sc.take()];if(new Set(p.map(x=>x.key)).size<3)return null;
     const [M,A,B]=p.map(sc.name),u=sub3(B.real,A.real),w=sub3(M.real,A.real),pr=dot3(w,u)/ln3(u),d2=dot3(w,w)-pr*pr;
-    if(d2<1e-9)return null;const d=Math.sqrt(d2);if(!niceOk(d)||!niceOk(pr))return null;
+    if(d2<1e-9)return null;const d=Math.sqrt(d2);if(!niceOk(d)||!niceOk(pr)||!exact(pr*pr)||!exact(dot3(w,w)))return null; // под корнем — только точные числа
     if(Math.abs(pr)<1e-9&&rnd()<0.7)return null; // перпендикуляр падает прямо в точку прямой — слишком просто
     const l=F(A.name)+F(B.name),am=F(A.name)+F(M.name);
     return {q:`${R.title}. ${sc.desc()?sc.desc()+'. ':''}Найдите расстояние от точки ${F(M.name)} до прямой ${l}.`,value:d,ask:'расстояние',

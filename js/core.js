@@ -389,29 +389,47 @@ function nextAction(st){
 // and the line RO meets the lateral edge at the wanted vertex T. Every move is a line through two
 // points, a parallel or an intersection of two coplanar lines — all available to the student.
 function interLines(p1,d1,p2,d2){const r=lineInter({p:p1,d:norm(d1)},{p:p2,d:norm(d2)});return r.type==='point'?r.p:null;}
+// у призмы и усечённой пирамиды два основания: проектируем на нижнее, а если точек не хватает — на верхнее
 function innerProjection(st){
-  const S=st.solid,V=S.V,base=S.faces[0],kind=(SOLID_DEFS[S.key]||{}).type;
-  if(kind!=='prism'&&kind!=='pyramid')return null; // у усечённой пирамиды нет ни вершины S, ни параллельных боковых рёбер
-  const pyr=kind==='pyramid';
+  return innerOn(st,0)||((SOLID_DEFS[st.solid.key]||{}).type==='pyramid'?null:innerOn(st,1));
+}
+function innerOn(st,bi){
+  const S=st.solid,V=S.V,base=S.faces[bi],kind=(SOLID_DEFS[S.key]||{}).type;
+  const cut=kind==='frustum';
+  if(kind!=='prism'&&kind!=='pyramid'&&!cut)return null;
+  const pyr=kind==='pyramid'||cut;
   // roles by the original letters, so that a solid with the task's own letters works the same
-  const R=k=>(S.canon&&S.canon[k])||k,AP=V[R('S')];
+  // у усечённой пирамиды проектируют из точки, где сходятся продолжения боковых рёбер
+  const R=k=>(S.canon&&S.canon[k])||k,AP=cut?interLines(V[R('A')],sub(V[R('A1')],V[R('A')]),V[R('B')],sub(V[R('B1')],V[R('B')])):V[R('S')];
+  if(!AP&&pyr)return null;
+  const corners=cut&&['A','A1','B','B1'].map(R);
   const top=new Set(Object.keys(SOLID_DEFS[S.key].V).filter(k=>k.endsWith('1')).map(R));
-  const lateral=S.faces.filter((f,fi)=>fi>0&&(pyr||(f.names.some(n=>top.has(n))&&f.names.some(n=>!top.has(n)))));
+  const lateral=S.faces.filter((f,fi)=>fi>0&&(pyr&&!cut||(f.names.some(n=>top.has(n))&&f.names.some(n=>!top.has(n)))));
   const latEdge=pyr?-1:st.lines.findIndex(l=>l.kind==='edge'&&len(cross(l.d,norm(sub(V[R('A1')],V[R('A')]))))<EPS);
   const latDir=pyr?null:norm(sub(V[R('A1')],V[R('A')]));
-  const inBase=p=>inFacePlane(base,p);
+  const inBase=p=>inFacePlane(base,p),cap=kind==='pyramid'?null:S.faces[1-bi],inCap=p=>!!cap&&insideFace(cap,p);
   const latFace=p=>lateral.find(f=>inFacePlane(f,p));
   const projDir=p=>pyr?sub(p,AP):latDir;
   const baseEdgeOf=f=>{for(let k=0;k<f.names.length;k++){const a=f.names[k],b=f.names[(k+1)%f.names.length];if(inBase(V[a])&&inBase(V[b]))return [a,b];}return null;};
-  const proj=p=>{if(inBase(p))return p;const f=latFace(p);if(!f)return null;const be=baseEdgeOf(f);return be?interLines(p,projDir(p),V[be[0]],sub(V[be[1]],V[be[0]])):null;};
+  const proj=p=>{if(inBase(p))return p;const f=latFace(p);
+    if(!f){if(!inCap(p))return null;const d=projDir(p),k=dot(base.n,d);return Math.abs(k)<EPS?null:add(p,mul(d,(base.d-dot(base.n,p))/k));}
+    const be=baseEdgeOf(f);return be?interLines(p,projDir(p),V[be[0]],sub(V[be[1]],V[be[0]])):null;};
   const far=p=>!p||len(p)>9;
-  const alpha=st.points.map((q,i)=>i).filter(i=>{const p=st.points[i].p;return onPlane(st,p)&&(inBase(p)||latFace(p))&&!(pyr&&len(sub(p,AP))<EPS);}).slice(0,7);
+  const alpha=st.points.map((q,i)=>i).filter(i=>{const p=st.points[i].p;return onPlane(st,p)&&(inBase(p)||latFace(p)||inCap(p))&&!(pyr&&len(sub(p,AP))<EPS);}).slice(0,7);
   // lateral edges that should carry a section vertex which is not built yet
   const targets=[];
   S.edges.forEach((e,ei)=>{
     const A=V[e.a],B=V[e.b],bA=inBase(A),bB=inBase(B);if(bA===bB)return;
     const X=bA?A:B,Y=bA?B:A,Xn=bA?e.a:e.b;
     for(const t of st.truth)if(findPoint(st,t)<0&&len(cross(sub(t,X),sub(Y,X)))<1e-6)targets.push({t,X,Y,Xn,ei});
+  });
+  // вершин на самих боковых рёбрах нет: берём точку, где плоскость сечения встречает продолжение бокового ребра
+  S.edges.forEach((e,ei)=>{
+    const A=V[e.a],B=V[e.b],bA=inBase(A),bB=inBase(B);if(bA===bB)return;
+    const X=bA?A:B,Y=bA?B:A,Xn=bA?e.a:e.b,r=sub(Y,X),k=dot(st.plane.n,r);if(Math.abs(k)<EPS)return;
+    const u=(st.plane.d-dot(st.plane.n,X))/k,t=add(X,mul(r,u));
+    if(u>-EPS&&u<1+EPS||len(t)>11||findPoint(st,t)>=0)return;
+    targets.push({t,X,Y,Xn,ei,out:true});
   });
   for(const tg of targets)for(const P of alpha)for(const Q of alpha)for(const R of alpha){
     if(P>=Q||R===P||R===Q)continue;
@@ -421,26 +439,40 @@ function innerProjection(st){
     const O1=interLines(P1,sub(Q1,P1),tg.X,sub(R1,tg.X));if(far(O1))continue;
     const O=pyr?interLines(AP,sub(O1,AP),pP,sub(pQ,pP)):interLines(O1,latDir,pP,sub(pQ,pP));if(far(O)||len(sub(O,pR))<1e-4)continue;
     const T=interLines(pR,sub(O,pR),tg.X,sub(tg.Y,tg.X));if(!T||len(sub(T,tg.t))>1e-5)continue;
-    return innerStep(st,{pyr,latDir,latEdge,P,Q,R,P1,Q1,R1,O1,O,tg,baseEdgeOf,latFace,inBase});
+    return innerStep(st,{pyr,AP,cut:corners,latDir,latEdge,P,Q,R,P1,Q1,R1,O1,O,tg,baseEdgeOf,latFace,inBase,cap});
   }
   return null;
 }
 // the first construction of the chain that is not on the drawing yet
 function innerStep(st,c){
-  const AN=(st.solid.canon&&st.solid.canon.S)||'S',V={...st.solid.V,S:st.solid.V[AN]},pt=p=>findPoint(st,p),nm=i=>pname(st,i);
+  const apex=c.pyr?findPoint(st,c.AP):-1,AN=c.pyr&&apex>=0?st.points[apex].name:'S',V={...st.solid.V,S:c.AP},pt=p=>findPoint(st,p),nm=i=>pname(st,i);
   const mk=(type,args,goal,why,lines,points)=>({type,inner:true,args,goal,why,hl:{lines:lines||[],points:points||[]}});
   const lineIdx=(p,q)=>findLine(st,p,q);
+  if(c.cut&&apex<0){
+    const E=[[0,1],[2,3]].map(([a,b])=>st.lines.findIndex(l=>l.kind==='edge'&&onLine(l,V[c.cut[a]])&&onLine(l,V[c.cut[b]])));
+    for(const e of E)if(!st.ext.includes(st.lines[e].edge))return mk('ext',[e],'Продли боковое ребро','Продолжения боковых рёбер усечённой пирамиды сходятся в одной точке — вершине полной пирамиды. Из неё и будем проектировать на основание.',[e]);
+    return mk('cross',E,'Отметь вершину полной пирамиды',`Продолжения рёбер ${lname(st.lines[E[0]])} и ${lname(st.lines[E[1]])} лежат в одной боковой грани. Их общая точка — вершина полной пирамиды.`,E);
+  }
   // a line that projects point p onto the base: through the apex, or parallel to the lateral edges
   const projLine=p=>c.pyr?lineIdx(V.S,p):findLine(st,p,add(p,c.latDir));
   const needProjLine=(i,label)=>{
     const p=st.points[i].p;
     if(projLine(p)>=0)return null;
-    if(c.pyr)return mk('line',[pt(V.S),i],'Спроецируй точку на основание',`Проведи прямую ${fmt(AN)}${nm(i)}. Она лежит в боковой грани вместе с ребром основания и пересечёт его — так получится проекция ${label} на основание.`,[],[pt(V.S),i]);
-    return mk('par',[i,c.latEdge],'Спроецируй точку на основание',`Через ${nm(i)} проведи прямую, параллельную боковым рёбрам. Она лежит в боковой грани и пересечёт ребро основания — это проекция ${label} на основание.`,[c.latEdge],[i]);
+    if(c.pyr)return mk('line',[pt(V.S),i],'Спроецируй точку на основание',`Проведи прямую ${fmt(AN)}${nm(i)}. ${c.latFace(p)?'Она лежит в боковой грани вместе с ребром основания и пересечёт его':'Она пересечёт плоскость другого основания'} — так получится проекция ${label} на основание.`,[],[pt(V.S),i]);
+    return mk('par',[i,c.latEdge],'Спроецируй точку на основание',`Через ${nm(i)} проведи прямую, параллельную боковым рёбрам. ${c.latFace(p)?'Она лежит в боковой грани и пересечёт ребро основания':'Она пересечёт плоскость другого основания'} — это будет проекция ${label} на основание.`,[c.latEdge],[i]);
   };
   // the projection point: crossing of the projecting line with the base edge of the lateral face
   const needProjPoint=(i,P1,label)=>{
     if(pt(P1)>=0||c.inBase(st.points[i].p))return null;
+    if(!c.latFace(st.points[i].p)){
+      // точка внутри другого основания: в плоскости через неё и боковое ребро XY основания дают параллельные прямые
+      const p=st.points[i].p,e=st.solid.edges.find(e=>c.inBase(V[e.a])!==c.inBase(V[e.b])&&len(sub(V[c.inBase(V[e.a])?e.b:e.a],p))>1e-4),X=c.inBase(V[e.a])?e.a:e.b,Y=X===e.a?e.b:e.a;
+      const top=lineIdx(V[Y],p),lat=fmt(X+Y);
+      if(top<0)return mk('line',[pt(V[Y]),i],'Проведи вспомогательную прямую в другом основании',`Соедини ${fmt(Y)} и ${nm(i)}. Плоскость через эту прямую и ребро ${lat} поможет найти проекцию ${label}.`,[],[pt(V[Y]),i]);
+      const d=st.lines[top].d,low=findLine(st,V[X],add(V[X],d));
+      if(low<0)return mk('par',[pt(V[X]),top],'Проведи параллельную прямую в основании',`Основания параллельны, поэтому плоскость через ребро ${lat} и ${nm(i)} пересекает их по параллельным прямым. Через ${fmt(X)} проведи прямую, параллельную ${lname(st.lines[top])}.`,[top],[pt(V[X])]);
+      return mk('cross',[projLine(p),low],'Отметь проекцию точки на основание',`Проектирующая прямая и ${lname(st.lines[low])} лежат в одной плоскости. Их пересечение — проекция ${label}.`,[projLine(p),low]);
+    }
     const be=c.baseEdgeOf(c.latFace(st.points[i].p)),ei=st.lines.findIndex(l=>l.kind==='edge'&&onLine(l,V[be[0]])&&onLine(l,V[be[1]]));
     const l=st.lines[ei],t=dot(sub(P1,l.p),l.d);
     if((t<-EPS||t>l.L+EPS)&&!st.ext.includes(l.edge))return mk('ext',[ei],'Продли ребро основания',`Проекция ${label} попадает на продолжение ребра ${lname(l)}. Продли его.`,[ei]);
@@ -465,6 +497,11 @@ function innerStep(st,c){
   const iO=pt(c.O),rr=st.points[c.R].p;
   if(lineIdx(rr,c.O)<0)return mk('line',[c.R,iO],'Проведи прямую к боковому ребру',`Прямая ${nm(c.R)}${nm(iO)} лежит в плоскости сечения и в одной плоскости с боковым ребром — она его пересечёт.`,[],[c.R,iO]);
   const ei=c.tg.ei;
+  if(c.tg.out){
+    const el=st.lines[ei];
+    if(!st.ext.includes(el.edge))return mk('ext',[ei],'Продли боковое ребро',`Прямая ${nm(c.R)}${nm(iO)} встретит ребро ${lname(el)} за пределами фигуры. Продли его.`,[ei]);
+    return mk('cross',[lineIdx(rr,c.O),ei],'Найди точку на продолжении бокового ребра',`Отметь, где ${nm(c.R)}${nm(iO)} пересекает продолжение ребра ${lname(el)}. Это точка плоскости сечения, и она лежит в плоскостях двух боковых граней — через неё найдём вершины.`,[lineIdx(rr,c.O),ei]);
+  }
   return mk('cross',[lineIdx(rr,c.O),ei],'Найди вершину сечения на боковом ребре',`Отметь, где ${nm(c.R)}${nm(iO)} пересекает ребро ${lname(st.lines[ei])}: это вершина сечения.`,[lineIdx(rr,c.O),ei]);
 }
 function extendEdge(st,li){
@@ -619,10 +656,11 @@ function judgeBuild(st,snap){
   if(newP.length)return {good:false,note:' Это вспомогательная точка: в плоскости сечения она не лежит, но через неё можно найти нужную.'};
   const sec=st.lines.slice(0,snap.nl).filter(inPl);
   for(const l of [...newL,...ext]){
-    const q=sec.find(q=>{const r=lineInter(l,q);return r.type==='point'&&len(r.p)<=FAR;});
+    const q=sec.find(q=>{const r=lineInter(l,q);return r.type==='point'&&len(r.p)<=FAR&&findPoint(st,r.p)<0;}); // уже отмеченное пересечение нового не даст
     if(q)return {good:true,note:` ${l.kind==='edge'?'Ребро':'Прямая'} ${lname(l)} лежит в одной плоскости с прямой ${lname(q)} — их можно пересечь.`};
   }
   if(newL.length)return {good:false,note:' Это вспомогательная прямая: в плоскости сечения она не лежит. Её можно пересекать с прямыми, которые лежат с ней в одной плоскости.'};
+  if(ext.some(l=>sec.some(q=>{const r=lineInter(l,q);return r.type==='point'&&findPoint(st,r.p)>=0;})))return {good:false,note:' Его пересечение с прямой сечения уже отмечено. Новую точку даст другая прямая.'};
   return {good:false,note:' Пересечь его пока не с чем: пригодится прямая сечения в той же плоскости.'};
 }
 const POLY_NAMES=['','','','треугольник','четырёхугольник','пятиугольник','шестиугольник','семиугольник','восьмиугольник'];
