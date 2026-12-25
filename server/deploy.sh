@@ -3,7 +3,8 @@
 # bash server/deploy.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
-H=${SECH_HOST:-sech@193.42.126.122}; K=${SECH_KEY:-$HOME/.ssh/sechenia_vps}
+H=${SECH_HOST:-sech@45.90.35.203}; K=${SECH_KEY:-$HOME/.ssh/sechenia_vps}
+node server/make-course.js
 ssh -i "$K" "$H" 'rm -rf ~/sech && mkdir -p ~/sech/js'
 scp -q -r -i "$K" server "$H":~/sech/
 scp -q -i "$K" js/core.js js/parse.js js/homework.js "$H":~/sech/js/

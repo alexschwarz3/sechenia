@@ -2265,3 +2265,243 @@ a.logo:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
 
 /* ===== v190 — вход при плохой сети: «Подключаемся…», «Сервер входа недоступен» + «Повторить», мелкий код причины ===== */
 .acc-diag{margin:0;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;user-select:all}
+
+/* ===== v193 — согласие строкой под кнопкой (без галочки); напоминание гостю «Сохрани прогресс» на главной ===== */
+.acc-legal-note{margin:-2px 0 0;font-size:12px;line-height:1.4;color:var(--muted)}
+.acc-legal-note a{color:var(--accent)}
+.acc-local{font-weight:600;color:var(--ink)}
+.acc-nudge{display:flex;gap:12px;align-items:flex-start;background:var(--panel);border-radius:20px;padding:14px 14px 12px;transition:opacity .2s,transform .2s}
+.acc-nudge.gone{opacity:0;transform:translateY(-6px)}
+.acc-nudge-ic{flex:none;width:40px;height:40px;border-radius:12px;background:var(--accent-soft);display:grid;place-items:center}
+.acc-nudge-ic .ic{width:22px;height:22px;fill:none;stroke:var(--accent);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.acc-nudge-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.acc-nudge-t b{font-weight:600;font-size:15px}
+.acc-nudge-t small{color:var(--muted);font-size:13px;line-height:1.4}
+.acc-nudge-b{display:flex;gap:6px;margin-top:8px}
+.acc-nudge-b .btn{min-height:36px!important;padding:6px 14px!important;font-size:14px!important}
+@media (prefers-reduced-motion: reduce){.acc-nudge{transition:none}}
+
+/* ===== v196: подвал с документами (тарифы, оферта, контакты, политика) — внизу главной и в настройках ===== */
+.app-foot{order:999;width:100%;margin:28px 0 8px;color:var(--muted);font-size:13px;line-height:1.5;text-align:center}
+.app-foot p{margin:0 0 2px}
+.app-foot a{color:var(--muted);text-decoration:none;white-space:nowrap}
+.app-foot a:hover{color:var(--accent);text-decoration:underline}
+.settings .set-docs .app-foot{margin:0 0 4px;text-align:left}
+
+/* ===== v197: «Полный доступ» на главной — строка-ссылка на /tarify/ под плитками ===== */
+.plus-card{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:16px;background:var(--panel);color:var(--ink);text-decoration:none;width:100%;box-sizing:border-box}
+.plus-card:hover{background:color-mix(in srgb,var(--panel) 92%,var(--accent))}
+.plus-card:active{transform:scale(.99)}
+.plus-ic{flex:none;width:38px;height:38px;border-radius:12px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center}
+.plus-ic .ic,.plus-go{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.plus-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.plus-t b{font-size:15px;font-weight:600}
+.plus-t small{font-size:13px;color:var(--muted);line-height:1.35}
+.plus-go{flex:none;color:var(--muted);width:18px;height:18px}
+@media (prefers-reduced-motion:reduce){.plus-card:active{transform:none}}
+
+/* ===== v199 — полный доступ: экран тарифов (как окно входа), замки на уроках закрытых тем, строка в настройках ===== */
+.pay-badge .pay-lock,.pay-badge .ic{width:26px;height:26px;fill:none;stroke:var(--accent);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.pay-incl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.pay-incl li{display:flex;gap:8px;align-items:flex-start;font-size:14px}
+.pay-incl .ic{flex:none;width:18px;height:18px;margin-top:1px;fill:none;stroke:var(--given);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.pay-plans{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pay-plan{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;border:0;border-radius:16px;padding:12px;background:var(--bg);color:inherit;font:inherit;cursor:pointer;box-shadow:inset 0 0 0 1.5px var(--rule)}
+.pay-plan b{font-weight:600;font-size:15px}
+.pay-plan .pay-price{font-size:24px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.pay-plan small{color:var(--muted);font-size:12px;line-height:1.3}
+.pay-plan:focus-visible{box-shadow:inset 0 0 0 2px var(--accent);outline:none}
+.pay-plan:active{transform:scale(.98)}
+.pay-guest{margin:0;font-size:13px;color:var(--muted)}
+.pay-mail .hw-field input{background:var(--bg)}
+.lesson-row.is-locked{opacity:.72}
+.lesson-row .pay-lock{flex:none;width:18px;height:18px;margin-left:auto;fill:none;stroke:var(--muted);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.pay-slot{display:flex;gap:10px;align-items:center;justify-content:space-between;background:var(--panel);border-radius:14px;padding:10px 12px}
+.pay-slot span{display:flex;flex-direction:column;min-width:0}
+.pay-slot b{font-weight:600;font-size:14px}
+.pay-slot small{color:var(--muted);font-size:12px}
+.pay-slot .btn{flex:none;min-height:34px!important;padding:6px 12px!important;font-size:13px!important}
+@media (max-width:360px){.pay-plans{grid-template-columns:1fr}}
+@media (prefers-reduced-motion: reduce){.pay-plan:active{transform:none}}
+
+/* окно оплаты: ни один тариф не выглядит «уже выбранным»; у «До экзамена» — метка на краю, нажатый — подсвечен */
+.pay-plan{position:relative}
+.pay-tag{position:absolute;top:-9px;right:10px;padding:1px 8px;border-radius:99px;font-size:11px;font-weight:600;color:#fff;background:var(--accent)}
+@media (hover:hover){.pay-plan:hover{box-shadow:inset 0 0 0 2px var(--accent)}}
+.pay-plan.is-picked{box-shadow:inset 0 0 0 2px var(--accent)}
+.pay-plans:has(.is-picked) .pay-plan:not(.is-picked){opacity:.5}
+#pay-msg.is-info{color:var(--muted)}
+
+/* ряд кнопок после решения на телефоне: одна строка, одна высота, ничего не вылезает.
+   «Поделиться» — только значок, «Обосновать» — без второго слова, «Ещё» — той же высоты */
+@media (max-width:600px){
+  .goal-actions>.btn,.goal-actions .more-wrap .btn{white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis}
+  .goal-actions .more-wrap{display:flex;min-width:0;flex:0 0 auto!important}
+  .goal-actions .more-wrap>#btn-more{padding-left:12px!important;padding-right:10px!important}
+  .goal-actions .more-wrap>.btn{flex:1;height:auto}
+  .goal-actions{align-items:stretch}
+  #btn-share{flex:0 0 46px!important;width:46px;padding:0!important;gap:0}
+  #btn-share .lbl{display:none}
+  #btn-share .ic{margin:0}
+  #btn-justify .lbl-long{display:none}
+}
+@media (max-width:430px){
+  .goal-actions>.btn:not(.go),.goal-actions .more-wrap>.btn{font-size:15px!important;padding-left:6px!important;padding-right:6px!important}
+}
+@media (max-width:380px){
+  .goal-actions{gap:6px!important}
+  .goal-actions>.btn:not(.go),.goal-actions .more-wrap>.btn{font-size:14px!important;padding-left:4px!important;padding-right:4px!important}
+  .goal-actions .more-wrap>#btn-more{padding-left:10px!important;padding-right:8px!important}
+  #btn-share{flex-basis:42px!important;width:42px}
+}
+
+/* «Угадай форму» на телефоне: карточки и текст — по тем же краям, что кнопки над ними */
+@media (max-width:600px){
+  #goal-choices.guess{padding-left:14px!important;padding-right:14px!important}
+  #goal-choices.guess .guess-q{margin-left:0;margin-right:0}
+}
+
+/* обратная связь: карточка «Есть идея…» внизу главной и две кнопки в настройках */
+.idea-wrap{display:flex;flex-direction:column;gap:4px;width:100%;order:998} /* на телефоне колонки раскрыты (contents) — карточка последней, перед подвалом */
+.idea-card .plus-ic .ic{fill:none}
+.idea-mail{margin:0 4px;font-size:12px;color:var(--muted)}
+.idea-mail a{color:inherit}
+.set-fb{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 6px}
+.set-fb .btn{min-height:40px;font-size:14px;text-decoration:none;white-space:nowrap}
+@media (max-width:360px){.set-fb{grid-template-columns:1fr}}
+
+/* фирменные логотипы Telegram и Google — в своих цветах; кнопки «Открыть Telegram» / «Продолжить с Google» — белые
+   по правилам бренда Google (светлая кнопка, тёмный текст, серая рамка), в тёмной теме тоже */
+.acc-brand{flex:none;width:20px;height:20px;stroke:none!important;fill:initial}
+.acc-g{display:inline-grid!important;place-items:center;flex:none;width:22px;height:22px;border-radius:50%;background:#fff!important;box-shadow:inset 0 0 0 1px rgba(0,0,0,.1)!important}
+.acc-g .acc-brand{width:16px;height:16px}
+.acc-badge .acc-brand.acc-tg{width:30px;height:30px}
+.acc-badge .acc-g{width:32px;height:32px}.acc-badge .acc-g .acc-brand{width:22px;height:22px}
+.btn.acc-brandbtn{background:#fff!important;color:#1f1f1f!important;box-shadow:inset 0 0 0 1px #747775!important;font-weight:600}
+.btn.acc-brandbtn:hover{background:#f6f8fc!important}
+.btn.acc-brandbtn .acc-brand.acc-tg,.acc-go .acc-brand.acc-tg{width:22px;height:22px}
+.acc-m-t b{display:inline-flex;align-items:center;gap:6px}
+.acc-m-t b .acc-brand.acc-tg{width:18px;height:18px}.acc-m-t b .acc-g{width:18px;height:18px}.acc-m-t b .acc-g .acc-brand{width:13px;height:13px}
+.acc-brand *{stroke:none!important}
+
+/* настройки: «Напоминать в Telegram» — подпись слева, выбор времени справа */
+.acc-remind{display:flex!important;flex-direction:row!important;align-items:center;justify-content:space-between;gap:12px;margin-top:8px}
+.acc-remind label{display:flex;flex-direction:column;gap:2px;min-width:0}
+.acc-remind b{font-weight:600;font-size:15px}
+.acc-remind small{color:var(--muted);font-size:12.5px;line-height:1.3}
+.acc-remind-sel{flex:none;font:inherit;font-size:15px;color:var(--ink);background:var(--bg);border:0;border-radius:10px;padding:8px 10px;min-height:40px}
+
+/* ---- настройки: подписи групп «Фигура» и «Тема» в разделе «Вид» ---- */
+.set-sub{margin:6px 0 6px;font-size:13px;color:var(--muted)}
+
+/* цена запуска на экране оплаты: старая цена зачёркнута, строка-пометка над тарифами */
+.pay-plan .pay-price s{font-size:15px;font-weight:500;color:var(--muted);margin-left:4px;text-decoration-thickness:1.5px}
+.pay-launch{margin:0 0 8px;font-size:13px;font-weight:600;color:var(--accent);text-align:center}
+
+/* v226: пока спрашиваем «сколько сторон», на экране один вопрос — одной карточкой; цель шага и кнопки появятся после ответа */
+.sheet:has(>#goal-choices.guess:not([hidden]))>.goalbar{display:none!important}
+#goal-choices.guess:not([hidden]){margin:0 8px 8px!important;padding:16px 14px 6px!important;border:0!important;border-radius:22px!important;background:var(--panel)!important;box-shadow:0 8px 30px rgba(0,0,0,.08)}
+#goal-choices.guess .guess-q{margin:0 0 6px;font-size:14px}
+#goal-choices.guess .guess-q b{font-size:18px;line-height:1.25;margin-bottom:3px}
+#goal-choices.guess .guess-skip{min-height:44px;margin:0;display:inline-flex;align-items:center;padding:0 16px}
+/* на компьютере вопрос стоит сверху, там же, где потом появится цель шага; на телефоне боком — правой колонкой, как задание */
+@media (min-width:761px){#goal-choices.guess:not([hidden]){position:static!important;flex:none;margin:12px 12px 0!important;padding:14px 16px 4px!important}}
+@media (orientation:landscape) and (max-height:500px){
+  html body.in-train:not(.x) .sheet>#goal-choices.guess:not([hidden]){position:static!important;order:2;flex:none!important;width:300px!important;height:100%!important;box-sizing:border-box;margin:0!important;padding:12px 14px!important;border-radius:0!important;
+    grid-template-columns:1fr 1fr;align-content:center;box-shadow:-1px 0 0 var(--border)!important;overflow:auto}
+}
+
+/* v233: по отзыву первого посетителя — стрелки тем в один ряд; заголовок настроек с крестиком всегда на виду */
+.topic-head{width:100%;box-sizing:border-box}.topic-head .topic-main{flex:1 1 auto}.topic-head .topic-chev{margin-left:auto}
+body:has(#settings:not([hidden])) .stats-ban{display:none}
+#settings:not([hidden]) .set-head{position:sticky;top:-10px;z-index:3;background:var(--bg);margin:0 -16px;padding:8px 16px}
+
+/* ===== установка как приложение (js/install.js): плашка на главной и шаги для iPhone ===== */
+.app-ban{position:fixed;z-index:58;left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));max-width:430px;margin:0 auto;
+  display:flex;align-items:center;gap:10px;padding:10px 12px 10px 4px;border-radius:20px;background:var(--panel);color:var(--ink);box-shadow:0 10px 34px rgba(0,0,0,.2),0 0 0 .5px var(--border);animation:app-in .4s cubic-bezier(.2,1.1,.3,1)}
+.app-ban img{flex:none;border-radius:11px}
+.app-ban p{flex:1;min-width:0;margin:0;display:flex;flex-direction:column;font-size:13px;line-height:1.3}
+.app-ban p b{font-size:15px}.app-ban p span{color:var(--muted)}
+.app-ban button{border:0;font:inherit;cursor:pointer;color:inherit}
+.app-x{flex:none;width:36px;height:44px;margin-right:-8px;background:none;color:var(--muted)!important;display:grid;place-items:center}.app-x .ic{width:16px;height:16px}
+.app-go{flex:none;min-height:44px;padding:0 14px;border-radius:999px;background:var(--accent-soft);color:var(--accent)!important;font-weight:600!important;font-size:14px!important}
+.app-ban button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (max-width:760px){.app-ban{bottom:calc(84px + env(safe-area-inset-bottom,0px))}}
+@keyframes app-in{from{opacity:0;transform:translateY(16px)}}
+.app-steps{border:0;padding:0;margin:auto auto 0;width:100%;max-width:440px;background:var(--panel);color:var(--ink);border-radius:24px 24px 0 0;animation:app-in .35s cubic-bezier(.32,.72,0,1)}
+.app-steps::backdrop{background:rgba(0,0,0,.45)}
+.app-steps-in{padding:24px 20px calc(16px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:12px}
+.app-steps h2{margin:0;font:700 22px/1.2 var(--f-display);letter-spacing:-.02em}
+.app-steps ol{list-style:none;margin:4px 0;padding:0;display:flex;flex-direction:column;gap:16px}
+.app-steps li{display:flex;gap:14px;align-items:center}
+.app-steps li>.ic{flex:none;box-sizing:border-box;width:44px;height:44px;padding:10px;border-radius:12px;background:var(--accent-soft);color:var(--accent)}
+.app-steps li p{margin:0;display:flex;flex-direction:column;font-size:14px;line-height:1.35}.app-steps li b{font-size:16px;font-weight:600}.app-steps li span,.app-note{color:var(--muted)}
+.app-note{margin:0;font-size:14px;line-height:1.4}
+.app-acc{border:0;background:none;padding:6px 0;font:inherit;font-weight:600;color:var(--accent);cursor:pointer}
+.app-steps .btn{width:100%;min-height:48px;justify-content:center}
+@media (min-width:761px){.app-steps{margin:auto;border-radius:24px}}
+@media (prefers-reduced-motion:reduce){.app-ban,.app-steps{animation:none}}
+
+/* ---------- уроки: ответ тренажёра под полем, подсказки по ступеням, «Назад» к правилу ---------- */
+.num-fb{grid-column:1/-1;margin:0;padding:10px 12px;border-radius:12px;font-size:15px;line-height:1.45;background:var(--chip);color:var(--ink);max-height:34vh;overflow-y:auto}
+.num-fb.err{background:color-mix(in srgb,var(--err,#c62828) 10%,var(--panel))}
+.num-fb.hint{background:color-mix(in srgb,var(--accent) 11%,var(--panel))}
+.num-more{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 18px}
+.num-more .textbtn,.to-theory{min-height:40px;padding:4px 0}
+.to-theory{grid-column:1/-1;justify-self:start}
+.num-more [hidden],.num-fb[hidden]{display:none}
+.slide-nav{display:flex;gap:10px;position:sticky;bottom:14px;margin-top:4px}
+.slide-nav .btn.primary{position:static;flex:1 1 auto}
+.slide-nav #slide-back{min-height:50px;background:var(--chip)}
+.slide-nav [hidden]{display:none}
+.slide.slide-task{padding-bottom:12px}
+.num-form:has(.num-fb:not([hidden])) .num-help{display:none}
+@media (max-height:620px){.num-help{display:none}.num-fb{max-height:26vh}}
+.m-sub{font-size:.68em;vertical-align:-.28em;line-height:0}
+.num-tab{grid-column:1/-1}
+.num-tab table{width:100%;border-collapse:collapse;background:var(--chip);border-radius:12px;font-size:15px}
+.num-tab th,.num-tab td{padding:5px 6px;text-align:center;font-weight:500}
+.num-tab th{font-weight:600}
+.num-tab[hidden]{display:none}
+/* «нажми на рисунок» */
+.tap-note{grid-column:1/-1;margin:0;color:var(--muted);font-size:15px}
+.tap-show{min-height:40px;justify-self:end}
+.slide-pic [data-tap]{cursor:pointer}
+.slide-pic path[data-line].tap-ok{stroke:var(--given);stroke-width:4.5}
+.slide-pic path[data-line].tap-bad{stroke:#d6336c;stroke-width:4.5}
+.slide-pic circle[data-line].tap-ok{fill:var(--given);r:6px}
+.slide-pic circle[data-line].tap-bad{fill:#d6336c;r:6px}
+.slide-pic path[data-line][stroke="none"].tap-ok{fill:rgba(47,158,68,.45);stroke:none}
+.slide-pic path[data-line][stroke="none"].tap-bad{fill:rgba(214,51,108,.4);stroke:none}
+.slide-pic path[data-tap][stroke="transparent"]{stroke:transparent!important}
+
+/* ---------- разделы: карточки на главной и страница раздела ---------- */
+.course-cards{display:grid;gap:12px}
+.course-cards[hidden],#learn-list[hidden]{display:none!important}
+.course-card{display:grid;grid-template-columns:72px minmax(0,1fr);gap:16px;align-items:center;width:100%;padding:18px;border:0;border-radius:22px;background:var(--panel);color:var(--ink);font:inherit;text-align:left;cursor:pointer;transition:transform .15s}
+.course-card:active{transform:scale(.985)}
+.course-card:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.cc-art svg{display:block;width:72px;height:72px}
+.cc-main{display:flex;flex-direction:column;gap:4px;min-width:0}
+.cc-main b{font-size:20px;line-height:1.2;letter-spacing:-.01em}
+.cc-main span{color:var(--muted);font-size:14.5px;line-height:1.35}
+.cc-main small{color:var(--muted);font-size:13.5px}
+.cc-bar{display:block;height:6px;border-radius:3px;background:var(--chip);overflow:hidden;margin:6px 0 2px}
+.cc-bar i{display:block;height:100%;border-radius:3px;background:var(--section)}
+.course-back{display:inline-flex;align-items:center;gap:4px;min-height:44px;padding:0;flex:1 0 100%;justify-content:flex-start}
+.course-back[hidden]{display:none}
+.path-head:has(#course-back:not([hidden])){flex-wrap:wrap}
+.course-page>.home-top,.course-page .hc-main1,.course-page .activity-column{display:none!important}
+.topic-grade{margin:16px 4px 2px;font:600 15px/1.3 var(--f-body);color:var(--muted)}
+.lcard-flat{display:flex;justify-content:center;margin:4px 0 10px}
+.lcard-flat[hidden]{display:none}
+#path-count[hidden]{display:none}
+.topic .topic-num.topic-solid{color:var(--ink)!important}
+#path-count[hidden]{display:none!important}
+@media (min-width:1100px){#view-learn.course-page:not([hidden]){grid-template-columns:minmax(0,1fr)!important;max-width:860px!important}#view-learn.course-page>*{grid-column:1!important}}
+.num-form{grid-template-columns:minmax(0,1fr) auto auto}
+.num-form:has(.num-key[hidden]) #num-in{grid-column:1/3}
+.num-key{width:48px;height:46px;border:0;border-radius:14px;background:var(--chip);color:var(--ink);font:600 19px var(--f-body);cursor:pointer}
+.num-key[hidden]{display:none}
+/* низкий экран (открыты панели браузера): рисунок меньше, чтобы условие было видно */
+@media (max-height:760px) and (max-width:760px){.slide-task .slide-pic svg{max-height:25vh}.slide-task .slide-inner{padding-top:12px;gap:8px}.slide-task .slide-title{display:none}}

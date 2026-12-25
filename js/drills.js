@@ -48,7 +48,7 @@ function drWrongs(s,strict){
   for(let a=0;a<surf.length;a++)for(let b=a+1;b<surf.length;b++){
     const i=surf[a],j=surf[b],P=s.points[i].p,Q=s.points[j].p;
     if(findLine(s,P,Q)>=0||S.faces.some(f=>inFacePlane(f,P)&&inFacePlane(f,Q)))continue;
-    out.push({kind:'line',text:`Соединить ${DR_P(s,i)} и ${DR_P(s,j)}`,why:`${DR_P(s,i)} и ${DR_P(s,j)} не лежат в одной грани: такой отрезок прошёл бы внутри фигуры.`});
+    out.push({kind:'line',text:`Соединить ${DR_P(s,i)} и ${DR_P(s,j)}`,why:`${DR_P(s,i)} и ${DR_P(s,j)} не лежат в одной грани: отрезок прошёл бы внутри фигуры, стороной сечения он не будет.`});
   }
   // параллельная, которая уходит из всех граней точки
   for(const i of surf)for(const li of aLines){

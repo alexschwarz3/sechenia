@@ -1,7 +1,9 @@
 // Прогон курса без браузера: каждый сценарный шаг выполним, каждое построение решается.
 // Запуск: node tests/lessons.test.js
 const C=require('../js/core.js');
-const {LESSONS,LEVELS,PLACEMENT,PICS,QUIZ}=require('../js/lessons.js');
+// «Нет урока» и «Урок вне курса» печатает сам lessons.js — здесь это ошибка (часто повтор названия)
+const lost=[];{const e=console.error;console.error=(...x)=>{lost.push(x.join(' '));e(...x);};}
+const {LESSONS,LEVELS,PLACEMENT,PICS,QUIZ,COURSE}=require('../js/lessons.js');
 // упражнения-вопросы из js/drills.js: в браузере они видят core.js как общие глобальные имена, здесь — через vm
 const vm=require('vm'),fs=require('fs'),path=require('path');
 const {CALC}=require('../js/calc.js');
@@ -73,8 +75,19 @@ function run(def,name){
     }
   });
 }
+for(const x of lost)fail('порядок курса',x);
+{const t=LESSONS.map(l=>l.title);for(const x of new Set(t.filter((v,i)=>t.indexOf(v)!==i)))fail(x,'название урока повторяется');}
 // theory question banks
 for(const lv in QUIZ)QUIZ[lv].forEach((q,k)=>{if(!(q.correct>=0&&q.correct<q.options.length))fail(`вопрос ${lv}.${k}`,'неверный индекс');if(new Set(q.options.map(o=>o.t)).size!==q.options.length)fail(`вопрос ${lv}.${k}`,'повтор варианта');});
+// ответ ручной задачи совпадает с последним числом в её «Решении»
+{const num=t=>{t=t.replace(/[°\s]/g,'').replace(/,/g,'.').replace(/·/g,'*').replace(/−/g,'-');if(!/^[-0-9.√/*()]+$/.test(t))return NaN;try{return Function('return '+t.replace(/(\d)√/g,'$1*√').replace(/√(\d+)/g,'Math.sqrt($1)'))();}catch(e){return NaN;}};let n=0,skip=[];
+  for(const l of LESSONS)l.steps.forEach((x,k)=>{const y=l.steps[k+1];if(x.type!=='number'||x.value==null||!y||y.title!=='Решение')return;
+    const all=y.text.join(' ').split(/[=≈;]|, |: |\. | это | угол | по | равен /).map(q=>num(q.replace(/[а-яё]+/gi,'').trim().replace(/[.,]$/,''))).filter(v=>!isNaN(v));
+    if(all.some(v=>Math.abs(v-x.value)<=.006*Math.max(1,Math.abs(x.value))))n++;else skip.push(l.title+': '+x.cond+' → '+x.value+' | '+y.text.join(' '));});
+  for(const q of skip)fail('решение не даёт ответа',q);console.log(`Ручные задачи: ${n} решений сверено с ответом`);}
+// верный вариант не выдаёт себя длиной
+{let n=0;const look=(w,o,c)=>{const L=o.map(x=>String(x.t).length),m=Math.max(...L.filter((_,i)=>i!==c));if(L[c]>30&&L[c]>1.7*m){n++;if(process.argv.includes('-v'))console.log('  длинный верный вариант:',w,'|',o[c].t);}};
+  for(const l of LESSONS)for(const x of l.steps)if(x.type==='choice')look(l.title,x.options,x.correct);for(const k in QUIZ)for(const q of QUIZ[k])look('тест '+k,q.options,q.correct);console.log('Верных вариантов заметно длиннее остальных:',n);}
 LESSONS.forEach((l,i)=>{
   if(!LEVELS[l.level])fail(l.title,'нет темы '+l.level);
   if(l.quiz){if(l.quiz.levels.some(v=>!QUIZ[v]||QUIZ[v].length<l.quiz.count&&l.quiz.levels.length===1))fail(l.title,'мало вопросов');console.log(`${i+1}. [тема ${l.level+1}] ${l.title}: тест, ${l.quiz.count} вопросов`);return;}

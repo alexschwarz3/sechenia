@@ -6,28 +6,62 @@ const store={get(k,d){try{const v=localStorage.getItem(k);return v===null?d:v;}c
 
 const ICON_ARROW='<svg class="ic ic-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M14 7l5 5-5 5"/></svg>';
 const ICON_CHECK='<svg class="ic ic-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"/></svg>';
+// вид в покое — объёмный: фигура стоит к ученику углом (morph=1), как живой предмет, а не плоский чертёж
+// вид в покое: «как в тетради» (учебная проекция, morph 0) или «объёмный» (фигура стоит углом, morph 1) — выбор в настройках
 const LINE_R=4.5,VIEW0={yaw:0,pitch:0};
+const restMorph=()=>typeof cfg!=='undefined'&&cfg.view==='book'?0:1;
 let solidKey=store.get('sech-solid','cube'),level=+store.get('sech-level','1'),presetKey='',presetTitle='';
 let mode=store.get('sech-mode','guide');
 let st=null,sel=null,undo=[],stepsDone=0,totalSteps=0,expected=null,hintHL=null,solved=false,revealed=false;
 let yaw=VIEW0.yaw,pitch=VIEW0.pitch,zoom=1,hover=null,mouse=null,panX=0,panY=0,panO=[0,0];
-// Motion: the drawing chases the finger (tYaw/tPitch) a little behind, keeps turning after a flick
-// and slows down; while held it steps back a bit («lifted») and settles when let go.
+// Motion: while held, the drawing sticks to the finger; after a flick it keeps turning and slows down.
+// Everything is counted in milliseconds, not in frames: the same feel at 30, 60 and 120 frames a second.
 // morph: 0 = the textbook view at rest, 1 = a plain 3D view once the student turns the solid.
 let tYaw=yaw,tPitch=pitch,vYaw=0,vPitch=0,morph=0,morphT=0,lift=1,liftT=1,lastMv=null;
 const YO=-0.5,PO=0.36;
-function setView0(){cutCam=null;yaw=tYaw=VIEW0.yaw;pitch=tPitch=VIEW0.pitch;vYaw=vPitch=0;morph=morphT=0;lift=liftT=1;panX=panY=0;cutStart=liftStart=-1e9;}
+// угол обзора в покое подбирается под фигуру: вершины не наезжают друг на друга и на рёбра
+// (у куба — стоит углом, у призмы и пирамиды — поворот, где все вершины разнесены)
+const VIEW_CACHE={};
+function bestView(S){
+  if(!S)return {yaw:-0.22,pitch:0.1};
+  const key=S.key+'|'+Object.keys(S.V).join('');if(VIEW_CACHE[key])return VIEW_CACHE[key];
+  const P0=0.5,c=S.center,R=Math.max(...Object.values(S.V).map(v=>len(sub(v,c))));let best=null;
+  for(let Y=-1.4;Y<=1.4;Y+=0.04){
+    const cy=Math.cos(Y),sy=Math.sin(Y),cp=Math.cos(P0),sp=Math.sin(P0);
+    const pr=Object.values(S.V).map(v=>{const d=sub(v,c),x1=cy*d[0]+sy*d[2],z1=-sy*d[0]+cy*d[2];return [x1/R,(cp*d[1]-sp*z1)/R];});
+    let m=Infinity;for(let i=0;i<pr.length;i++)for(let j=i+1;j<pr.length;j++)m=Math.min(m,Math.hypot(pr[i][0]-pr[j][0],pr[i][1]-pr[j][1]));
+    // вершина не должна лежать на чужом ребре
+    for(const e of S.edges){const a=pr[Object.keys(S.V).indexOf(e.a)],b=pr[Object.keys(S.V).indexOf(e.b)];
+      pr.forEach((q,k)=>{const n=Object.keys(S.V)[k];if(n===e.a||n===e.b)return;const ab=[b[0]-a[0],b[1]-a[1]],t=Math.max(0,Math.min(1,((q[0]-a[0])*ab[0]+(q[1]-a[1])*ab[1])/(ab[0]**2+ab[1]**2||1)));
+        m=Math.min(m,1.4*Math.hypot(q[0]-a[0]-t*ab[0],q[1]-a[1]-t*ab[1]));});}
+    const score=m-0.04*Math.abs(Y+0.7); // при равных — ближе к привычному виду «углом слева»
+    if(!best||score>best.s)best={s:score,Y};
+  }
+  return VIEW_CACHE[key]={yaw:best.Y-YO,pitch:P0-PO};
+}
+function setView0(){Object.assign(VIEW0,restMorph()&&typeof st!=='undefined'&&st&&st.solid?bestView(st.solid):{yaw:0,pitch:0});cutCam=null;yaw=tYaw=VIEW0.yaw;pitch=tPitch=VIEW0.pitch;vYaw=vPitch=0;morph=morphT=restMorph();lift=liftT=1;panX=panY=0;cutStart=liftStart=-1e9;}
 // the camera of the cut moves along a smooth curve (slow start, slow stop) — no jerk when the cut begins
 let cutCam=null;
+let cutHand=-1,liftCut=0; // ученик взял фигуру рукой: камера разреза больше не вмешивается, показ сечения сразу убирается
+function takeOver(){cutCam=null;cutView=null;cutHand=cutStart;const n=performance.now(),t=n-liftStart;if(t>=0&&t<2400&&liftCut<liftStart)liftCut=n;else if(t<0)liftStart=-1e9;}
+let frameAt=0,frameDt=16.7; // сколько прошло с прошлого кадра
+const tickFrame=()=>{const n=performance.now(),d=n-frameAt;frameAt=n;frameDt=d>120?16.7:Math.min(50,Math.max(1,d));};
+const damp=k=>1-Math.pow(1-k,frameDt/16.7); // доля пути за этот кадр, если за кадр в 1/60 с проходим k
+const V_STOP=2e-5,V_MAX=0.012; // скорость докрутки, рад/мс
 function stepMotion(){
   if(cutCam&&MOTION){const u=(performance.now()-cutCam.t0)/cutCam.dur;
     if(u<1&&!(down&&down.moved)){const e=easeIO(u);yaw=cutCam.y0+(cutCam.y1-cutCam.y0)*e;pitch=cutCam.p0+(cutCam.p1-cutCam.p0)*e;morph=cutCam.m0+(cutCam.m1-cutCam.m0)*e;return true;}
     cutCam=null;}
-  if(!down||!down.moved){if(Math.abs(vYaw)+Math.abs(vPitch)>1e-4){tYaw+=vYaw;tPitch=Math.max(-1.3,Math.min(1.3,tPitch+vPitch));vYaw*=0.92;vPitch*=0.92;}else vYaw=vPitch=0;}
-  const tc=performance.now()-cutStart,k=MOTION?(tc>=0&&tc<CUT_END+800?0.05:0.28):1;let moving=false;
+  const held=down&&down.moved;
+  if(!held){
+    if(Math.abs(vYaw)+Math.abs(vPitch)>V_STOP){const f=Math.exp(-frameDt/260),w=260*(1-f); // путь за кадр при затухании exp(−t/260 мс)
+      yaw+=vYaw*w;tYaw+=vYaw*w;const np=Math.max(-1.3,Math.min(1.3,tPitch+vPitch*w));pitch+=np-tPitch;tPitch=np;vYaw*=f;vPitch*=f;}
+    else vYaw=vPitch=0;}
+  const tc=performance.now()-cutStart,k=MOTION?damp(tc>=0&&tc<CUT_END+800?0.05:0.28):1;let moving=false;
   const go=(v,t,e)=>{const d=t-v;if(Math.abs(d)>e){moving=true;return v+d*k;}return t;};
-  yaw=go(yaw,tYaw,1e-4);pitch=go(pitch,tPitch,1e-4);morph=go(morph,morphT,2e-3);lift=go(lift,liftT,1e-3);
-  return moving||Math.abs(vYaw)+Math.abs(vPitch)>1e-4;
+  if(held){yaw=tYaw;pitch=tPitch;}else{yaw=go(yaw,tYaw,1e-4);pitch=go(pitch,tPitch,1e-4);}
+  morph=go(morph,morphT,2e-3);lift=go(lift,liftT,1e-3);
+  return moving||Math.abs(vYaw)+Math.abs(vPitch)>V_STOP;
 }
 let screenLines=[],screenPts=[],hoverCross=null,screenCands=[],cands=[];
 let fitSc=null,fitCy=0,fitW=0,fitH=0,fitAnim=false,fitAx=0,fitAy=0;
@@ -64,7 +98,7 @@ const ease=t=>1-Math.pow(1-Math.min(1,Math.max(0,t)),3);
 let labels={},labAnim=false; // remembered label spots per point
 let solvedCount=+store.get('sech-solved','0')||0;
 // user settings (gear in the header); defaults keep the learning-first behaviour
-const CFG0={autoPts:false,autoExt:false,sens:1,invY:false,theme:'system',bigLabels:false,grid:true};
+const CFG0={autoPts:false,autoExt:false,sens:1,invY:false,theme:'system',bigLabels:false,grid:true,view:'3d'};
 let cfg=(()=>{try{return Object.assign({},CFG0,JSON.parse(store.get('sech-cfg','{}')));}catch(e){return {...CFG0};}})();
 const saveCfg=()=>store.set('sech-cfg',JSON.stringify(cfg));
 function applyTheme(){if(cfg.theme==='system')document.documentElement.removeAttribute('data-theme');else document.documentElement.setAttribute('data-theme',cfg.theme);}
@@ -77,7 +111,6 @@ const helpersOn=()=>!(lesson&&lesson.placement);
 let sbx=null,sbxStale=false,sbDrag=null,sbProj=null,sbVis=null,sbRaf=0,sbPend=null;
 let lesson=null; // {i, def, step, finished, placement?, review?, results?, secDone, tried}
 let stepHelp=false; // the student used a hint or "do it for me" on the current step
-const strict=()=>!!lesson||mode==='guide';
 const DAY=864e5;
 // progress: {lessonIndex: {done, tested, box, due}} — box/due drive spaced review (REVIEW_DAYS)
 // progress is stored by lesson title, so lessons can be added and reordered; the old format was by position
@@ -135,7 +168,7 @@ function addActivity(kind){
 const daysWord=n=>n%10===1&&n%100!==11?'день':n%10>=2&&n%10<=4&&(n%100<10||n%100>=20)?'дня':'дней';
 const topicDone=k=>{const ids=LESSONS.map((l,i)=>i).filter(i=>LESSONS[i].level===k),d=lessonsDone();return ids.length&&ids.every(i=>d.includes(i));};
 const BADGES=[
-  {id:'first',title:'Первое сечение',sub:'Реши первую задачу',ic:'cube',got:()=>solvedCount>=1||lessonsDone().length>=1},
+  {id:'first',title:'Первый шаг',sub:'Пройди урок или реши задачу',ic:'cube',got:()=>solvedCount>=1||lessonsDone().length>=1},
   {id:'goal',title:'Цель дня',sub:'Выполни цель дня',ic:'target',got:()=>Object.values(days).some(q=>q.met)},
   {id:'s3',title:'3 дня подряд',sub:'Серия 3 дня',ic:'flame',n:3,got:()=>streakNow()>=3},
   {id:'s7',title:'Неделя подряд',sub:'Серия 7 дней',ic:'flame',n:7,got:()=>streakNow()>=7},
@@ -143,10 +176,10 @@ const BADGES=[
   {id:'daily',title:'Задача дня',sub:'Реши задачу дня',ic:'star',got:()=>!!store.get('sech-daily-done','')},
   {id:'topic',title:'Первая тема',sub:'Пройди целую тему',ic:'check',got:()=>LEVELS.some((_,k)=>topicDone(k))},
   {id:'photo',title:'Своя задача',sub:'Реши задачу с фото',ic:'cam',got:()=>store.get('sech-own-done','')==='1'},
-  {id:'trace',title:'Метод следов',sub:'Пройди тему 5',ic:'trace',got:()=>topicDone(4)},
+  {id:'trace',title:'Метод следов',sub:'Пройди тему «Метод следов»',ic:'trace',got:()=>topicDone(4)},
   {id:'t50',title:'50 задач',sub:'Реши 50 задач',ic:'cube',n:50,got:()=>solvedCount>=50},
   {id:'s30',title:'Месяц подряд',sub:'Серия 30 дней',ic:'flame',n:30,got:()=>streakNow()>=30},
-  {id:'course',title:'Курс пройден',sub:`Все ${LEVELS.length} тем`,ic:'cup',got:()=>lessonsDone().length===LESSONS.length},
+  {id:'course',title:'Курс пройден',sub:'Все темы одного раздела',ic:'cup',got:()=>{const d=new Set(lessonsDone());return COURSES.list().some(c=>COURSES.lessons(c.id).every(i=>d.has(i)));}},
 ];
 function checkBadges(){
   const fresh=[];
@@ -178,7 +211,17 @@ function showToast(m){
 function seeded(str){let h=1779033703^str.length;for(let i=0;i<str.length;i++){h=Math.imul(h^str.charCodeAt(i),3432918353);h=h<<13|h>>>19;}
   return ()=>{h=Math.imul(h^h>>>16,2246822507);h=Math.imul(h^h>>>13,3266489909);h^=h>>>16;return (h>>>0)/4294967296;};}
 const DAILY_SOLIDS=['cube','prism','pyr4','tetra'];
-function dailyTask(){const r=seeded('sech-'+dayKey()),key=DAILY_SOLIDS[Math.floor(r()*4)],lv0=1+Math.floor(r()*2),lv=store.get('sech-aim','')==='exam'?2:lv0;return {key,lv,given:makeTask(key,lv,r)};}
+// новичку задача дня посильная: до 4 шагов. Уровень на сегодня запоминаем, чтобы задача не сменилась посреди дня
+function dailyEasy(){
+  const k='sech-daily-easy',sv=store.get(k,'').split('|');if(sv[0]===dayKey())return sv[1]==='1';
+  const self=store.get('sech-self',''),n=lessonsDone().length,easy=self==='new'?n<17&&solvedCount<15:!self&&n<3&&solvedCount<5;
+  if(store.get('sech-onb','')==='1')store.set(k,dayKey()+'|'+(easy?1:0));return easy; // пока идёт знакомство, ответ ещё может поменяться
+}
+function dailyTask(){
+  const r=seeded('sech-'+dayKey()),key=DAILY_SOLIDS[Math.floor(r()*4)],lv0=1+Math.floor(r()*2);
+  if(dailyEasy())for(let t=0;t<30;t++){const given=makeTask(key,0,r),s=given&&newState(SOLIDS[key],given),n=s?remainingSteps(s):-1;if(n>0&&n<=4)return {key,lv:0,given};}
+  const lv=store.get('sech-aim','')==='exam'?2:lv0;return {key,lv,given:makeTask(key,lv,r)};
+}
 let dailyOn=null;
 
 // ---------- отклик: короткая вибрация на верный шаг, двойная — на ошибку ----------
@@ -265,6 +308,7 @@ function redoAfter(clean){
   redoSet([{id:now.toString(36),key,solid:solidKey,given:st.given,box:0,due:now+DAY,at:now},...a]);
 }
 function startRedo(){
+  if(typeof SECH_PAY!=='undefined'&&!SECH_PAY.feature('redo'))return;
   const t=dueRedo()[0];if(!t)return goLearn();
   $('lcard').hidden=true;lesson=null;walk=null;ownTask=null;customSolid=null;presetKey='';dailyOn=null;bankCur=null;
   history.replaceState(null,'',location.pathname+location.search);
@@ -338,9 +382,9 @@ const guessable=()=>!lesson&&!walk&&!hwRun&&!revealed&&st&&st.truth&&st.truth.le
 function renderGuess(){
   const ch=$('goal-choices');
   if(!(guess&&guess.ask&&!solved&&!lesson&&!walk)){if(ch.classList.contains('guess')){ch.classList.remove('guess');ch.hidden=true;ch.innerHTML='';}return;}
-  ch.hidden=false;ch.classList.add('guess');
+  ch.hidden=false;ch.classList.remove('long-opts');ch.classList.add('guess');
   if(ch.querySelector('[data-guess]'))return;
-  ch.innerHTML=`<p class="guess-q"><b>Угадай форму</b>Сколько сторон будет у сечения? Ответ проверим, когда построишь.</p>`
+  ch.innerHTML=`<p class="guess-q"><b>Сколько сторон будет у сечения?</b>Угадай, а потом построй и проверь.</p>`
     +[3,4,5,6].map(n=>`<button class="choice-btn guess-n" data-guess="${n}"><b>${n}</b><small>${sidesWord(n)}</small></button>`).join('')
     +`<button class="linkbtn guess-skip" data-guess="0">Не угадывать</button>`;
   ch.querySelectorAll('[data-guess]').forEach(b=>b.onclick=()=>pickGuess(+b.dataset.guess));
@@ -434,7 +478,7 @@ $('btn-share').onclick=async()=>{
 // ---------- task lifecycle ----------
 function loadTask(given){
   if(sbx)sbxLeave();sbxStale=false;
-  st=newState(customSolid||SOLIDS[solidKey],given);
+  st=newState(customSolid||SOLIDS[solidKey],given);if(st&&lesson)st.borrowed=true; // фигура урока: в практику её не несём
   sel=null;undo=[];stepsDone=0;hintHL=null;solved=false;revealed=false;bankHelp=false;taskErr=false;
   errN=0;guess=null;shareBlob=null;solveSec=0;tRun={acc:0,t0:document.hidden?0:Date.now()};
   setView0();zoom=1;fitSc=null;labels={};extBorn={};secShown=false;
@@ -552,7 +596,7 @@ function flash(){}
 let gfCache={e:null,fi:-1};
 function guideFace(){
   const x=lesson&&curStep();
-  const on=st&&expected&&expected.hl&&!solved&&expected.type!=='done'&&(lesson?!!(x&&x.type==='solve'&&!x.free):mode==='guide');
+  const on=st&&expected&&expected.hl&&!solved&&!(guess&&guess.ask)&&expected.type!=='done'&&(lesson?!!(x&&x.type==='solve'&&!x.free):mode==='guide');
   if(!on)return -1;
   if(gfCache.e===expected)return gfCache.fi;
   const S=st.solid,hl=expected.hl,pts=hl.points.map(i=>st.points[i].p),lns=hl.lines.map(i=>st.lines[i]);
@@ -574,19 +618,18 @@ function targetMet(a){
   return false;
 }
 function build(fn,byMe){
+  // практика: задача считается начатой с первого шага (5 в день без полного доступа). Уроки, задача дня, свои задачи, задания учителя, песочница — без счёта
+  if(typeof SECH_PAY!=='undefined'&&st&&!st.paidSeen&&!lesson&&!walk&&!ownTask&&!hwRun&&!sbx&&!redoRun&&dailyOn!==dayKey()){if(!SECH_PAY.task())return false;st.paidSeen=1;}
   const snap=snapshot(),before=expected;
   const res=fn();
-  if(!res.ok){setFeedback('err',res.msg);renderAll();return false;}
+  if(!res.ok){setFeedback(res.dup?'':'err',res.msg);renderAll();return false;}
   undo.push(snap);hintHL=null;hover=null;hoverCross=null;
   {const now=performance.now();st.points.slice(snap.np).forEach(q=>q.born=now);st.lines.slice(snap.nl).forEach(l=>l.born=now);
    st.ext.filter(e=>!snap.ext.includes(e)).forEach(e=>extBorn[e]=now);}
-  const newPts=st.points.slice(snap.np),newLines=st.lines.slice(snap.nl);
-  const useful=newPts.some(q=>onPlane(st,q.p))||newLines.some(l=>onPlane(st,l.p)&&onPlane(st,add(l.p,l.d)));
+  const newPts=st.points.slice(snap.np),newLines=st.lines.slice(snap.nl),j=judgeBuild(st,snap);
   if(byMe){stepsDone++;setFeedback('ok','Сделано за тебя. '+res.msg);}
-  else if(targetMet(before)){stepsDone++;setFeedback('ok','Верно! '+res.msg);}
-  else if(useful){stepsDone++;setFeedback('ok','Верно! '+res.msg);}
-  else if(st.ext.length>snap.ext.length)setFeedback(strict()?'warn':'',res.msg+(strict()?' Но сейчас это ребро не помогает. Продлевать стоит ребро, которое лежит в одной плоскости с уже построенной прямой сечения.':''));
-  else setFeedback('warn',res.msg+' Но к сечению это не приближает: построение не лежит в его плоскости.');
+  else if(j.good||targetMet(before)){stepsDone++;if(j.inner&&!targetMet(before))setFeedback('',res.msg+j.note);else setFeedback('ok','Верно! '+res.msg+(targetMet(before)?'':j.note));}
+  else setFeedback('',res.msg+j.note); // вспомогательное построение — не ошибка
   const wasSolved=solved;
   if(newLines.length)sfx('line');else if(newPts.length)sfx('tick');
   recompute();
@@ -599,28 +642,17 @@ function build(fn,byMe){
 const isExpected=(type,a,b)=>!!(expected&&expected.type===type&&(type==='par'?expected.args[0]===a&&expected.args[1]===b
   :(expected.args[0]===a&&expected.args[1]===b)||(expected.args[0]===b&&expected.args[1]===a)));
 function tryLine(i,j){
-  const P=st.points[i],Q=st.points[j];
-  if(strict()&&!isExpected('line',i,j)){
-    for(const X of [P,Q]) if(!onPlane(st,X.p)){
-      errSeg=[P.p,Q.p];setFeedback('err',`Точка ${fmt(X.name)} не лежит в плоскости сечения. Прямые строим через точки сечения: данные или уже найденные.`);return renderAll();
-    }
-    if(!sharedPlanes(st,P.p,Q.p).length){
-      errSeg=[P.p,Q.p];setFeedback('err',`${fmt(P.name)} и ${fmt(Q.name)} не лежат в одной грани. Прямая ${fmt(P.name)}${fmt(Q.name)} прошла бы внутри фигуры, по граням её не провести.`);
-      if(lessonCheck('reject'))return;
-      return renderAll();
-    }
+  const P=st.points[i],Q=st.points[j],cur=lesson&&!lesson.pending&&curStep();
+  // урок «попробуй соединить точки разных граней»: здесь тренажёр нарочно показывает, что сторона сечения так не проходит
+  if(cur&&cur.type==='reject'&&!isExpected('line',i,j)&&[P,Q].every(X=>onPlane(st,X.p))&&!sharedPlanes(st,P.p,Q.p).length){
+    errSeg=[P.p,Q.p];setFeedback('err',`${fmt(P.name)} и ${fmt(Q.name)} не лежат в одной грани. Прямая ${fmt(P.name)}${fmt(Q.name)} прошла бы внутри фигуры, по граням её не провести.`);
+    if(lessonCheck('reject'))return;
+    return renderAll();
   }
+  // любая прямая через две точки — верное построение: вспомогательные прямые (диагональ основания, прямая внутри фигуры) тоже нужны
   build(()=>addLine(st,i,j));
 }
-function tryPar(i,li){
-  const P=st.points[i],l=st.lines[li];
-  if(strict()&&!isExpected('par',i,li)){
-    if(!onPlane(st,P.p)){setFeedback('err',`Точка ${fmt(P.name)} не лежит в плоскости сечения.`);return renderAll();}
-    // the new line lies in the plane only if the direction is parallel to the plane
-    if(Math.abs(dot(st.plane.n,l.d))>1e-6){setFeedback('err',`Прямая через ${fmt(P.name)}, параллельная ${lname(l)}, вышла бы из плоскости сечения: ${l.kind==='edge'?'ребро':'прямая'} ${lname(l)} не ${l.kind==='edge'?'параллельно':'параллельна'} этой плоскости.`);return renderAll();}
-  }
-  build(()=>addPar(st,i,li));
-}
+function tryPar(i,li){build(()=>addPar(st,i,li));}
 function doUndo(){
   const s=undo.pop();if(!s){setFeedback('','Отменять нечего.');return renderAll();}
   st.points.length=s.np;st.lines.length=s.nl;st.log.length=s.nlog;st.nameIdx=s.ni;st.parIdx=s.pi;st.ext=s.ext;stepsDone=s.sd;
@@ -631,7 +663,7 @@ function doUndo(){
 // where two drawn lines cross on the screen (whether or not they meet in space)
 // skew: шаг «где рёбра только кажутся пересекающимися» — тогда нужны как раз такие пары рёбер
 function crossingAt(x,y,radius,skew){
-  let best=null,bd=radius,want=null;
+  let best=null,bd=radius,want=null,real=null;
   const ex=guideOn()&&expected.type==='cross'?expected.args:null;
   for(let a=0;a<screenLines.length;a++)for(let b=a+1;b<screenLines.length;b++){
     const p=screenLines[a],q=screenLines[b];
@@ -645,10 +677,13 @@ function crossingAt(x,y,radius,skew){
     const cx=p.a[0]+r[0]*t,cy=p.a[1]+r[1]*t,d=Math.hypot(cx-x,cy-y);
     // crossings that sit on an existing point are just that point
     if(d<bd&&!screenPts.some(s=>Math.hypot(s.x-cx,s.y-cy)<6)){bd=d;best={pair:[p.i,q.i],x:cx,y:cy,d};}
+    if(!fake&&d<radius&&(!real||d<real.d)&&!screenPts.some(s=>Math.hypot(s.x-cx,s.y-cy)<6))real={pair:[p.i,q.i],x:cx,y:cy,d};
     // «по шагам»: the crossing the hint rings wins a near tie with a crossing next to it
     if(ex&&d<radius&&((ex[0]===p.i&&ex[1]===q.i)||(ex[0]===q.i&&ex[1]===p.i)))want={pair:[p.i,q.i],x:cx,y:cy,d};
   }
   if(want&&best&&want.d<=best.d+8)return want;
+  // рядом два пересечения, одно только кажущееся: ученик почти наверняка целился в настоящее
+  if(!skew&&real&&best&&real.d<=best.d+7)return real;
   return best;
 }
 function tapCrossing(cr){
@@ -674,7 +709,7 @@ function onTap(hit,x,y,touch){
   lastTap={x,y,t:performance.now()};
   hover=null;hoverCross=null;
   if(walk)return; // a walkthrough is watched, not built
-  if(guess&&guess.ask&&!lesson){setFeedback('','Сначала ответь на вопрос внизу — или нажми «Не угадывать».');return renderAll();}
+  if(guess&&guess.ask&&!lesson){setFeedback('','Сначала ответь на вопрос — или нажми «Не угадывать».');return renderAll();}
   // in a lesson, steps without construction do not build anything on the drawing
   const ls=curStep();
   if(lesson&&(lesson.finished||lesson.pending||(ls&&['choice','theory','look','rotate','number'].includes(ls.type)))){
@@ -741,6 +776,8 @@ function polyTitle(){
   return nm.includes('?')?kind:`${kind} ${nm}`;
 }
 function renderPanel(){
+  // вопрос «угадай форму» из практики не должен оставить свой вид уроку, тесту и разбору: он прячет строку с заданием
+  if(lesson||walk)$('goal-choices').classList.remove('guess');
   if(walk)return renderWalkPanel();
   ['btn-wprev','btn-wnext','btn-wedit'].forEach(id=>$(id).hidden=true);
   $('goal-actions').closest('.goalbar').classList.remove('walking');
@@ -766,7 +803,7 @@ function renderPanel(){
     :guide?(expected?expected.goal:'Попробуй вспомогательную прямую или посмотри ответ'):'Построй сечение '+planePhrase(st.given);
   // with nothing to report, the space says how to do the current step
   const TIP={line:'Нажми одну точку, потом другую.',cross:'Нажми туда, где линии пересекаются.',ext:'Нажми на нужное ребро.',par:'Нажми точку, потом прямую, которой новая будет параллельна.'};
-  const tip=guess&&guess.ask&&!solved?'Сначала угадай форму — ответ внизу.':!fb.text&&!solved&&guide&&expected&&TIP[expected.type];
+  const tip=guess&&guess.ask&&!solved?'Сначала угадай форму.':!fb.text&&!solved&&guide&&expected&&TIP[expected.type];
   const f=$('goal-fb');f.className='goal-fb'+(tip?' tip':fb.kind?' '+fb.kind:'');f.innerHTML=mt(tip||fb.text);
   $('btn-hint').hidden=$('btn-undo').hidden=solved;$('btn-next').hidden=!solved;$('btn-justify').hidden=!solved||revealed||typeof JUSTIFY==='undefined';$('btn-next').classList.toggle('go',solved);if(solved)$('btn-next').textContent='Продолжить';$('btn-cut').hidden=!solved||!MOTION;
   $('btn-share').hidden=!solved||revealed||!!hwRun;$('btn-guess').hidden=solved||!!guess||stepsDone>0||!guessable();
@@ -788,22 +825,35 @@ function renderPanel(){
   if(hwRun)hwPanel();
 }
 const TIP={line:'Нажми одну точку, потом другую.',cross:'Нажми туда, где линии пересекаются.',ext:'Нажми на нужное ребро.',par:'Нажми точку, потом прямую, которой новая будет параллельна.'};
+// вопрос не про фигуру на чертеже (темы с расчётами): куб рядом только сбивает, поэтому показываем один текст
+function plainQ(x){
+  if(!x||x.type!=='choice'||x.pic||x.hl||x.given||x.gen||x.drill||x.justify||!lesson||lesson.placement||lesson.review||lesson.def.exam||!(lesson.def.quiz||lesson.def.hideGivens))return false;
+  const lv=lesson.def.quiz?x.level:lesson.def.level;
+  if((LEVELS[lv]||{}).course)return true; // в планиметрии куба под вопросом не бывает
+  return lv>=7&&!/куб|₁|1\b|тетраэдр|на чертеже|на рисунке/i.test(x.text+' '+x.options.map(o=>o.t).join(' '));
+}
+// после задачи с числом идёт слайд «Решение», после вопроса из calc — нет: от этого зависит число шагов урока
+const calcSol={};
+function calcHasSol(c){
+  const n=[].concat(c)[0];if(calcSol[n]!=null)return calcSol[n];
+  try{const k=(CALC.P3G[n]||[n])[0],g=CALC.P3[k]&&CALC.P3[k](Math.random);return calcSol[n]=!(g&&g.options)&&n!=='vecSum';}catch(e){return calcSol[n]=true;}
+}
 function renderLessonPanel(){
   const d=lesson.def,n=d.steps.length,x=curStep(),hideG=givensHidden();
   const kind=lesson.placement?'test':lesson.review?'review':d.exam?'exam':d.justifyRun?'justify':'lesson';
-  $('eyebrow-task').textContent=lesson.intro?'Попробуй сам':kind==='exam'?'Режим ЕГЭ':kind==='justify'?'Обоснование':kind==='test'?'Определяем уровень':kind==='review'?'Повторение с перерывами':`Тема ${d.level+1} · ${LEVELS[d.level].title}`;
-  $('solid-title').textContent=kind==='lesson'?`Урок ${lesson.i+1}. ${d.title}`:d.title;
+  $('eyebrow-task').textContent=lesson.intro?'Попробуй сам':kind==='exam'?'Режим ЕГЭ':kind==='justify'?'Обоснование':kind==='test'?'Определяем уровень':kind==='review'?'Повторение с перерывами':`Тема ${COURSES.no(d.level)+1} · ${LEVELS[d.level].title}`;
+  $('solid-title').textContent=kind==='lesson'?`Урок ${COURSES.lessonNo(lesson.i)+1}. ${d.title}`:d.title;
   $('givens').innerHTML=hideG?'':st.given.map(g=>`<span class="math"><b>${g.name}</b> ${esc(ratioText(g))}</span>`).join('');
   $('task-plane').hidden=hideG;$('task-plane').textContent='Построй сечение '+planePhrase(st.given)+'.';
   $('cond').innerHTML=$('givens').innerHTML;$('btn-cond').hidden=hideG||(x&&x.type==='choice');
-  $('stamp-title').textContent=kind==='lesson'?`Урок ${lesson.i+1}`:d.title;$('stamp-kind').textContent='Лист';$('stamp-sheet').textContent=`${Math.min(lesson.step+1,n)}/${n}`;
+  $('stamp-title').textContent=kind==='lesson'?`Урок ${COURSES.lessonNo(lesson.i)+1}`:d.title;$('stamp-kind').textContent='Лист';$('stamp-sheet').textContent=`${Math.min(lesson.step+1,n)}/${n}`;
   $('stepper-wrap').hidden=false;
   // a guided "build the section" step counts the solver's steps, everything else counts the lesson's own
   const guided=x&&x.type==='solve'&&!x.free;
-  const cnt=guided?totalSteps:n,cur=guided?stepsDone:lesson.step;
+  const cnt=guided?totalSteps:n+d.steps.filter(q=>q.calc&&q.type==='number'&&calcHasSol(q.calc)).length,cur=guided?stepsDone:lesson.step;
   $('stepper').innerHTML=Array.from({length:cnt},(_,k)=>`<i class="${k<cur||lesson.finished?'on':k===cur?'now':''}"></i>`).join('');
-  const where=lesson.intro?'Проба · шаг':kind==='exam'?'Задание 14 · шаг':kind==='justify'?'Обоснование · шаг':kind==='test'?'Входной тест · задание':kind==='review'?'Повторение · задача':d.quiz?'Тест по теории · вопрос':`Урок ${lesson.i+1} · шаг`;
-  $('goal-step').textContent=lesson.finished?(d.quiz&&kind==='lesson'?(lesson.quizPassed?'Тест сдан':'Тест не сдан'):kind==='lesson'&&!lesson.intro?`Урок ${lesson.i+1} пройден`:'Готово'):`${where} ${Math.min(cur+1,cnt)} из ${cnt}`;
+  const where=lesson.intro?'Проба · шаг':kind==='exam'?'Задание 14 · шаг':kind==='justify'?'Обоснование · шаг':kind==='test'?'Входной тест · задание':kind==='review'?'Повторение · задача':d.quiz?'Тест по теории · вопрос':`Урок ${COURSES.lessonNo(lesson.i)+1} · шаг`;
+  $('goal-step').textContent=lesson.finished?(d.quiz&&kind==='lesson'?(lesson.quizPassed?'Тест сдан':'Тест не сдан'):kind==='lesson'&&!lesson.intro?`Урок ${COURSES.lessonNo(lesson.i)+1} пройден`:'Готово'):`${where} ${Math.min(cur+1,cnt)} из ${cnt}`;
   if(kind==='exam'&&!lesson.finished&&lesson.examStart)$('goal-step').innerHTML=`<span id="exam-clock">${examClock()}</span> · ${esc($('goal-step').textContent)}`;
   $('goal-text').innerHTML=mt(lesson.finished?'Готово!':lesson.pending?'Сейчас будет новая задача…':x&&x.type==='theory'?x.title:guided?(expected?expected.goal:x.text):x.text);
   let tip='';
@@ -820,56 +870,89 @@ function renderLessonPanel(){
   const f=$('goal-fb');f.className='goal-fb'+(tip?' tip':fb.kind?' '+fb.kind:'');f.innerHTML=mt(tip||fb.text);
   // a "look" step explains what is highlighted on the drawing
   if(x&&x.type==='look'&&fb.kind!=='err'&&!lesson.pending){f.className='goal-fb look';f.textContent=x.body||'';}
-  renderSlide(x&&(x.type==='theory'||(x.type==='number'&&x.pic))&&!lesson.pending?x:null);
+  const peeking=lesson.peek!=null&&!lesson.finished;
+  renderSlide(peeking?d.steps[lesson.peek]:x&&(x.type==='theory'||x.type==='tap'||((x.type==='number'||x.type==='choice')&&x.pic)||plainQ(x))&&!lesson.pending?x:null);
   // answer options for questions
-  const ch=$('goal-choices');
-  if(x&&x.type==='choice'){
+  const ch=$('goal-choices'),toTheory=theoryBefore(lesson.step)>=0;
+  if(peeking){ch.hidden=true;}
+  else if(x&&x.type==='choice'){
     ch.hidden=false;
     // long answers (justification phrases) read better in one column
     ch.classList.toggle('long-opts',x.options.some(o=>String(o.t).length>60));
     // both verdicts are shown above the options; the bar keeps one fixed line, so nothing moves
-    const why=(fb.kind==='err'||fb.kind==='ok')&&fb.text?`<p class="choice-why${fb.kind==='ok'?' ok':''}">${mt(fb.text)}</p>`:'';
+    const why=(fb.kind==='err'||fb.kind==='ok'&&lesson.answered)&&fb.text?`<p class="choice-why${fb.kind==='ok'?' ok':''}">${mt(fb.text)}</p>`:'';
     const ans=lesson.answered;
     ch.innerHTML=why+x.options.map((o,k)=>{
       const cls=ans?(k===x.correct?' is-right':k===ans.k?' is-wrong':' is-other'):'';
       return `<button class="choice-btn${cls}" data-k="${k}"${ans||(lesson.tried||[]).includes(k)?' disabled':''}>${mt(o.t)}</button>`;}).join('')
       // «Дальше» lives in the answer panel, so the bar above the drawing keeps its height
-      +(ans?'<button class="btn primary choice-next" id="choice-next">Дальше'+ICON_ARROW+'</button>':'');
+      +(ans?'<button class="btn primary choice-next" id="choice-next">Дальше'+ICON_ARROW+'</button>':toTheory?'<button class="textbtn to-theory" type="button">Посмотреть правило</button>':'');
+    {const b=ch.querySelector('.to-theory');if(b)b.onclick=peekTheory;}
     f.className='goal-fb tip';f.textContent=lesson.answered?'Нажми «Дальше», когда прочитаешь.':'Выбери ответ на панели внизу.';
     ch.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>handleChoice(+b.dataset.k));
     const nx=ch.querySelector('#choice-next');if(nx)nx.onclick=()=>advanceStep(true);
+  }else if(x&&x.type==='tap'&&!lesson.pending){
+    ch.hidden=false;ch.classList.remove('long-opts');
+    const got=(lesson.tapped||[]).length,n=x.right.length,ans=lesson.answered;
+    ch.innerHTML=(fb.text?`<p class="choice-why${fb.kind==='ok'?' ok':''}">${mt(fb.text)}</p>`:`<p class="tap-note">${n>1?`Нажми ${n} места. Найдено: ${got}`:'Нажми нужное место на рисунке'}</p>`)
+      +(ans?'<button class="btn primary choice-next" id="choice-next">Дальше'+ICON_ARROW+'</button>':(toTheory?'<button class="textbtn to-theory" type="button">Посмотреть правило</button>':'')+((lesson.tried||[]).length>1?'<button class="textbtn tap-show" type="button">Показать ответ</button>':''));
+    {const b=ch.querySelector('.to-theory');if(b)b.onclick=peekTheory;const sh=ch.querySelector('.tap-show');if(sh)sh.onclick=()=>{stepHelp=true;x.right.forEach(tapOk);tapDone();};}
+    const nx=ch.querySelector('#choice-next');if(nx)nx.onclick=()=>advanceStep(true);
+    f.className='goal-fb';f.textContent='';
   }else if(x&&x.type==='number'&&!lesson.pending){
     ch.hidden=false;
     if(!ch.querySelector('form')){
-      ch.innerHTML=`<form class="num-form" autocomplete="off"><label for="num-in">${esc(x.label||'Ответ')}</label><input id="num-in" inputmode="text" placeholder="например, 4,5√3 или 7.79"><button class="btn primary" type="submit">Проверить</button><p class="num-help">Можно писать дробь 9/2, корень √3 или 9√3/2, десятичную дробь.</p></form>`;
+      ch.innerHTML=`<form class="num-form" autocomplete="off"><label for="num-in">${esc(x.label||'Ответ')}</label><input id="num-in" inputmode="text" placeholder="Число"><button class="btn primary" type="submit">Проверить</button><p class="num-fb" aria-live="polite" hidden></p><p class="num-help"></p><div class="num-more"><button class="textbtn" type="button" data-num="hint">Подсказка</button><button class="textbtn" type="button" data-num="sol">Показать решение</button><button class="textbtn" type="button" data-num="rule">Правило</button><button class="textbtn" type="button" data-num="tab" aria-expanded="false">Таблица</button></div><div class="num-tab" hidden>${trigTable()}</div></form>`;
+      ch.querySelector('[data-num="tab"]').onclick=e=>{const t=ch.querySelector('.num-tab');t.hidden=!t.hidden;e.currentTarget.setAttribute('aria-expanded',!t.hidden);fitSlide();};
+      // клавиши √ на телефоне нет — ставим её сами
+      ch.querySelector('.num-help').innerHTML='<span></span>';ch.querySelector('#num-in').insertAdjacentHTML('afterend','<button class="num-key" type="button" data-num="root" aria-label="Вставить корень">√</button>');
+      {const inp=ch.querySelector('input'),k=ch.querySelector('[data-num="root"]');k.onpointerdown=e=>e.preventDefault();
+       k.onclick=()=>{const a=inp.selectionStart??inp.value.length,b=inp.selectionEnd??a;inp.value=inp.value.slice(0,a)+'√'+inp.value.slice(b);inp.focus();inp.setSelectionRange(a+1,a+1);};
+       inp.onfocus=()=>setTimeout(showCond,350);}
+      ch.querySelector('[data-num="hint"]').onclick=numHint;ch.querySelector('[data-num="sol"]').onclick=()=>numSolution(false);ch.querySelector('[data-num="rule"]').onclick=peekTheory;
       ch.querySelector('form').onsubmit=e=>{e.preventDefault();checkNumber(ch.querySelector('input').value);};
     }
+    // в 7 классе корней ещё нет
+    {const root=!/^7/.test((LEVELS[d.level]||{}).grade||'')&&x.help==null;ch.querySelector('[data-num="root"]').hidden=!root;ch.querySelector('.num-help span').textContent=x.help!=null?x.help:root?'Можно дробь 9/2, корень √3 или 4,5.':'Можно дробь 9/2 или 4,5.';}
     // the form stays between number steps: its label is this step's condition, the old answer goes away
-    const lb=ch.querySelector('label');if(lb.textContent!==(x.label||'Ответ')){lb.textContent=x.label||'Ответ';ch.querySelector('input').value='';}
+    const lb=ch.querySelector('label');if(lb.textContent!==(x.label||'Ответ')){lb.textContent=x.label||'Ответ';}
+    if(lesson.numAt!==lesson.step){lesson.numAt=lesson.step;ch.querySelector('input').value='';}
+    // ответ тренажёра — прямо под полем: слайд с задачей закрывает строку над чертежом
+    const nf=ch.querySelector('.num-fb');nf.hidden=!fb.text||fb.kind==='ok';nf.className='num-fb '+(fb.kind||'');nf.innerHTML=nf.hidden?'':mt(fb.text);
+    if(!nf.hidden){f.className='goal-fb';f.textContent='';}
+    const ex=!!d.exam;
+    ch.querySelector('[data-num="hint"]').hidden=ex||numHints(x).length<=(lesson.hintN||0);
+    {const b=ch.querySelector('[data-num="sol"]'),has=hasSolution(),t=(lesson.tried||[]).length;b.textContent=has?'Показать решение':'Показать ответ';b.hidden=ex||(has?!(t||lesson.hintN):t<2);}
+    ch.querySelector('[data-num="rule"]').hidden=!toTheory;
+    // таблица sin, cos, tg — там, где в задаче или её решении есть углы
+    {const n=d.steps[lesson.step+1],w=[x.cond,x.label,x.text,x.hint,...(x.hints||[]),...(hasSolution()?n.text:[])].join(' '),on=!ex&&!d.noTrig&&(/sin|cos|tg/.test(w)||/(^|[^0-9])(30|45|60)°/.test(w)&&/√/.test(w));
+    ch.querySelector('[data-num="tab"]').hidden=!on;if(!on)ch.querySelector('.num-tab').hidden=true;}
   }else{ch.hidden=true;ch.innerHTML='';}
+  fitSlide();
   const busy=!lesson.finished&&!lesson.pending;
   const watching=x&&x.type==='demo';
   const reading=x&&(x.type==='theory'||x.type==='look');
-  $('btn-hint').hidden=!busy||kind==='test'||kind==='exam'||!x||x.type==='choice'||watching||reading;
-  $('btn-undo').hidden=!busy||!x||['choice','rotate','vertex','edge','skew','number'].includes(x.type)||watching||reading;
+  $('btn-hint').hidden=!busy||kind==='test'||kind==='exam'||!x||['choice','number','tap'].includes(x.type)||watching||reading;
+  $('btn-undo').hidden=!busy||!x||['choice','rotate','vertex','edge','skew','number','tap'].includes(x.type)||watching||reading;
   $('btn-continue').hidden=!(busy&&x&&x.type==='look');
   // on a question the buttons row keeps its place but is not shown
   $('goal-actions').classList.toggle('idle',!!(busy&&x&&x.type==='choice'));
   // nothing gets built on these steps, so the bar may follow its text instead of a fixed height
-  $('goal-actions').closest('.goalbar').classList.toggle('compact',!!(x&&['choice','theory','look','rotate','vertex','edge','skew','number'].includes(x.type))||lesson.finished);
+  $('goal-actions').closest('.goalbar').classList.toggle('compact',!!(x&&['choice','theory','look','rotate','vertex','edge','skew','number','tap'].includes(x.type))||lesson.finished);
   $('btn-demo').hidden=!(busy&&x&&x.type==='demo');
   $('btn-skip').hidden=!(busy&&(kind==='test'||kind==='exam'&&x&&x.type!=='choice'));
   $('btn-skip').textContent=kind==='exam'?'Пропустить':'Не знаю';
   $('btn-step').hidden=kind==='test'||kind==='exam';$('btn-share').hidden=$('btn-guess').hidden=true;
   if($('btn-justify'))$('btn-justify').hidden=true;
   $('btn-next').hidden=!(lesson.finished&&kind==='lesson'&&!lesson.intro);
-  $('btn-next').textContent=lesson.i<LESSONS.length-1?'Продолжить':'К практике';$('btn-next').classList.toggle('go',!!lesson.finished);
+  $('btn-next').textContent=lesson.i>=0&&COURSES.nextOf(lesson.i)>=0?'Продолжить':'К практике';$('btn-next').classList.toggle('go',!!lesson.finished);
   $('done').hidden=!(lesson.finished&&(kind==='lesson'||kind==='review'));
   if(lesson.finished&&(kind==='lesson'||kind==='review')){$('done-title').textContent=kind==='review'?'Повторение закончено':'Урок пройден!';$('done-text').textContent=kind==='review'?'Темы вернутся по расписанию.':d.outro;}
   $('log').innerHTML=st.log.map(t=>`<li>${esc(t)}</li>`).join('');
   $('log-wrap').hidden=!st.log.length;
 }
 function renderAll(){
+  if(!st)return; // задача ещё не готова (первые мгновения на главной)
   if(sbx){draw();return;} // песочница: своя панель, задачи нет
   const g=$('goal-text'),before=g.textContent;
   renderPanel();
@@ -891,10 +974,12 @@ const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim
 let COL=null;
 const colors=()=>COL||(COL={ink:css('--ink'),hidden:css('--hidden'),given:css('--given'),built:css('--built'),line:css('--line'),section:css('--section'),sfill:css('--section-fill'),hint:css('--hint'),paper:css('--paper'),muted:css('--muted'),accent:css('--accent'),err:css('--err'),ok:css('--ok'),grid:css('--grid'),face:css('--face')||css('--ink')});
 const themeChanged=()=>{COL=null;hatchCache={};draw();};
+const labelW=new Map();
 function drawLabel(text,x,y,color,bg){
   const m=text.match(/^([^\d′]+)(\d*)(′*)$/)||[0,text,'',''];
   const fs=cfg.bigLabels?20:16,big=`italic 600 ${fs}px "PT Serif", Georgia, serif`,small=`italic 600 ${Math.round(fs*0.69)}px "PT Serif", Georgia, serif`;
-  ctx.font=big;const w1=ctx.measureText(m[1]).width;ctx.font=small;const w2=ctx.measureText(m[2]+m[3]).width;
+  let w=labelW.get(fs+text);if(!w){ctx.font=big;const a=ctx.measureText(m[1]).width;ctx.font=small;w=[a,ctx.measureText(m[2]+m[3]).width];labelW.set(fs+text,w);}
+  const [w1,w2]=w;
   const x0=x-(w1+w2)/2;
   const pass=stroke=>{
     ctx.font=big;stroke?ctx.strokeText(m[1],x0,y+5):ctx.fillText(m[1],x0,y+5);
@@ -925,13 +1010,20 @@ function lineRange(l){
     const a=Math.min(0,...ts),b=Math.max(l.L,...ts);
     return [a<-EPS?a-0.25:0,b>l.L+EPS?b+0.25:l.L];
   }
+  // построенная прямая дорисовывается до пересечений с другими построенными прямыми и продлёнными рёбрами, даже далёких:
+  // так далёкую точку можно найти, уменьшив масштаб
+  for(const o of st.lines){
+    if(o===l||(o.kind==='edge'&&!st.ext.includes(o.edge)))continue;const r=lineInter(l,o);
+    if(r.type==='point'&&len(r.p)>=LINE_R&&len(r.p)<=30)ts.push(dot(sub(r.p,l.p),l.d));
+  }
   const [a,b]=sphereRange(l,LINE_R);
   return [Math.min(a,0,...ts.map(t=>t-0.3)),Math.max(b,l.kind==='edge'?l.L:b,...ts.map(t=>t+0.3))];
 }
-let drawQueued=false;
+let drawQueued=false,pulseTimer=0;
 function draw(){if(drawQueued)return;drawQueued=true;requestAnimationFrame(()=>{drawQueued=false;drawNow();});}
 function drawNow(){
-  if(!st)return;
+  if(!st||$('view-train').hidden)return; // раздел скрыт — рисовать нечего и размеры не спрашиваем
+  tickFrame();
   const now0=performance.now(),mix=MOTION&&st.plane&&st.truth&&st.truth.length>=3?cutMix(now0):0;
   if(mix<=0||mix>=1){scenePass=mix>=1?2:0;drawScene();return;}
   // blend: the usual drawing fades out while the bare solid fades in (or back)
@@ -992,19 +1084,24 @@ function drawScene(){
   const xtra=[];if(expected&&expected.type==='cross'){const r=lineInter(st.lines[expected.args[0]],st.lines[expected.args[1]]);if(r.type==='point')xtra.push(r.p);}
   // урок «отметь, где KL встречает продолжение AB»: эта точка тоже должна попасть на экран, иначе её не нажать
   {const cs=lesson&&curStep();if(cs&&cs.type==='cross'){try{const r=lineInter(lineOf(cs.a),lineOf(cs.b));if(r.type==='point')xtra.push(r.p);}catch(e){}}}
-  for(const q of [...Object.values(S.V),...st.points.map(q=>q.p),...xtra]){const d=sub(q,S.center),px=d[0]-OB0*d[2],py=d[1]-OB0*d[2];
+  // как точка выглядит в виде покоя (тот же поворот, что у rot при yaw/pitch из VIEW0)
+  const RM=restMorph(),Yr=VIEW0.yaw+RM*YO,Pr=VIEW0.pitch+RM*PO,OBr=OB0*(1-RM);
+  const restP=d=>{const x1=Math.cos(Yr)*d[0]+Math.sin(Yr)*d[2],z1=-Math.sin(Yr)*d[0]+Math.cos(Yr)*d[2],y2=Math.cos(Pr)*d[1]-Math.sin(Pr)*z1,z2=Math.sin(Pr)*d[1]+Math.cos(Pr)*z1;return [x1-OBr*z2,y2-OBr*z2];};
+  for(const q of [...Object.values(S.V),...st.points.map(q=>q.p),...xtra]){const [px,py]=restP(sub(q,S.center));
     x0=Math.min(x0,px);x1=Math.max(x1,px);y0=Math.min(y0,py);y1=Math.max(y1,py);}
   const ex=(x1-x0)/2,ey=(y1-y0)/2,axT=(x1+x0)/2,ayT=(y1+y0)/2;
   const lab=narrow?19:22; // room for the letters around the outermost points
-  const target=Math.max(4,Math.min((W/2-padX-lab)/ex,((H-padTop-padBot)/2-lab)/ey));
+  // при любом повороте фигура с буквами помещается по ширине: шире этого радиуса она не бывает
+  const wide=RM?Math.max(...Object.values(S.V).map(v=>Math.hypot(v[0]-S.center[0],v[2]-S.center[2]))):0;
+  const target=Math.max(4,Math.min((W/2-padX-lab)/ex,((H-padTop-padBot)/2-lab)/ey,wide?(W/2-lab-5)/wide:Infinity));
   // scale and vertical centre glide to their targets instead of jumping
   const cyT=padTop+(H-padTop-padBot)/2;
   if(fitSc===null||fitW!==W||fitH!==H){fitSc=target;fitCy=cyT;fitW=W;fitH=H;fitAx=axT;fitAy=ayT;}
   else{
-    let moving=false;
-    if(Math.abs(fitAx-axT)+Math.abs(fitAy-ayT)>0.004){fitAx+=(axT-fitAx)*0.15;fitAy+=(ayT-fitAy)*0.15;moving=true;}else{fitAx=axT;fitAy=ayT;}
-    if(Math.abs(fitSc-target)>0.3){fitSc+=(target-fitSc)*0.15;moving=true;}else fitSc=target;
-    if(Math.abs(fitCy-cyT)>0.5){fitCy+=(cyT-fitCy)*0.15;moving=true;}else fitCy=cyT;
+    let moving=false;const g=damp(0.15);
+    if(Math.abs(fitAx-axT)+Math.abs(fitAy-ayT)>0.004){fitAx+=(axT-fitAx)*g;fitAy+=(ayT-fitAy)*g;moving=true;}else{fitAx=axT;fitAy=ayT;}
+    if(Math.abs(fitSc-target)>0.3){fitSc+=(target-fitSc)*g;moving=true;}else fitSc=target;
+    if(Math.abs(fitCy-cyT)>0.5){fitCy+=(cyT-fitCy)*g;moving=true;}else fitCy=cyT;
     if(moving)draw();
   }
   const motionOn=scenePass===3?false:stepMotion();
@@ -1013,7 +1110,7 @@ function drawScene(){
   // to the right at 45° and is halved. It is parallel, so parallel edges stay parallel.
   const OB=0.5*Math.SQRT1_2*(1-morph),ob=r=>[r[0]-OB*r[2],r[1]-OB*r[2]];
   // the frame's centre is a point at the solid's depth, so turning the solid carries it along
-  const c0=ob(rot(add(S.center,[fitAx,fitAy,0]))),mx=c0[0],my=c0[1],cyS=fitCy;
+  const c0=add(ob(rot(S.center)),[fitAx,fitAy]),mx=c0[0],my=c0[1],cyS=fitCy;
   panO=[W/2,cyS];
   const P=p=>{const r=ob(rot(p));return [W/2+panX+(r[0]-mx)*sc,cyS+panY-(r[1]-my)*sc];};
   const seg=(a,b)=>{ctx.beginPath();ctx.moveTo(...P(a));ctx.lineTo(...P(b));ctx.stroke();};
@@ -1022,7 +1119,9 @@ function drawScene(){
     if(t<0&&t>-8000)requestAnimationFrame(()=>draw());
     if(t>=0&&t<T3){requestAnimationFrame(()=>draw());
       const eo=x=>1-Math.pow(1-Math.min(1,Math.max(0,x)),3),ei=x=>Math.pow(Math.min(1,Math.max(0,x)),3);
-      const k=t<T1?eo(t/T1):t<T2?1:1-ei((t-T2)/(T3-T2));
+      const gone=liftCut>=liftStart?Math.min(1,(now-liftCut)/180):0;if(gone>=1){liftStart=-1e9;return;}
+      const k=(t<T1?eo(t/T1):t<T2?1:1-ei((t-T2)/(T3-T2)))*(1-gone);
+      if(gone)liftSnap=null;
       if(!liftSnap||liftSnap.at!==liftStart)liftSnap={at:liftStart,A:st.truth.map(P)};
       const A=liftSnap.A,ca=A.reduce((m,p)=>[m[0]+p[0]/A.length,m[1]+p[1]/A.length],[0,0]);
       // the true shape, in the same scale as the drawing, turned to start where the drawn one starts
@@ -1054,6 +1153,24 @@ function drawScene(){
   const poly=(pts,fill,stroke,lw)=>{ctx.beginPath();pts.forEach((p,i)=>{const q=P(p);i?ctx.lineTo(...q):ctx.moveTo(...q);});ctx.closePath();if(fill){ctx.fillStyle=fill;ctx.fill();}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=lw;ctx.stroke();}};
   const faceVis=S.faces.map(f=>{const n=rot(f.n);return n[0]*OB+n[1]*OB+n[2]>0;});
   const edgeVis=S.edges.map(e=>e.faces.some(fi=>faceVis[fi]));
+  // Видимость точки внутри или на поверхности выпуклого тела (полупространства n·x ≤ d):
+  // луч от точки к зрителю проходит сквозь тело — точка закрыта. Точка на видимой грани видна.
+  const VD=[OB,OB,1];
+  const covered=(hs,p)=>{const q=rot(p);let t0=1e-6,t1=Infinity;
+    for(const h of hs){const n=rot(h.n),a=n[0]*VD[0]+n[1]*VD[1]+n[2]*VD[2],b=h.d-(n[0]*q[0]+n[1]*q[1]+n[2]*q[2]);
+      if(Math.abs(a)<1e-12){if(b<-1e-7)return false;continue;}
+      if(a>0)t1=Math.min(t1,b/a);else t0=Math.max(t0,b/a);if(t1-t0<=1e-4)return false;}
+    return t1-t0>1e-4;};
+  const solidHS=S.faces.map(f=>({n:f.n,d:f.d}));
+  // a section side: solid where it is seen, dashed where the solid covers it (как невидимые рёбра)
+  const secSeg=(a,b,seen,proj,lw)=>{const A=proj(a),B=proj(b);ctx.beginPath();ctx.moveTo(...A);ctx.lineTo(...B);
+    if(seen){ctx.setLineDash([]);ctx.lineWidth=lw;ctx.stroke();}
+    else{const ga=ctx.globalAlpha;ctx.setLineDash([6,5]);ctx.lineWidth=Math.max(1.4,lw*0.62);ctx.globalAlpha=ga*0.8;ctx.stroke();ctx.globalAlpha=ga;ctx.setLineDash([]);}};
+  // a side split into runs by visibility (after the cut a piece may cover only part of a side)
+  const secSide=(a,b,hs,proj,lw)=>{const N=24;let k0=0,v0=!covered(hs,add(a,mul(sub(b,a),0.5/N)));
+    for(let k=1;k<=N;k++){const v=k<N?!covered(hs,add(a,mul(sub(b,a),(k+0.5)/N))):!v0;
+      if(v!==v0||k===N){secSeg(add(a,mul(sub(b,a),k0/N)),add(a,mul(sub(b,a),k/N)),v0,proj,lw);k0=k;v0=v;}}};
+  const sideSeen=(a,b)=>!covered(solidHS,mul(add(a,b),0.5));
   if(sbx&&scenePass!==3){sbProj=P;sbVis=faceVis;} // песочница тянет точки по тому, что видно на экране
   ctx.lineCap='round';
   // a soft shadow under the solid: it stands on something
@@ -1065,7 +1182,8 @@ function drawScene(){
   // ---- the cut: the solid falls apart along the section, the cut face shows ----
   // the camera turns halfway towards the cut face for the time of the cut, then comes back
   {const t=performance.now()-cutStart;
-   if(t>=CUT_GLOW&&t<CUT_GLOW+CUT_FADE+CUT_OUT+CUT_HOLD&&!cutView&&st.plane&&MOTION){
+   // «как в тетради» камера не поворачивается и при разрезе: чертёж остаётся тем же рисунком
+   if(t>=CUT_GLOW&&t<CUT_GLOW+CUT_FADE+CUT_OUT+CUT_HOLD&&!cutView&&cutHand!==cutStart&&st.plane&&MOTION&&cfg.view!=='book'){
      cutView={y:tYaw,p:tPitch,m:morphT};
      let n=st.plane.n;const r=rot(n);if(r[0]*OB+r[1]*OB+r[2]<0)n=mul(n,-1);
      const yf=Math.atan2(-n[0],n[2]),z1=-Math.sin(yf)*n[0]+Math.cos(yf)*n[2],pf=Math.atan2(n[1],z1);
@@ -1092,21 +1210,42 @@ function drawScene(){
     const halves=[1,-1].map(sg=>{const off=mul(n,sg===up?sg*delta:0),mv=p=>add(p,off);
       const parts=S.faces.map(f=>({n:f.n,pts:clip(f.pts,sg).map(mv)})).filter(q=>q.pts.length>=3);
       parts.push({n:mul(n,-sg),pts:st.truth.map(mv),cap:true});
-      const c=mv(S.center);return {parts,z:rot(c)[2]};}).sort((a,b)=>a.z-b.z);
+      const c=mv(S.center);return {parts,sg,z:rot(c)[2]};}).sort((a,b)=>a.z-b.z);
+    halves.forEach(h=>{h.hs=h.parts.map(x=>({n:x.n,d:dot(x.n,x.pts[0])}));
+      const sp=h.parts.flatMap(x=>x.pts).map(P2).sort((a,b)=>a[0]-b[0]||a[1]-b[1]),cr=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]);
+      const lo=[],hi=[];for(const p of sp){while(lo.length>1&&cr(lo[lo.length-2],lo[lo.length-1],p)<=0)lo.pop();lo.push(p);}
+      for(const p of sp.slice().reverse()){while(hi.length>1&&cr(hi[hi.length-2],hi[hi.length-1],p)<=0)hi.pop();hi.push(p);}
+      h.hull=lo.slice(0,-1).concat(hi.slice(0,-1));});
+    const hullPath=hl=>hl.forEach((p,i)=>i?ctx.lineTo(...p):ctx.moveTo(...p));
+    const capLines=[];
+    // while lifted the pieces are solid: matte paper, shaded by the light, the cut face opaque red
+    const solidK=Math.min(1,ca*1.6);
     const vis=nn=>{const r=rot(nn);return r[0]*OB+r[1]*OB+r[2]>0;};
     for(const h of halves){
       const order=h.parts.map(q=>({q,z:q.pts.reduce((a,p)=>a+rot(p)[2],0)/q.pts.length})).sort((a,b)=>a.z-b.z).map(o=>o.q);
-      // while lifted the pieces are solid: matte paper, shaded by the light, the cut face opaque red
-      const solidK=Math.min(1,ca*1.6);
-      for(const q of order)if(!vis(q.n)&&solidK<1){ctx.globalAlpha=(q.cap?0.25:0.05)*(1-solidK);poly(q.pts,q.cap?C.section:C.face);ctx.globalAlpha=1-solidK;ctx.setLineDash([5,5]);poly(q.pts,null,C.hidden,1.1);ctx.setLineDash([]);ctx.globalAlpha=1;}
+      const other=halves.find(o=>o!==h);
+      for(const q of order)if(!vis(q.n)){
+        // the cut face turned away: seen only through the glass of its own piece, pale; its outline dashed
+        if(q.cap){capLines.push({pts:q.pts,hs:h.hs});if(solidK<1){ctx.globalAlpha=0.7*(1-solidK);poly(q.pts,C.sfill);ctx.globalAlpha=1;}continue;}
+        if(solidK<1){ctx.globalAlpha=0.05*(1-solidK);poly(q.pts,C.face);ctx.globalAlpha=1-solidK;ctx.setLineDash([5,5]);poly(q.pts,null,C.hidden,1.1);ctx.setLineDash([]);ctx.globalAlpha=1;}}
       for(const q of order)if(vis(q.n)){
         const r=rot(q.n),sh=Math.max(0,r[0]*Lt[0]+r[1]*Lt[1]+r[2]*Lt[2]);
         ctx.globalAlpha=solidK;poly(q.pts,C.paper);
-        if(q.cap){ctx.globalAlpha=0.55+0.3*solidK;poly(q.pts,C.section);ctx.globalAlpha=1;poly(q.pts,null,C.section,2.6);}
+        if(q.cap){
+          // the cut face is bright only where the other piece does not cover it; under the other piece it is pale
+          ctx.save();ctx.beginPath();ctx.rect(0,0,W,H);hullPath(other.hull);ctx.closePath();ctx.clip('evenodd');
+          ctx.globalAlpha=0.55+0.3*solidK;poly(q.pts,C.section);ctx.restore();
+          ctx.save();ctx.beginPath();hullPath(other.hull);ctx.closePath();ctx.clip();ctx.globalAlpha=0.7;poly(q.pts,C.sfill);ctx.restore();
+          ctx.globalAlpha=1;capLines.push({pts:q.pts,hs:other.hs,seen:true});}
         else{ctx.globalAlpha=0.1+0.25*(1-sh)+0.12*solidK;poly(q.pts,C.face);ctx.globalAlpha=1;poly(q.pts,null,C.ink,1.6);}
         ctx.globalAlpha=1;
       }
     }
+    // outlines of the cut faces go last, over both pieces: solid where seen, dashed where a piece covers them
+    ctx.strokeStyle=C.section;ctx.lineCap='round';
+    for(const c of capLines.sort((a,b)=>(a.seen?1:0)-(b.seen?1:0))){const T=c.pts;
+      for(let k=0;k<T.length;k++){const a=T[k],b=T[(k+1)%T.length];
+        if(c.seen)secSide(a,b,c.hs,P2,2.6);else{ctx.globalAlpha=1-0.5*solidK;secSeg(a,b,false,P2,2.6);ctx.globalAlpha=1;}}}
     // the cut face shines a little at its highest
     if(ca>0.05){const top=halves.flatMap(h=>h.parts.filter(q=>q.cap&&vis(q.n)));
       for(const q of top){ctx.globalAlpha=0.18*ca;poly(q.pts,'#fff');ctx.globalAlpha=1;}}
@@ -1125,14 +1264,14 @@ function drawScene(){
   ctx.setLineDash([5,5]);ctx.strokeStyle=C.hidden;ctx.lineWidth=1.2;
   S.edges.forEach((e,i)=>{if(!edgeVis[i])seg(S.V[e.a],S.V[e.b]);});
   ctx.setLineDash([]);
-  for(const {fi} of faceOrder)if(faceVis[fi]){ctx.globalAlpha=0.04+0.2*(1-shade(fi));poly(S.faces[fi].pts,C.face);}
+  for(const {fi} of faceOrder)if(faceVis[fi]){ctx.globalAlpha=0.05+0.26*(1-shade(fi));poly(S.faces[fi].pts,C.face);}
   ctx.globalAlpha=1;
   // in lessons that are not about the section itself (rotating, single lines) nothing is filled
   const secLesson=isSectionLesson();
   const showSec=sbx?true:lesson?!!lesson.secDone&&isSolved(st):(solved||revealed);
-  const now=performance.now();let animating=false;
+  const now=performance.now();let animating=false,pulsing=false;
   const wf=scenePass===3?-1:guideFace(),pl=MOTION?0.5+0.5*Math.sin(now/430):0.6;
-  if(wf>=0){if(MOTION)animating=true;
+  if(wf>=0){if(MOTION)pulsing=true;
     const F=S.faces[wf].pts;
     ctx.globalAlpha=0.10+0.06*pl;poly(F,C.accent);ctx.globalAlpha=1;}
   const inWF=ei=>S.edges[ei].faces.includes(wf);
@@ -1146,13 +1285,12 @@ function drawScene(){
     ctx.globalAlpha=e;poly(st.truth,C.sfill,null,0);ctx.globalAlpha=1;
     const gl=MOTION?cutGlow(now):0;
     if(gl>0){animating=true;ctx.globalAlpha=0.35*gl;poly(st.truth,C.section,null,0);ctx.globalAlpha=1;
-      ctx.save();ctx.shadowColor=C.section;ctx.shadowBlur=18*gl;ctx.strokeStyle=C.section;ctx.lineWidth=2.6+2*gl;
-      ctx.beginPath();st.truth.forEach((p,i)=>{const q=P(p);i?ctx.lineTo(...q):ctx.moveTo(...q);});ctx.closePath();ctx.stroke();ctx.restore();}
+      ctx.save();ctx.shadowColor=C.section;ctx.shadowBlur=18*gl;ctx.strokeStyle=C.section;
+      st.truth.forEach((p,i)=>{const q=st.truth[(i+1)%st.truth.length],v=sideSeen(p,q);if(!v)ctx.shadowBlur=0;secSeg(p,q,v,P,2.6+2*gl);ctx.shadowBlur=18*gl;});ctx.restore();}
     // the outline is traced around the polygon
     const T=st.truth,n=T.length,lens=T.map((p,k)=>len(sub(T[(k+1)%n],p))),tot=lens.reduce((a,b)=>a+b,0);
-    let left=tot*e;ctx.strokeStyle=C.section;ctx.lineWidth=2.6;ctx.beginPath();ctx.moveTo(...P(T[0]));
-    for(let k=0;k<n&&left>0;k++){const f=Math.min(1,left/lens[k]);ctx.lineTo(...P(add(T[k],mul(sub(T[(k+1)%n],T[k]),f))));left-=lens[k];}
-    ctx.stroke();
+    let left=tot*e;ctx.strokeStyle=C.section;
+    for(let k=0;k<n&&left>0;k++){const f=Math.min(1,left/lens[k]),b=T[(k+1)%n];secSeg(T[k],add(T[k],mul(sub(b,T[k]),f)),sideSeen(T[k],b),P,2.6);left-=lens[k];}
   }
   screenLines=[];
   const ranges=st.lines.map(lineRange);
@@ -1197,7 +1335,7 @@ function drawScene(){
   if(!showSec&&secLesson){
     const ti=st.truth.map(t=>findPoint(st,t)),n=ti.length;
     ctx.strokeStyle=C.section;ctx.lineWidth=3.2;
-    for(let k=0;k<n;k++){const a=ti[k],b=ti[(k+1)%n];if(a>=0&&b>=0&&findLine(st,st.points[a].p,st.points[b].p)>=0)seg(st.points[a].p,st.points[b].p);}
+    for(let k=0;k<n;k++){const a=ti[k],b=ti[(k+1)%n];if(a>=0&&b>=0&&findLine(st,st.points[a].p,st.points[b].p)>=0){const A=st.points[a].p,B=st.points[b].p;secSeg(A,B,sideSeen(A,B),P,3.2);}}
   }
   // optional helper: circles on every real crossing of drawn lines (tap one to make it a point)
   screenCands=[];cands=[];
@@ -1237,7 +1375,7 @@ function drawScene(){
     ctx.beginPath();ctx.arc(s[0],s[1],((q.kind==='vertex'?2.8:5)+(isHover('p',i)?1.6:0))*pop,0,Math.PI*2);ctx.fillStyle=col;ctx.fill();
     ctx.globalAlpha=1;
     if(isSel('p',i)){ctx.beginPath();ctx.arc(s[0],s[1],14,0,Math.PI*2);ctx.globalAlpha=0.28;ctx.fillStyle=C.accent;ctx.fill();ctx.globalAlpha=1;ctx.strokeStyle=C.accent;ctx.lineWidth=3;ctx.stroke();}
-    else if(isHint('p',i)){if(MOTION)animating=true;ctx.beginPath();ctx.arc(s[0],s[1],10+5*pl,0,Math.PI*2);ctx.strokeStyle=C.accent;ctx.lineWidth=2.4;ctx.globalAlpha=0.45+0.55*(1-pl);ctx.stroke();ctx.globalAlpha=1;}
+    else if(isHint('p',i)){if(MOTION)pulsing=true;ctx.beginPath();ctx.arc(s[0],s[1],10+5*pl,0,Math.PI*2);ctx.strokeStyle=C.accent;ctx.lineWidth=2.4;ctx.globalAlpha=0.45+0.55*(1-pl);ctx.stroke();ctx.globalAlpha=1;}
   });
   if(wf>=0&&expected.type==='cross'){
     const r=lineInter(st.lines[expected.args[0]],st.lines[expected.args[1]]);
@@ -1273,7 +1411,7 @@ function drawScene(){
     const tx=Math.cos(base+pick.o)*pick.r,ty=Math.sin(base+pick.o)*pick.r;
     const L=labels[i]=labels[i]||{dx:tx,dy:ty};
     L.o=pick.o;L.r=pick.r;
-    if(Math.hypot(tx-L.dx,ty-L.dy)>6){L.dx+=(tx-L.dx)*0.3;L.dy+=(ty-L.dy)*0.3;labMoving=true;}else{L.dx=tx;L.dy=ty;}
+    if(Math.hypot(tx-L.dx,ty-L.dy)>6){L.dx+=(tx-L.dx)*damp(0.3);L.dy+=(ty-L.dy)*damp(0.3);labMoving=true;}else{L.dx=tx;L.dy=ty;}
     const pos={x:s.x+L.dx,y:s.y+L.dy};
     placed.push(pos);
     const col=q.kind==='vertex'?C.ink:q.kind==='given'?C.given:C.built;
@@ -1281,6 +1419,7 @@ function drawScene(){
   }
   drawLift(now); // drawn last, over the labels too: nothing but the section while it faces you
   if(labMoving||animating||motionOn)draw();
+  else if(pulsing&&!pulseTimer)pulseTimer=setTimeout(()=>{pulseTimer=0;draw();},25); // мягкое мигание подсказки: 30 кадров в секунду хватает, телефон не греется
   if(mouse&&(hoverCross||(hover&&hover.t==='l'))){
     let txt;
     if(hoverCross)txt=`${lname(st.lines[hoverCross.pair[0]])} и ${lname(st.lines[hoverCross.pair[1]])} — нажми, чтобы отметить пересечение`;
@@ -1330,11 +1469,13 @@ function setZoom(z){zoom=Math.max(0.4,Math.min(3.5,z));if(zoom<=1.001)panX=panY=
 // zoom so that the screen spot (cx,cy) stays where it is
 function zoomAt(z,cx,cy){const z1=Math.max(0.4,Math.min(3.5,z)),k=z1/zoom;panX=cx-panO[0]-(cx-panO[0]-panX)*k;panY=cy-panO[1]-(cy-panO[1]-panY)*k;setZoom(z1);}
 cv.addEventListener('pointerdown',e=>{
+  // первый палец: прошлые касания, которые система оборвала без «отпустил», забываем — иначе это примется за щипок
+  if(e.isPrimary){ptrs.clear();pinch=null;down=null;}
   cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.offsetX,y:e.offsetY});
   if(ptrs.size===2){const [a,b]=[...ptrs.values()];pinch={d0:ptrDist(),z0:zoom,c:[(a.x+b.x)/2,(a.y+b.y)/2]};down=null;vYaw=vPitch=0;return;}
   // a touch on a spinning solid only stops it
-  const spinning=Math.abs(vYaw)+Math.abs(vPitch)>0.004||Math.abs(tYaw-yaw)+Math.abs(tPitch-pitch)>0.02;
-  down={x:e.offsetX,y:e.offsetY,yaw:tYaw,pitch:tPitch,moved:false,touch:e.pointerType!=='mouse',stop:spinning};vYaw=vPitch=0;lastMv=null;
+  const spinning=Math.abs(vYaw)+Math.abs(vPitch)>2.4e-4||Math.abs(tYaw-yaw)+Math.abs(tPitch-pitch)>0.02;
+  down={x:e.offsetX,y:e.offsetY,yaw:tYaw,pitch:tPitch,moved:false,touch:e.pointerType!=='mouse',stop:spinning};vYaw=vPitch=0;lastMv=[];
 });
 cv.addEventListener('pointermove',e=>{
   if(ptrs.has(e.pointerId))ptrs.set(e.pointerId,{x:e.offsetX,y:e.offsetY});
@@ -1344,14 +1485,16 @@ cv.addEventListener('pointermove',e=>{
   mouse={x:e.offsetX,y:e.offsetY};
   if(down){
     // a finger shakes a little on every tap: up to 12 px it is still a tap; the turn starts from there, without a jump
-    if(!down.moved&&Math.hypot(e.offsetX-down.x,e.offsetY-down.y)>(down.touch?12:5)){down.moved=true;down.x=e.offsetX;down.y=e.offsetY;}
+    if(!down.moved&&Math.hypot(e.offsetX-down.x,e.offsetY-down.y)>(down.touch?12:5)){down.moved=true;down.x=e.offsetX;down.y=e.offsetY;tYaw=down.yaw=yaw;tPitch=down.pitch=pitch;takeOver();} // крутим с того положения, которое видно
     const dx=e.offsetX-down.x,dy=e.offsetY-down.y;
+    // «как в тетради» фигура стоит на месте, как рисунок в учебнике; крутить можно только там, где урок просит «покрути»
+    if(down.moved&&cfg.view==='book'&&!(lesson&&curStep()&&curStep().type==='rotate'))return;
     if(down.moved){
       const k=0.006*cfg.sens,ny=down.yaw+dx*k,np=Math.max(-1.3,Math.min(1.3,down.pitch+(cfg.invY?-1:1)*dy*k));
       const now=performance.now();
-      if(lastMv){const dt=Math.max(8,now-lastMv.t);vYaw=(ny-lastMv.y)/dt*16;vPitch=(np-lastMv.p)/dt*16;}
-      lastMv={t:now,y:ny,p:np};
-      tYaw=ny;tPitch=np;morphT=1;liftT=0.93;cv.style.cursor='grabbing';draw();
+      // помним последние 100 мс пути: по ним считается докрутка, один дрогнувший отсчёт её не портит
+      lastMv=(lastMv||[]).filter(m=>now-m.t<100);lastMv.push({t:now,y:ny,p:np});
+      tYaw=ny;tPitch=np;morphT=1;cv.style.cursor='grabbing';draw();
     }
     return;
   }
@@ -1369,10 +1512,17 @@ cv.addEventListener('pointerup',e=>{
   if(!down)return;cv.style.cursor='';
   if(!down.moved&&!down.stop)onTap(hitTest(down.x,down.y,down.touch),down.x,down.y,down.touch); // where the finger landed
   else if(Math.abs(tYaw-down.yaw)+Math.abs(tPitch-down.pitch)>0.5)lessonCheck('rotate');
-  if(down.moved){liftT=1;if(!lastMv||performance.now()-lastMv.t>90)vYaw=vPitch=0;draw();}
+  if(down.moved){flick();draw();}
   down=null;
 });
-cv.addEventListener('pointercancel',e=>{ptrs.delete(e.pointerId);down=null;liftT=1;if(ptrs.size<2)pinch=null;});
+// скорость в момент, когда палец отпустил; если перед этим он постоял — фигура остаётся на месте
+function flick(){
+  const a=(lastMv||[])[0],b=(lastMv||[])[(lastMv||[]).length-1],lim=v=>Math.max(-V_MAX,Math.min(V_MAX,v));vYaw=vPitch=0;
+  if(!a||a===b||performance.now()-b.t>60||b.t-a.t<12)return;
+  vYaw=lim((b.y-a.y)/(b.t-a.t));vPitch=lim((b.p-a.p)/(b.t-a.t));
+}
+const dropTouch=e=>{if(!ptrs.has(e.pointerId))return;ptrs.delete(e.pointerId);down=null;vYaw=vPitch=0;if(ptrs.size<2)pinch=null;draw();};
+cv.addEventListener('pointercancel',dropTouch);cv.addEventListener('lostpointercapture',dropTouch);
 cv.addEventListener('pointerleave',()=>{mouse=null;if(hover||hoverCross){hover=null;hoverCross=null;draw();}});
 cv.addEventListener('wheel',e=>{e.preventDefault();zoomAt(zoom*Math.exp(-e.deltaY*0.0015),e.offsetX,e.offsetY);},{passive:false});
 // some phone browsers still scroll the page under a canvas with touch-action:none, so block it explicitly
@@ -1382,7 +1532,7 @@ cv.addEventListener('wheel',e=>{e.preventDefault();zoomAt(zoom*Math.exp(-e.delta
 // ---------- controls ----------
 $('btn-zin').onclick=()=>setZoom(zoom*1.25);
 $('btn-zout').onclick=()=>setZoom(zoom/1.25);
-$('btn-view').onclick=()=>{panX=panY=0;tYaw=VIEW0.yaw;tPitch=VIEW0.pitch;vYaw=vPitch=0;morphT=0;zoom=1;draw();};
+$('btn-view').onclick=()=>{panX=panY=0;tYaw=VIEW0.yaw;tPitch=VIEW0.pitch;vYaw=vPitch=0;morphT=restMorph();zoom=1;draw();};
 $('btn-undo').onclick=doUndo;
 // the hint is shown in the goal bar, right where the student is already looking
 $('btn-hint').onclick=()=>{
@@ -1398,7 +1548,7 @@ const closeMore=()=>{moreMenu.hidden=true;$('btn-more').setAttribute('aria-expan
 $('btn-more').onclick=e=>{e.stopPropagation();moreMenu.hidden=!moreMenu.hidden;$('btn-more').setAttribute('aria-expanded',!moreMenu.hidden);};
 document.addEventListener('click',e=>{if(!moreMenu.hidden&&!moreMenu.contains(e.target)&&e.target!==$('btn-more'))closeMore();});
 $('btn-step').onclick=()=>{
-  closeMore();if(hwNo('auto'))return;stepHelp=true;bankHelp=true;if(hwRun)hwNote('auto');
+  closeMore();if(hwNo('auto')||lesson&&lesson.pending)return;stepHelp=true;bankHelp=true;if(hwRun)hwNote('auto');
   const s=curStep();
   if(s&&s.type==='choice'){setFeedback('hint','Здесь нужно выбрать ответ. Подумай над вопросом ещё раз.');return renderAll();}
   if(s&&(s.type==='theory'||s.type==='look'))return lessonCheck('continue');
@@ -1431,14 +1581,15 @@ $('btn-reset').onclick=()=>{closeMore();if(lesson)return lesson.placement?startP
 $('btn-answer').onclick=()=>{closeMore();if(hwNo('answer'))return;revealed=true;if(!solved){bankSolved();if(!lesson)redoAfter(false);if(hwRun)hwSolvedNow();}solved=true;expected=null;setFeedback('','');renderAll();};
 $('btn-next').onclick=()=>{
   if(hwRun&&!lesson){hwNextTask();if(document.activeElement)document.activeElement.blur();return;}
-  if(lesson){if(lesson.i<0)return goLearn();const n=lesson.i+1;if(n<LESSONS.length)startLesson(n);else goLearn();}
+  if(lesson){if(lesson.i<0)return goLearn();const n=COURSES.nextOf(lesson.i);if(n>=0)startLesson(n);else goCourse(lesson.i);}
   else if(ownTask){ownTask=null;customSolid=null;location.hash='solve';}
   else if(redoRun&&dueRedo().length)startRedo();
   else newTask();
   if(document.activeElement)document.activeElement.blur();
 };
 $('btn-exit').onclick=()=>{closeMore();if(hwRun&&!lesson){location.hash='hw='+hwRun.code;return;}goLearn();};
-$('btn-x').onclick=()=>{closeMore();if(lesson&&lesson.intro){const f=lesson.onDone;lesson=null;document.body.classList.remove('try-mode');f&&f();return;}goLearn();};
+$('btn-x').onclick=()=>{closeMore();if(lesson&&lesson.intro){const f=lesson.onDone;lesson=null;document.body.classList.remove('try-mode');f&&f();return;}if(lesson&&lesson.i>=0)return goCourse(lesson.i);goLearn();};
+$('course-back').onclick=goLearn;
 $('btn-cut').onclick=()=>{cutStart=performance.now();liftStart=MOTION?cutStart+CUT_END+1200:-1e9;draw();};
 $('btn-home').onclick=()=>{closeMore();goLearn();};
 $('btn-photo-q').onclick=()=>{closeMore();location.hash='solve';};
@@ -1450,7 +1601,8 @@ $('btn-demo').onclick=()=>{
 // ---------- numeric answers (task 14: area of a section) ----------
 // accepts 4,5√3 · 9√3/2 · 7.79 · 3*sqrt(2) · 18^(1/2)
 function parseAnswer(raw){
-  let e=String(raw).trim().toLowerCase().replace(/,/g,'.').replace(/\s+/g,'').replace(/×|·/g,'*').replace(/:/g,'/');
+  // «12 см», «45°»: единицы не мешают
+  let e=String(raw).trim().toLowerCase().replace(/[−–—]/g,'-').replace(/корень(\s*из)?\s*/g,'√').replace(/\s*((см|дм|мм|м)\s*[²³23]?|°|град[а-яё]*\.?|ед\.?)\.?$/,'').trim().replace(/,/g,'.').replace(/\s+/g,'').replace(/×|·/g,'*').replace(/:/g,'/');
   if(!e||!/^[0-9.+\-*/()√^sqrt]+$/.test(e))return NaN;
   e=e.replace(/sqrt/g,'√').replace(/√\(/g,'Math.sqrt(').replace(/√([0-9.]+)/g,'Math.sqrt($1)');
   e=e.replace(/([0-9.)])(Math)/g,'$1*$2').replace(/\)\(/g,')*(').replace(/\^/g,'**');
@@ -1458,39 +1610,122 @@ function parseAnswer(raw){
 }
 // exact values the steps can ask about; the model cube has edge 2, a lesson states its own edge length
 
+// целый ответ и конечная десятичная дробь — только точно (129 вместо 130 — ошибка, как на экзамене);
+// корни и бесконечные дроби можно округлить до сотых
+function sameAnswer(v,want){
+  const w=Math.round(want*1e4)/1e4;
+  return Math.abs(want-w)<1e-9?Math.abs(v-want)<1e-6:Math.abs(v-want)<=Math.max(0.0101,0.0005*Math.abs(want));
+}
 function checkNumber(raw){
   const x=curStep();if(!x||x.type!=='number')return;
   const v=parseAnswer(raw),want=x.value!=null?x.value:sectionValue(st,x);
   if(isNaN(v)){setFeedback('err','Не получилось прочитать ответ. Пиши, например: 4,5√3, 9√3/2 или 7,79.');return renderAll();}
-  if(lesson.def.exam){lesson.examAnswer=v;return advanceStep(Math.abs(v-want)<=Math.max(0.015*Math.abs(want),0.01));}
-  if(Math.abs(v-want)<=Math.max(0.015*Math.abs(want),0.01)){lessonCheck('number');return;}
+  if(lesson.def.exam){lesson.examAnswer=v;return advanceStep(sameAnswer(v,want));}
+  // № 19: номера верных утверждений можно писать в любом порядке
+  const sorted=q=>[...String(q).replace(/\D/g,'')].sort().join('');
+  if(sameAnswer(v,want)||x.anyOrder&&sorted(raw)===sorted(want)){lessonCheck('number');return;}
   stepHelp=true;(lesson.tried=lesson.tried||[]).push(v);
-  if(lesson.tried.length>=3&&lesson.def.steps[lesson.step+1]&&lesson.def.steps[lesson.step+1].title==='Решение'){
-    lessonCheck('number');setFeedback('warn',`Не сошлось три раза — разберём решение. Правильный ответ: ${String(Math.round(x.value*1000)/1000).replace('.',',')}.`);return renderAll();
-  }
-  setFeedback('err',`Не сходится: ${String(Math.round(v*1000)/1000).replace('.',',')}. ${x.hint||'Проверь длины сторон и формулу площади.'}`);renderAll();
+  if(lesson.tried.length>=3&&hasSolution())return numSolution(true);
+  const left=hasSolution()?3-lesson.tried.length:0,H=numHints(x),k=lesson.hintN||0;
+  // открытая подсказка остаётся на экране
+  const tip=k<H.length?(k?'Открой следующую подсказку.':'Нажми «Подсказка» — покажу, с чего начать.'):hasSolution()?'Проверь вычисления или посмотри решение.':k?'Проверь вычисления.':x.hint||'Проверь вычисления.';
+  setFeedback('err',`${String(Math.round(v*1000)/1000).replace('.',',')} — не подходит. ${tip}${left===1?' Осталась одна попытка.':''}${k&&H[k-1]?` Подсказка была такая: ${H[k-1]}`:''}`);renderAll();showCond();
 }
+const trigTable=()=>`<table><tr><th></th><th>30°</th><th>45°</th><th>60°</th></tr>${[['sin','1/2','√2/2','√3/2'],['cos','√3/2','√2/2','1/2'],['tg','√3/3','1','√3']].map(r=>'<tr><th>'+r[0]+'</th>'+r.slice(1).map(c=>'<td>'+mt(c)+'</td>').join('')+'</tr>').join('')}</table>`;
+// подсказки числовой задачи по ступеням: свои у задачи (hints), иначе — первые строки её решения, без ответа
+const hasSolution=()=>{const n=lesson&&lesson.def.steps[lesson.step+1];return !!(n&&n.type==='theory'&&n.title==='Решение');};
+function numHints(x){
+  if(x.hints&&x.hints.length)return x.hints;
+  if(hasSolution()){
+    // «… = 94»: сам ответ из строки решения убираем
+    const own=t=>Math.abs(parseAnswer(t.replace(/\([^()0-9]*\)|см|°|≈.*$/g,''))-x.value)<=1e-3*Math.max(1,Math.abs(x.value));
+    const t=lesson.def.steps[lesson.step+1].text.map(l=>l.replace(/^[•!] /,'').replace(/\s*=\s*([^=;:]+?)(?=\s*=|[;:]|[.,](?:\s|$)|\s*$)/g,(m,v)=>own(v)?'':m));
+    return t.slice(0,Math.min(2,Math.max(1,t.length-1))).filter(l=>l.length>8);
+  }
+  return x.hint?[x.hint]:[];
+}
+function numHint(){
+  const x=curStep();if(!x||x.type!=='number')return;
+  const H=numHints(x),k=lesson.hintN||0;if(k>=H.length)return;
+  stepHelp=true;lesson.hintN=k+1;
+  setFeedback('hint',(H.length>1?`Подсказка ${k+1} из ${H.length}. `:'')+H[k]);renderAll();showCond();
+}
+function numSolution(tried){
+  const x=curStep();if(!x||x.type!=='number')return;
+  const want=x.value!=null?x.value:sectionValue(st,x);
+  stepHelp=true;advanceStep(true);
+  setFeedback('warn',`${tried?'Не сошлось три раза — разберём решение. ':''}Правильный ответ: ${String(Math.round(want*1000)/1000).replace('.',',')}.`);renderAll();
+}
+// прошлый слайд теории этого урока — чтобы подсмотреть правило, не начиная урок заново; в тестах и на экзамене нельзя
+let slideOf=null;
+function theoryBefore(k){
+  if(!lesson||lesson.finished||lesson.placement||lesson.review||lesson.def.quiz||lesson.def.exam||lesson.def.noRule)return -1;
+  for(let i=k-1;i>=0;i--){const t=lesson.def.steps[i];if(t&&t.type==='theory'&&t.title!=='Решение')return i;}
+  return -1;
+}
+// слайд с задачей заканчивается над полем ответа: условие можно прокрутить, и ничего его не закрывает
+function fitSlide(){
+  const el=$('slide'),ch=$('goal-choices');
+  el.style.top='0px';el.style.bottom='';
+  if(el.hidden||ch.hidden||!el.classList.contains('slide-task')||!el.offsetParent)return;
+  const p=el.offsetParent.getBoundingClientRect(),c=ch.getBoundingClientRect();
+  if(!c.height)return;
+  // на телефоне поле внизу, на широком экране — сверху
+  if(c.top-p.top<p.height/3)el.style.top=Math.max(0,c.bottom-p.top)+'px';
+  else el.style.bottom=Math.max(0,p.bottom-c.top)+'px';
+}
+// с открытой клавиатурой места мало: показываем условие, а не верх рисунка
+function showCond(){
+  const el=$('slide'),t=$('slide-text');if(el.hidden||!el.classList.contains('slide-task')||el.scrollHeight<=el.clientHeight+8)return;
+  el.scrollTop+=t.getBoundingClientRect().top-el.getBoundingClientRect().top-10;
+}
+addEventListener('resize',()=>{if(lesson&&!$('slide').hidden){fitSlide();if(document.activeElement&&document.activeElement.id==='num-in')showCond();}});
+function peekTheory(){const k=theoryBefore(lesson.peek!=null?lesson.peek:lesson.step);if(k<0)return;lesson.peek=k;renderAll();}
 // theory slide: covers the drawing below the goal bar
+// имя из PICS или готовый SVG (планиметрия рисует каждую задачу со своими числами)
+const art=p=>!p?'':p[0]==='<'?p:PICS[p]||'';
 function renderSlide(x){
   const el=$('slide');
-  if(!x){el.hidden=true;return;}
-  el.hidden=false;
+  if(!x){el.hidden=true;slideOf=null;return;}
+  const prev=theoryBefore(lesson&&lesson.peek!=null?lesson.peek:lesson?lesson.step:0),peek=!!(lesson&&lesson.peek!=null);
+  $('slide-back').hidden=prev<0||['number','choice','tap'].includes(x.type);
+  $('slide-next').firstChild.textContent=peek?'Вернуться':'Дальше';
+  // тот же слайд (неверный ответ, подсказка): рисунок не стирается и не рисуется заново
+  if(slideOf===x&&!el.hidden)return;
+  slideOf=x;el.hidden=false;
   el.style.top='0px';
-  $('slide-kicker').textContent=`${$('goal-step').textContent} · ${x.type==='number'?'задача':'теория'}`;
-  const task=x.type==='number';
-  $('slide').classList.toggle('slide-task',task);$('slide-next').hidden=task;
-  if(task)x={title:'Задача',pic:x.pic,text:[x.cond]};
+  $('slide-kicker').textContent=`${$('goal-step').textContent} · ${x.type==='number'?'задача':x.type==='choice'?'вопрос':x.type==='tap'?'задание':'теория'}`;
+  const tapStep=x.type==='tap'?x:null,task=x.type==='number'||x.type==='choice'||!!tapStep;
+  el.classList.toggle('slide-task',task);$('slide-next').hidden=task;
+  if(task)x=tapStep?{title:'Нажми на рисунок',pic:x.pic,text:[x.text]}:x.type==='choice'?{title:'Вопрос',pic:x.pic,text:[x.text]}:{title:x.head||'Задача',pic:x.pic,text:[x.cond]};
   $('slide-title').textContent=x.title;
   // the figures themselves are live: on «what a cube / prism / pyramid is» the solid turns under the finger
   const ls=lesson&&LESSONS[lesson.i],live=!task&&ls&&SOLIDS[ls.solid]&&(x.pic==='cube'||(!x.pic&&ls.level===0));
   $('slide-pic').classList.toggle('is-live',!!live);
   if(live){$('slide-pic').innerHTML='<p class="slide-pic-hint">Можно крутить</p>';SOLIDLOOK.spin($('slide-pic'),x.pic==='cube'?'cube':ls.solid,0,{labels:true,pad:26});}
-  else $('slide-pic').innerHTML=x.pic&&PICS[x.pic]?PICS[x.pic]:'';
-  $('slide-pic').hidden=!(live||x.pic&&PICS[x.pic]);
+  else $('slide-pic').innerHTML=art(x.pic);
+  $('slide-pic').hidden=!(live||art(x.pic));
+  if(tapStep)bindTaps(tapStep);
   $('slide-text').innerHTML=x.text.map(t=>t.startsWith('• ')?`<p class="slide-li">${mt(t.slice(2))}</p>`:t.startsWith('! ')?`<p class="slide-rule">${mt(t.slice(2))}</p>`:`<p>${mt(t)}</p>`).join('');
   el.scrollTop=0;
 }
-$('slide-next').onclick=()=>lessonCheck('continue');
+// «нажми на рисунок» (планиметрия): места с data-tap; верное зеленеет и остаётся, неверное мигает красным
+const tapMark=(id,c)=>$('slide-pic').querySelectorAll('[data-line],[data-tap]').forEach(e=>{if((e.dataset.line||e.dataset.tap)===id)e.classList.add(c);});
+function tapOk(id){if(!lesson.tapped.includes(id))lesson.tapped.push(id);tapMark(id,'tap-ok');}
+function tapDone(){const x=curStep();lesson.answered={ok:true};setFeedback('ok',('Верно! '+(x.ok||'')).trim());renderAll();}
+function bindTaps(x){
+  (lesson.tapped||[]).forEach(id=>tapMark(id,'tap-ok'));
+  $('slide-pic').querySelectorAll('[data-tap]').forEach(e=>e.addEventListener('click',()=>{
+    if(!lesson||curStep()!==x||lesson.answered||lesson.peek!=null)return;
+    const id=e.dataset.tap;if(lesson.tapped.includes(id))return;
+    if(x.right.includes(id)){tapOk(id);if(lesson.tapped.length>=x.right.length)return tapDone();setFeedback('','');return renderAll();}
+    stepHelp=true;(lesson.tried=lesson.tried||[]).push(id);
+    tapMark(id,'tap-bad');setTimeout(()=>$('slide-pic').querySelectorAll('.tap-bad').forEach(q=>q.classList.remove('tap-bad')),700);
+    setFeedback('err',(x.why&&x.why[id]||x.no||'Это не то место.')+' Попробуй ещё раз.');renderAll();
+  }));
+}
+$('slide-next').onclick=()=>{if(lesson&&lesson.peek!=null){lesson.peek=null;return renderAll();}lessonCheck('continue');};
+$('slide-back').onclick=peekTheory;
 $('btn-continue').onclick=()=>{if(lesson&&lesson.answered)return advanceStep(true);lessonCheck('continue');};
 $('btn-skip').onclick=()=>{if(lesson&&(lesson.placement||lesson.def.exam)&&!lesson.finished)advanceStep(false);};
 $('btn-cond').onclick=()=>{const c=$('cond');c.hidden=!c.hidden;$('btn-cond').setAttribute('aria-expanded',!c.hidden);};
@@ -1522,9 +1757,11 @@ function renderSettings(){
   $('set-autopts').checked=cfg.autoPts;$('set-autoext').checked=cfg.autoExt;$('set-invy').checked=cfg.invY;$('set-big').checked=cfg.bigLabels;$('set-grid').checked=cfg.grid;
   $('set-sens').value=cfg.sens;$('set-sens-val').textContent=cfg.sens<0.8?'медленно':cfg.sens>1.25?'быстро':'обычно';
   document.querySelectorAll('[data-theme-opt]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.themeOpt===cfg.theme));
+  document.querySelectorAll('[data-view-opt]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.viewOpt===cfg.view));
   $('set-reset-confirm').hidden=true;
 }
-$('btn-settings').onclick=e=>{e.stopPropagation();renderSettings();setPanel.hidden=!setPanel.hidden;$('btn-settings').setAttribute('aria-expanded',!setPanel.hidden);};
+addEventListener('hashchange',()=>{if(!setPanel.hidden){setPanel.hidden=true;$('btn-settings').setAttribute('aria-expanded','false');}}); // «назад» закрывает настройки
+$('btn-settings').onclick=e=>{e.stopPropagation();renderSettings();setPanel.hidden=!setPanel.hidden;setPanel.scrollTop=0;$('btn-settings').setAttribute('aria-expanded',!setPanel.hidden);};
 document.addEventListener('click',e=>{if(!setPanel.hidden&&!setPanel.contains(e.target)&&!$('btn-settings').contains(e.target)){setPanel.hidden=true;$('btn-settings').setAttribute('aria-expanded','false');}});
 $('set-close').onclick=()=>{setPanel.hidden=true;};
 const bindCheck=(id,key)=>$(id).onchange=e=>{cfg[key]=e.target.checked;saveCfg();renderAll();};
@@ -1536,6 +1773,8 @@ bindCheck('set-autopts','autoPts');bindCheck('set-autoext','autoExt');bindCheck(
 $('set-grid').onchange=e=>{cfg.grid=e.target.checked;saveCfg();applyGrid();};
 $('set-sens').oninput=e=>{cfg.sens=+e.target.value;saveCfg();renderSettings();};
 document.querySelectorAll('[data-theme-opt]').forEach(b=>b.onclick=()=>{cfg.theme=b.dataset.themeOpt;saveCfg();applyTheme();renderSettings();});
+// вид фигуры меняется сразу: фигура плавно поворачивается к новому виду, рамка подстраивается
+document.querySelectorAll('[data-view-opt]').forEach(b=>b.onclick=()=>{cfg.view=b.dataset.viewOpt;saveCfg();Object.assign(VIEW0,restMorph()&&st?bestView(st.solid):{yaw:0,pitch:0});tYaw=VIEW0.yaw;tPitch=VIEW0.pitch;vYaw=vPitch=0;morphT=restMorph();renderSettings();draw();});
 $('set-reset').onclick=()=>{$('set-reset-confirm').hidden=false;};
 $('set-reset-no').onclick=()=>{$('set-reset-confirm').hidden=true;};
 $('set-reset-yes').onclick=()=>{
@@ -1548,7 +1787,7 @@ const SVGL=(x,y,t,c)=>`<text x="${x}" y="${y}" font-family="PT Serif, Georgia, s
 const TOUR=[
   {title:'Крути фигуру',text:'Проведи пальцем или мышью по чертежу, и фигура повернётся. Масштаб: два пальца, колесо мыши или кнопки «+» и «−».',
    svg:`<svg viewBox="0 0 240 150"><g class="t-cube" fill="none" stroke="var(--ink)" stroke-width="2"><path d="M85 55h60v60H85z"/><path d="M85 55l20-16h60l-20 16M145 55l20-16v60l-20 16"/></g><g class="t-hand"><circle cx="120" cy="134" r="8" fill="var(--accent)" opacity=".9"/><path d="M100 134h-12M140 134h12" stroke="var(--accent)" stroke-width="2" stroke-linecap="round"/></g></svg>`},
-  {title:'Две точки — прямая',text:'Нажми на одну точку, потом на другую: через них пройдёт прямая. Соединять стоит только точки одной грани. А если нажать точку, а потом прямую, получится параллельная.',
+  {title:'Две точки — прямая',text:'Нажми на одну точку, потом на другую: через них пройдёт прямая. Сторона сечения идёт только по грани, а вспомогательную прямую можно провести через любые две точки. А если нажать точку, а потом прямую, получится параллельная.',
    svg:`<svg viewBox="0 0 240 150"><path class="t-draw" d="M60 105L180 45" stroke="var(--line)" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="60" cy="105" r="6" fill="var(--given)"/><circle cx="180" cy="45" r="6" fill="var(--given)"/><circle class="t-tap" cx="60" cy="105" r="12" fill="none" stroke="var(--accent)" stroke-width="2.5"/><circle class="t-tap d2" cx="180" cy="45" r="12" fill="none" stroke="var(--accent)" stroke-width="2.5"/>${SVGL(40,125,'K','var(--given)')}${SVGL(190,40,'L','var(--given)')}</svg>`},
   {title:'Нажми на ребро — оно продлится',text:'Так строят следы: продолжение ребра выходит за фигуру пунктиром. Нажмёшь ещё раз, и продолжение уберётся.',
    svg:`<svg viewBox="0 0 240 150"><path class="t-fade" d="M130 80L215 59" stroke="var(--muted)" stroke-width="2" stroke-dasharray="6 5" fill="none"/><path d="M45 101L130 80" stroke="var(--ink)" stroke-width="2.5"/><circle cx="45" cy="101" r="3.5" fill="var(--ink)"/><circle cx="130" cy="80" r="3.5" fill="var(--ink)"/><circle class="t-tap" cx="88" cy="90" r="12" fill="none" stroke="var(--accent)" stroke-width="2.5"/>${SVGL(28,122,'A')}${SVGL(124,104,'B')}</svg>`},
@@ -1626,6 +1865,7 @@ function stepDone(x,ev,data){
     case 'choice':return ev==='choice'&&data===x.correct;
     case 'theory':case 'look':return ev==='continue';
     case 'number':return ev==='number';
+    case 'tap':return ev==='tap';
     case 'par':{const P=st.points[ptIdx(x.through)].p;return findLine(st,P,add(P,lineOf(x.to).d))>=0;}
     case 'reject':return ev==='reject';
     case 'skew':return ev==='skew';
@@ -1656,7 +1896,7 @@ function plainGiven(key){
 function enterStep(){
   const x=curStep();stepHelp=false;
   if(!x)return;
-  lesson.tried=[];
+  lesson.tried=[];lesson.hintN=0;lesson.peek=null;lesson.tapped=[];
   if(x.given||x.gen){
     let solid=x.solid||lesson.def.solid,given;
     if(x.gen){const t=makeSkillTask(x.gen);if(t){solid=t.solid;given=t.given;}}
@@ -1674,13 +1914,13 @@ function enterStep(){
   if(x.calc&&typeof CALC!=='undefined'){
     const names=[].concat(x.calc);let g=null;
     for(let t=0;t<5&&!g;t++)g=CALC.make(names[Math.floor(Math.random()*names.length)],Math.random,x.kinds);
-    if(g&&g.options){lesson.def.steps[lesson.step]={...x,...g,type:'choice',calc:undefined};hintHL=null;recompute();renderAll();return;}
+    if(g&&g.options){lesson.def.steps[lesson.step]=mixOptions({...x,...g,type:'choice',calc:undefined});hintHL=null;recompute();renderAll();return;}
     if(g){
       const model=g.model||lesson.def.solid;
       if(model!==solidKey){solidKey=model;loadTask(plainGiven(model));}
       lesson.def.steps[lesson.step]={...x,type:'number',calc:undefined,cond:g.q,label:g.pic?'Ответ':g.q,text:x.text||'Реши задачу',value:g.value,draw:g.draw,pic:g.pic,
-        hint:'Три попытки — и покажу решение. Ответ можно писать так: √6/3, 2√3, 4/3 или 0,816.',ok:'Верно! Сверь своё решение с разобранным.'};
-      lesson.def.steps.splice(lesson.step+1,0,{type:'theory',title:'Решение',text:g.sol});
+        hints:g.hints,calcTask:true,ok:'Верно! Сверь своё решение с разобранным.'};
+      lesson.def.steps.splice(lesson.step+1,0,{type:'theory',title:'Решение',pic:g.pic,text:g.sol});
       hintHL=null;recompute();return;
     }
   }
@@ -1695,12 +1935,22 @@ function enterStep(){
     lesson.def.steps[lesson.step]=d?{...x,...d,type:'choice',drill:x.type,given:undefined,gen:undefined}:{...x,type:'solve',text:'Построй сечение',given:undefined,gen:undefined};
     recompute();renderAll();return;
   }
+  if(x.type==='choice'&&!x.mixed)lesson.def.steps[lesson.step]=mixOptions(x);
   hintHL=(x.type==='choice'||x.type==='look')?resolveHL(x.hl):null;
   recompute();
 }
+// варианты каждый раз в новом порядке: в данных верный почти всегда первый. «Да» и «Нет», ряд чисел остаются на местах
+function mixOptions(x){
+  const o=x.options;
+  // ряд чисел — по возрастанию: место верного ответа не подсказывает
+  if(o&&o.every(v=>/^[\d,]+°?$/.test(String(v.t)))){const num=v=>parseFloat(String(v.t).replace(',','.')),p=o.map((_,i)=>i).sort((a,b)=>num(o[a])-num(o[b]));return {...x,mixed:true,options:p.map(i=>o[i]),correct:p.indexOf(x.correct)};}
+if(!o||o.length<2||o.some(v=>/^(да|нет)([ ,.—]|$)/i.test(String(v.t))))return {...x,mixed:true};
+  const p=o.map((_,i)=>i);for(let i=p.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[p[i],p[j]]=[p[j],p[i]];}
+  return {...x,mixed:true,options:p.map(i=>o[i]),correct:p.indexOf(x.correct)};
+}
 function lessonCheck(ev,data){
   const x=curStep();
-  if(!x||!stepDone(x,ev,data))return false;
+  if(!x||lesson.pending||!stepDone(x,ev,data))return false;
   advanceStep(true);
   return true;
 }
@@ -1714,7 +1964,7 @@ function advanceStep(passed){
   if(SECTION_STEPS.includes(x.type)&&passed)lesson.secDone=true;
   hintHL=null;sel=null;
   setFeedback(passed?'ok':'',lesson.placement?(passed?'Ответ принят.':'Пропущено.'):(x.ok||'Верно!'));
-  if(['choice','look','theory'].includes(x.type)&&!lesson.placement)setFeedback('','');
+  if(['choice','look','theory','tap'].includes(x.type)&&!lesson.placement)setFeedback('','');
   lesson.step++;
   if(lesson.step>=lesson.def.steps.length)return finishLesson();
   const next=lesson.def.steps[lesson.step];
@@ -1783,7 +2033,7 @@ function buildQuiz(def){
   for(let i=pool.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]];}
   return pool.slice(0,def.quiz.count).map(q=>{
     const order=q.options.map((_,k)=>k).sort(()=>Math.random()-0.5);
-    return {type:'choice',level:q.level,text:q.text,hl:q.hl,explain:q.explain,options:order.map(k=>q.options[k]),correct:order.indexOf(q.correct)};
+    return {type:'choice',level:q.level,text:q.text,pic:q.pic,hl:q.hl,explain:q.explain,options:order.map(k=>q.options[k]),correct:order.indexOf(q.correct)};
   });
 }
 function finishQuiz(){
@@ -1795,16 +2045,18 @@ function finishQuiz(){
   setTimeout(()=>{if(!lesson||lesson.i!==i)return;showCard({stamp:passed?'Зачтено':'',count:`Тест: ${ok} из ${n}`,
     title:passed?'Тест сдан!':'Тест не сдан',
     paras:[passed?(ok===n?'Без единой ошибки.':`Для зачёта нужно ${need} из ${n}.`)+(weak.length?` Стоит повторить: ${weak.join(', ')}.`:''):`Для зачёта нужно ${need} из ${n}. Повтори ${weak.length>1?'темы':'тему'} ${weak.join(', ')} и попробуй снова — вопросы будут другие.`],
-    go:passed?(i<LESSONS.length-1?'Следующий урок':'К практике'):'Пройти заново',
-    onGo:()=>passed?(i<LESSONS.length-1?startLesson(i+1):goPractice()):startLesson(i,false),
-    alt:'К урокам',onAlt:goLearn});},600);
+    go:passed?(COURSES.nextOf(i)>=0?'Следующий урок':'К практике'):'Пройти заново',
+    onGo:()=>passed?(COURSES.nextOf(i)>=0?startLesson(COURSES.nextOf(i)):goPractice()):startLesson(i,false),
+    alt:'К урокам',onAlt:()=>goCourse(i)});},600);
 }
 function startLesson(i,withIntro=true){
+  if(typeof SECH_PAY!=='undefined'&&!SECH_PAY.lesson(i,!!(prog[i]&&prog[i].done)))return; // полный доступ (js/access.js)
   const base=LESSONS[i],def=base.quiz?{...base,steps:buildQuiz(base)}:{...base,steps:base.steps.slice()};
+  store.set('sech-course',COURSES.of(def.level));
   beginRun({i,def,step:0,finished:false,secDone:false,results:[]},def.given,'#lesson-'+(i+1));
   if(withIntro)showCard({
-    count:(()=>{const ids=LESSONS.map((l,j)=>j).filter(j=>LESSONS[j].level===def.level);return `Тема ${def.level+1} · ${LEVELS[def.level].title} · урок ${ids.indexOf(i)+1} из ${ids.length}`;})(),title:def.title,paras:def.intro,
-    go:def.quiz?'Начать тест':'Начать урок',alt:'К урокам',onAlt:goLearn
+    count:(()=>{const ids=LESSONS.map((l,j)=>j).filter(j=>LESSONS[j].level===def.level);return `Тема ${COURSES.no(def.level)+1} · ${LEVELS[def.level].title} · урок ${ids.indexOf(i)+1} из ${ids.length}`;})(),title:def.title,paras:def.intro,
+    go:def.quiz?'Начать тест':'Начать урок',alt:'К урокам',onAlt:()=>goCourse(i)
   });
 }
 function startPlacement(){
@@ -1813,16 +2065,16 @@ function startPlacement(){
 }
 function finishPlacement(){
   const fails=lesson.results.filter(r=>!r.ok).map(r=>r.level);
-  const start=fails.length?Math.min(...fails):LEVELS.length;
+  const top=COURSES.levels('stereo').length,start=fails.length?Math.min(...fails):top;
   const right=lesson.results.filter(r=>r.ok).length,n=lesson.results.length;
   store.set('sech-test-done','1');
   LESSONS.forEach((l,i)=>{
-    if(l.level>=start)return;
+    if(l.level>=start||COURSES.of(l.level)!=='stereo')return;
     prog[i]=Object.assign(prog[i]||{},{tested:1});
     if(l.review&&prog[i].box==null){prog[i].box=0;prog[i].due=Date.now()+DAY;}
   });
   saveProg();renderAll();
-  const first=LESSONS.findIndex(l=>l.level===start),all=start>=LEVELS.length;
+  const first=LESSONS.findIndex(l=>l.level===start),all=start>=top;
   showCard({count:`Входной тест: ${right} из ${n}`,
     title:all?'Ты уже умеешь строить сечения':`Начни с уровня «${LEVELS[start].title}»`,
     paras:[start===0?'Начнём с основ: так дальше будет легче.':all?'Всё решено без подсказок. Переходи к практике, а темы курса будут возвращаться на повторение.':`Уровни до «${LEVELS[start].title}» засчитаны: их можно не проходить, но повторить можно в любой момент.`],
@@ -1851,14 +2103,14 @@ function handleChoice(k){
 }
 function showLessonEnd(){
   if(!lesson||!lesson.finished||lesson.i<0)return;
-  const last=lesson.i===LESSONS.length-1,lv=LESSONS[lesson.i].level,nextLv=last?null:LESSONS[lesson.i+1].level;
+  const li=lesson.i,ni=COURSES.nextOf(li),last=ni<0,lv=LESSONS[li].level,nextLv=last?null:LESSONS[ni].level;
   const tids=LESSONS.map((l,i)=>i).filter(i=>LESSONS[i].level===lv),tdone=tids.filter(i=>prog[i]&&prog[i].done).length;
   showCard({
-    stamp:'Зачтено',solid:{key:SOLIDLOOK.themeSolid(lv),from:Math.max(0,tdone-1)/tids.length,to:tdone/tids.length},
-    count:`Урок ${lesson.i+1} пройден`,title:nextLv!=null&&nextLv>lv?`Уровень «${LEVELS[lv].title}» пройден!`:'Готово!',paras:[lesson.def.outro],
+    stamp:'Зачтено',solid:COURSES.of(lv)==='stereo'?{key:SOLIDLOOK.themeSolid(COURSES.no(lv)),from:Math.max(0,tdone-1)/tids.length,to:tdone/tids.length}:null,icon:COURSES.of(lv)==='stereo'?'':COURSES.icon(lv,tdone/tids.length,96),
+    count:`Урок ${COURSES.lessonNo(lesson.i)+1} пройден`,title:nextLv!=null&&nextLv>lv?`Уровень «${LEVELS[lv].title}» пройден!`:'Готово!',paras:[lesson.def.outro],
     go:last?'К практике':'Следующий урок',
-    onGo:()=>{if(last)goPractice();else startLesson(lesson.i+1);},
-    alt:'К урокам',onAlt:goLearn
+    onGo:()=>{if(last)goPractice();else startLesson(ni);},
+    alt:'К урокам',onAlt:()=>goCourse(li)
   });
 }
 // one dialog card for intros, endings and test results
@@ -1870,6 +2122,7 @@ function showCard(o){
    if(o.solid){if(!box){box=document.createElement('div');box.className='lcard-solid';card.insertBefore(box,card.firstChild);}
      box.hidden=false;SOLIDLOOK.spin(box,o.solid.key,o.solid.to,{from:o.solid.from,pad:10});}
    else if(box){box.hidden=true;box.querySelectorAll('canvas').forEach(c=>{c._stop&&c._stop();c.remove();});}}
+  {let ic=$('lcard').querySelector('.lcard-flat');if(o.icon&&!ic){ic=document.createElement('div');ic.className='lcard-flat';$('lcard').querySelector('.tour-card').prepend(ic);}if(ic){ic.hidden=!o.icon;ic.innerHTML=o.icon||'';}}
   $('lcard-count').textContent=o.count;
   $('lcard-title').textContent=o.title;
   $('lcard-text').innerHTML=o.paras.map(t=>`<p>${mt(t)}</p>`).join('');
@@ -1885,13 +2138,35 @@ const lessonMinutes=l=>Math.max(3,Math.round(l.steps.reduce((m,x)=>m+(['theory',
 // the profile exam is in early June: the countdown is to June 1, said as «около»
 function examDays(){const n=new Date();let y=n.getFullYear();if(n>new Date(y,5,20))y++;return Math.ceil((new Date(y,5,1)-n)/DAY);}
 let goalOwnOpen=false,city=null;
-const nextLessonLevel=()=>{const d=lessonsDone(),n=LESSONS.findIndex((_,i)=>!d.includes(i));return n<0?-1:LESSONS[n].level;};
+// раздел, которым ученик занимается сейчас: последний открытый; courseView — раскрытая страница раздела
+let courseView=null;
+const curCourse=()=>{const c=store.get('sech-course','');return COURSES.list().some(x=>x.id===c)?c:COURSES.list().some(x=>x.id==='stereo')?'stereo':COURSES.list()[0].id;};
+const nextIn=id=>{const d=new Set(lessonsDone()),a=COURSES.lessons(id).find(i=>!d.has(i));return a==null?-1:a;};
+const nextLessonLevel=()=>{const n=nextIn(curCourse());return n<0?-1:LESSONS[n].level;};
+function openCourse(id,level){
+  courseView=id;history.replaceState(null,'',COURSES.get(id).hash);showView('learn');
+  const d=level==null?null:$('learn-list').querySelector(`[data-topic="${level}"]`);
+  if(d){d.querySelector('.topic-head').click();setTimeout(()=>d.scrollIntoView({block:'start'}),30);}else scrollTo(0,0);
+}
+// из урока — к списку его раздела, с раскрытой темой
+function goCourse(i){if(!(i>=0)||COURSES.list().length<2)return goLearn();hwOff();$('lcard').hidden=true;lesson=null;walk=null;ownTask=null;openCourse(COURSES.of(LESSONS[i].level),LESSONS[i].level);}
+// главная: цель дня одной строкой — полная карточка раскрывается под ней
+function openGoal(show){const c=$('goal-card');c.hidden=!show;$('goal-line').setAttribute('aria-expanded',show);
+  if(show)requestAnimationFrame(()=>$('goal-line').scrollIntoView({behavior:MOTION?'smooth':'auto',block:'start'}));}
+// «Мои успехи»: достижения и альбом на своём экране
+let succBack=null;
+function openSucc(){const s=$('succ-screen');succBack=document.activeElement;s.hidden=false;document.documentElement.classList.add('succ-open');s.scrollTop=0;s.tabIndex=-1;s.focus({preventScroll:true});}
+function closeSucc(){const s=$('succ-screen');if(s.hidden)return;s.hidden=true;document.documentElement.classList.remove('succ-open');if(succBack&&succBack.focus)succBack.focus();}
+$('succ-x').onclick=closeSucc;
+addEventListener('keydown',e=>{if(e.key==='Escape')closeSucc();});
+addEventListener('hashchange',closeSucc);
 function renderLearn(){
   {const ex=store.get('sech-aim','')==='exam',c=$('exam-card');c.hidden=!ex;
    if(ex){const d=examDays();$('exam-days').textContent=d>0?`До ЕГЭ около ${d} ${daysWord(d)}`:'ЕГЭ уже идёт — удачи!';
     $('exam-go').onclick=()=>startExam();}}
-  const done=lessonsDone(),next=LESSONS.findIndex((_,i)=>!done.includes(i)),testDone=store.get('sech-test-done','')==='1';
-  const total=LESSONS.length,pct=Math.round(100*done.length/total),mins=LESSONS.reduce((m,l)=>m+lessonMinutes(l),0);
+  const cid=courseView||curCourse(),cLes=COURSES.lessons(cid),cLev=COURSES.levels(cid),many=COURSES.list().length>1;
+  const allDone=lessonsDone(),done=allDone.filter(i=>COURSES.of(LESSONS[i].level)===cid),next=nextIn(cid),testDone=store.get('sech-test-done','')==='1';
+  const total=cLes.length,pct=Math.round(100*done.length/total),mins=cLes.reduce((m,i)=>m+lessonMinutes(LESSONS[i]),0);
   const fresh=!done.length,hrs=String(Math.round(mins/60*2)/2).replace('.',',');
   // greeting, streak
   const h=new Date().getHours(),q=today(),left=Math.max(0,goal-q.n),sk=streakNow();
@@ -1899,56 +2174,58 @@ function renderLearn(){
   $('home-sub').textContent=fresh?'Начнём с первого урока':q.met?'Цель на сегодня выполнена. Так держать!':`До цели дня: ${left} ${left===1?'задание':left<5?'задания':'заданий'}`;
   $('streak-n').textContent=sk;$('streak-pill').hidden=!sk;$('streak-pill').classList.toggle('on',!!q.met);
   $('streak-pill').title=sk?`Серия: ${sk} ${daysWord(sk)} подряд`:'Выполни цель дня — начнётся серия';
-  $('streak-pill').onclick=()=>$('goal-card').scrollIntoView({behavior:'smooth',block:'center'});
+  $('streak-pill').onclick=()=>openGoal(true);
   // continue: the next lesson with its topic picture
   const nl=next<0?null:LESSONS[next],lv=nl?LEVELS[nl.level]:null;
   // the city: one building per topic, the sky follows the device clock
   {const hp=$('hero-pic');
-   if(!city){city=CITY.mount(hp,{onTap:k=>{
+   if(!city){city=CITY.mount(hp,{onTap:b=>{const k=COURSES.levels(curCourse())[b];if(k==null)return;
      const ids=LESSONS.map((l,i)=>i).filter(i=>LESSONS[i].level===k),dn=ids.filter(i=>lessonsDone().includes(i)).length,cur=k===(nextLessonLevel());
-     showToast({ic:dn===ids.length?'check':'cube',t:`Тема ${k+1} · ${LEVELS[k].title}`,s:dn===ids.length?'Построено — тема пройдена':cur?`Строим: ${dn} из ${ids.length} уроков`:dn?`Начато: ${dn} из ${ids.length} уроков`:'Ещё не построено'});}});}
-   const built=LEVELS.map((_,k)=>!!topicDone(k)),k=nl?nl.level:-1;
+     showToast({ic:dn===ids.length?'check':'cube',t:`Тема ${b+1} · ${LEVELS[k].title}`,s:dn===ids.length?'Построено — тема пройдена':cur?`Строим: ${dn} из ${ids.length} уроков`:dn?`Начато: ${dn} из ${ids.length} уроков`:'Ещё не построено'});}});}
+   const built=cLev.map(k=>!!topicDone(k)),k=nl?nl.level:-1;
    const tids=k<0?[]:LESSONS.map((l,i)=>i).filter(i=>LESSONS[i].level===k),frac=tids.length?tids.filter(i=>done.includes(i)).length/tids.length:0;
-   city.update({built,cur:k,curFrac:frac,goalMet:!!today().met});
+   city.update({built,n:cLev.length,cur:k<0?-1:cLev.indexOf(k),curFrac:frac,goalMet:!!today().met});
    // the festive season: a small line under the greeting
    {const line=CITY.seasonLine();let pill=$('season-pill');
     if(line&&!pill){$('home-sub').insertAdjacentHTML('afterend','<span class="season-pill" id="season-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5v19M3.8 7.2l16.4 9.6M3.8 16.8l16.4-9.6"/><path d="M9.5 4l2.5 2 2.5-2M9.5 20l2.5-2 2.5 2"/></svg><span></span></span>');pill=$('season-pill');}
     if(pill){pill.hidden=!line;pill.lastChild.textContent=line;}}
    // a topic finished since the last visit: its building grows in front of the student
-   const nb=built.filter(Boolean).length,seen=+store.get('sech-city-n','0');
+   const nb=built.filter(Boolean).length,ck=cid==='stereo'?'sech-city-n':'sech-city-n-'+cid,seen=+store.get(ck,'0');
    if(nb>seen){const last=built.lastIndexOf(true);setTimeout(()=>city.grow(last),450);}
-   store.set('sech-city-n',nb);
-   $('town-count').textContent='Мой город · '+nb+' из '+LEVELS.length;
-   $('town-tip').textContent=nb===LEVELS.length?'Город построен':frac?'Тема пройдена на '+Math.round(frac*100)+'%':'За каждую тему — дом';
-   hp.setAttribute('aria-label',`Город: построено ${nb} из ${LEVELS.length} зданий`);}
+   store.set(ck,nb);
+   $('town-count').textContent='Мой город · '+nb+' из '+cLev.length;
+   {const line=CITY.seasonLine();
+    if(line)$('town-tip').innerHTML='<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5v19M3.8 7.2l16.4 9.6M3.8 16.8l16.4-9.6"/></svg>'+esc(line);
+    else $('town-tip').textContent=nb===cLev.length?'Город построен':frac?'Тема пройдена на '+Math.round(frac*100)+'%':'За каждую тему — дом';}
+   hp.setAttribute('aria-label',`Город: построено ${nb} из ${cLev.length} зданий`);}
   if(fresh){
-    $('cont-kicker').textContent='Бесплатный курс · '+LEVELS.length+' тем';
-    $('cont-title').textContent='Сечения многогранников';
+    $('cont-kicker').textContent=cLev.length+' тем';
+    $('cont-title').textContent=many?COURSES.get(cid).title:'Сечения многогранников';
   }else if(nl){
     const ids=LESSONS.map((l,i)=>i).filter(i=>LESSONS[i].level===nl.level),k=ids.indexOf(next);
     $('cont-kicker').textContent=`${lv.title}, урок ${k+1} из ${ids.length}`;
     $('cont-title').textContent=nl.title;
   }else{$('cont-kicker').textContent=`Все ${total} уроков пройдены`;$('cont-title').textContent='Курс пройден!';}
   $('path-count').textContent=done.length+' из '+total+' уроков';
-  $('lesson-note').textContent=nl?(fresh?'1. '+nl.title:nl.sub)+' · '+lessonMinutes(nl)+' мин':'Закрепи знания на задачах из практики';
-  $('open-studio').onclick=()=>$('tile-sandbox').click();
+  $('lesson-note').textContent=nl?(fresh?'Урок 1. '+nl.title:many?COURSES.get(cid).title+' · тема '+(COURSES.no(nl.level)+1):nl.sub)+' · '+lessonMinutes(nl)+' мин':'Закрепи знания на задачах из практики';
+  $('open-studio').onclick=()=>{closeSucc();$('tile-sandbox').click();};
   $('cont-bar').style.width=pct+'%';
   $('learn-cta').textContent=fresh?'Начать урок':next<0?'К практике':'Продолжить урок';
-  $('learn-cta').onclick=()=>fresh?startLesson(0):next<0?goPractice():startLesson(next);
-  $('learn-test').hidden=!fresh;
+  $('learn-cta').onclick=()=>next<0?goPractice():startLesson(next);
+  $('learn-test').hidden=!fresh||cid!=='stereo';
   $('learn-test').textContent='Входной тест';
   $('learn-test').onclick=startPlacement;
   // quick entries
   $('tile-photo').onclick=()=>{location.hash='solve';};
   const dd=store.get('sech-daily-done','')===dayKey(),dt=dailyTask();
-  $('daily-sub').textContent=dd?'Решена. Новая — завтра':`${SOLID_NAMES[dt.key]}, ${dt.lv>1?'посложнее':'средняя'}`;
+  $('daily-sub').textContent=dd?'Решена. Новая — завтра':`${SOLID_NAMES[dt.key]}, ${dt.lv>1?'посложнее':dt.lv?'средняя':'для разминки'}`;
   $('tile-daily').classList.toggle('is-done',dd);
   $('tile-daily').onclick=startDaily;
   // the goal: ring, text, week
   const fr=q.met?1:Math.min(1,q.n/goal);
   $('goal-solid').innerHTML=SOLIDLOOK.svg('cube',fr,54);$('goal-card').classList.toggle('met',!!q.met);
   $('today-link').querySelector('span').textContent=Math.min(q.n,goal)+' / '+goal;
-  $('today-link').onclick=()=>$('goal-card').scrollIntoView({block:'center'});
+  $('today-link').onclick=()=>openGoal(true);
   $('goal-title').textContent=q.met?'Цель дня выполнена':`Цель дня: ${Math.min(q.n,goal)} из ${goal}`;
   const si=streakInfo(),restToday=isRest(new Date())&&!q.met;
   $('goal-note').textContent=restToday?'Сегодня выходной — серия не сгорит':sk?`Серия: ${sk} ${daysWord(sk)} подряд`:'Выполни цель — начнётся серия дней';
@@ -1956,6 +2233,10 @@ function renderLearn(){
   for(let i=0;i<7;i++){const d=new Date(d0);d.setDate(d0.getDate()+i);const k=dayKey(d),x=days[k],isT=k===dayKey(),met=x&&x.met,fz=si.frozen.has(k),rest=!met&&restDays.includes(i);
     wk.push(`<span class="wd${met?' met':''}${fz?' frozen':''}${rest?' rest':''}${isT?' today':''}${d>new Date()?' future':''}"><i>${met?badgeSvg('check'):fz?badgeSvg('snow'):rest?'<b>–</b>':''}</i>${['Пн','Вт','Ср','Чт','Пт','Сб','Вс'][i]}</span>`);}
   $('week').innerHTML=wk.join('');
+  $('gl-solid').innerHTML=SOLIDLOOK.svg('cube',fr,40);$('gl-title').textContent=$('goal-title').textContent;$('gl-note').textContent=$('goal-note').textContent;
+  $('gl-week').innerHTML=wk.map(w=>{const c=/ met/.test(w)?'on':/ frozen/.test(w)?'fz':'';return `<i class="${c}${/ today/.test(w)?' now':''}"></i>`;}).join('');
+  $('goal-line').classList.toggle('met',!!q.met);
+  $('goal-line').onclick=()=>openGoal(!!$('goal-card').hidden);
   // the freeze of this week: still there, or what it saved
   const fzWeek=[...si.frozen].find(k=>weekOf(new Date(k+'T12:00'))===weekOf(new Date()));
   $('freeze-note').hidden=!freezeOn;
@@ -1986,8 +2267,11 @@ function renderLearn(){
   const bOrd=[...BADGES.filter(b=>badges[b.id]),...BADGES.filter(b=>!badges[b.id])],bAll=$('badges').classList.contains('all');
   $('badges-all').hidden=bOrd.length<=got+3;$('badges-all').textContent=bAll?'Свернуть':'Все достижения';$('badges-all').onclick=()=>{$('badges').classList.toggle('all');renderLearn();};
   $('badges').innerHTML=bOrd.map((b,i)=>`<div class="badge${badges[b.id]?' got':''}${i>=got+3?' more':''}" title="${esc(b.sub)}"><span class="badge-ic">${badgeSvg(b.ic)}${b.n?`<em>${b.n}</em>`:''}</span><b>${esc(b.title)}</b><small>${esc(badges[b.id]?'получено':b.sub)}</small></div>`).join('');
-  $('learn-practice').onclick=goPractice;
   renderRedo();renderAlbum();
+  {const al=loadJSON('sech-album',{}),ga=ALBUM.filter(x=>al[x.k]);
+   $('sl-note').textContent=`Достижения ${got} из ${BADGES.length} · альбом ${ga.length} из ${ALBUM.length}`;
+   $('sl-forms').innerHTML=ga.slice(-3).map(x=>`<svg viewBox="-6 -6 112 112"><polygon points="${al[x.k].s.map(p=>p.join(',')).join(' ')}"/></svg>`).join('');
+   $('succ-line').onclick=openSucc;}
   // spaced review
   const due=dueReviews(),planned=LESSONS.map((l,i)=>prog[i]&&prog[i].due).filter(Boolean);
   const box=$('learn-review');
@@ -2003,32 +2287,48 @@ function renderLearn(){
   // topics as a path: illustration, what you will learn, progress, lessons
   const openTopic=next<0?-1:LESSONS[next].level;
   let html='';
-  LEVELS.forEach((lv,k)=>{
+  const byGrade=cid!=='stereo'&&new Set(cLev.map(k=>LEVELS[k].grade)).size>1;let gr='';
+  cLev.forEach(k=>{const lv=LEVELS[k],kn=COURSES.no(k)+1;
+    if(byGrade&&lv.grade&&lv.grade!==gr){gr=lv.grade;html+=`<h3 class="topic-grade">${esc(/^\d+$/.test(gr)?gr+' класс':gr)}</h3>`;}
     const ids=LESSONS.map((l,i)=>i).filter(i=>LESSONS[i].level===k);
     const doneN=ids.filter(i=>done.includes(i)).length,state=doneN===ids.length?'is-done':k===openTopic?'is-current':'';
-    const near=k===Math.max(0,openTopic)||k===Math.max(0,openTopic)+1;
-    html+=`<details class="topic ${state}${near?'':' more'}"${k===openTopic?' open':''}><summary class="topic-head">
-      <span class="topic-num topic-solid" title="Тема ${k+1}">${SOLIDLOOK.svg(SOLIDLOOK.themeSolid(k),doneN/ids.length,46)}</span>
-      <span class="topic-pic">${PICS[lv.pic]||''}</span>
-      <span class="topic-main"><span class="topic-kicker">Тема ${k+1}${doneN&&doneN<ids.length?`, пройдено ${doneN} из ${ids.length}`:doneN?', пройдена':''}</span>
+    const near=courseView||k===(openTopic<0?cLev[0]:openTopic);
+    // на компьютере место есть: текущая тема сразу раскрыта, на телефоне — свёрнута
+    const wide=matchMedia('(min-width:1100px)').matches;
+    html+=`<details data-topic="${k}" class="topic ${state}${near?'':' more'}"${wide&&k===openTopic?' open':''}><summary class="topic-head">
+      <span class="topic-num topic-solid" title="Тема ${kn}">${COURSES.icon(k,doneN/ids.length,46)}</span>
+      <span class="topic-main"><span class="topic-kicker">Тема ${kn}${doneN&&doneN<ids.length?`, пройдено ${doneN} из ${ids.length}`:doneN?', пройдена':''}</span>
         <span class="topic-title">${esc(lv.title)}</span><span class="topic-sub">${esc(lv.sub)}</span>
         <span class="topic-bar"><i style="width:${Math.round(100*doneN/ids.length)}%"></i></span></span>
       <span class="topic-chev" aria-hidden="true"></span></summary>
       <div class="topic-body"><details class="topic-learn"><summary>Чему научишься</summary><ul>${lv.learn.map(t=>`<li>${esc(t)}</li>`).join('')}</ul></details>
-      <ol class="lesson-list">`;
-    for(const i of ids){
+      <ol class="lesson-list"></ol></div></details>`;
+  });
+  // уроки темы появляются в списке, когда её открыли: сразу их 132, и главная от этого тяжелела
+  const rows=k=>{let html='';
+    for(const i of LESSONS.map((l,i)=>i).filter(i=>LESSONS[i].level===k)){
       const l=LESSONS[i],q=prog[i]||{},isNext=i===next;
       const status=q.done?'<span class="chip-s ok">пройден</span>':q.tested?'<span class="chip-s">зачтён по тесту</span>':isNext?'<svg class="ic next-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>':'';
       html+=`<li><button class="lesson-row${q.done||q.tested?' is-done':''}${isNext?' is-next':''}" data-lesson="${i}">
-        <span class="lr-num">${q.done||q.tested?ICON_CHECK:i+1}</span>
+        <span class="lr-num">${q.done||q.tested?ICON_CHECK:COURSES.lessonNo(i)+1}</span>
         <span class="lr-main"><b>${esc(l.title)}</b><small>${esc(l.sub)}</small></span>${status}</button></li>`;
     }
-    html+='</ol></div></details>';
-  });
+    return html;};
+  const fillTopic=d=>{const ol=d.querySelector('.lesson-list');if(ol.firstChild)return;ol.innerHTML=rows(+d.dataset.topic);
+    ol.querySelectorAll('[data-lesson]').forEach(b=>b.onclick=()=>startLesson(+b.dataset.lesson));
+    if(typeof SECH_PAY!=='undefined')SECH_PAY.decorate(ol,i=>!!(prog[i]&&prog[i].done));};
   $('learn-list').innerHTML=html;
+  $('learn-list').querySelectorAll('.topic').forEach(d=>{if(d.open)fillTopic(d);d.querySelector('.topic-head').addEventListener('click',()=>fillTopic(d));d.addEventListener('toggle',()=>{if(d.open)fillTopic(d);});});
   {const n=$('learn-list').querySelectorAll('.topic.more').length,b=$('topics-all'),all=$('learn-list').classList.contains('all');
-   b.hidden=!n;b.textContent=all?'Свернуть':`Все темы (${LEVELS.length})`;b.onclick=()=>{$('learn-list').classList.toggle('all');renderLearn();};}
-  $('learn-list').querySelectorAll('[data-lesson]').forEach(b=>b.onclick=()=>startLesson(+b.dataset.lesson));
+   b.hidden=!n;b.textContent=all?'Свернуть':`Все темы · ${cLev.length}`;if(b.parentNode!==document.querySelector('.path-head'))document.querySelector('.path-head').append(b);b.onclick=()=>{$('learn-list').classList.toggle('all');renderLearn();};}
+  // разделы: на главной — карточки, внутри раздела — список тем
+  const page=many&&!!courseView,home=many&&!courseView,box2=$('course-cards');
+  $('view-learn').classList.toggle('course-page',page);$('course-back').hidden=!page;
+  $('learn-list').hidden=home;box2.hidden=!home;$('cont-bar').parentNode.hidden=home;if(home)$('topics-all').hidden=true;
+  $('path-title').textContent=page?COURSES.get(cid).title:home?'Разделы':'Твой путь';$('path-count').hidden=home;
+  if(home){box2.innerHTML=COURSES.list().map(c=>{const L=COURSES.lessons(c.id),n=L.filter(i=>allDone.includes(i)).length,t=COURSES.levels(c.id).length;
+      return `<button class="course-card" type="button" data-course="${c.id}"><span class="cc-art">${COURSES.art(c)}</span><span class="cc-main"><b>${esc(c.title)}</b><span>${esc(c.sub)}</span><i class="cc-bar"><i style="width:${n?Math.max(3,Math.round(100*n/L.length)):0}%"></i></i><small>${t} ${t%10===1&&t%100!==11?'тема':t%10>=2&&t%10<=4&&(t%100<10||t%100>=20)?'темы':'тем'} · ${n?`пройдено ${n} из ${L.length}`:L.length+' '+(L.length%10===1&&L.length%100!==11?'урок':L.length%10>=2&&L.length%10<=4&&(L.length%100<10||L.length%100>=20)?'урока':'уроков')}</small></span></button>`;}).join('');
+    box2.querySelectorAll('[data-course]').forEach(b=>b.onclick=()=>openCourse(b.dataset.course));}
 }
 
 // ---------- «Разбор»: своя задача, решение по шагам ----------
@@ -2103,7 +2403,7 @@ function startWalk(b){
 function walkGo(k,animate){
   const n=walk.solvable?walk.acts.length:0;
   walk.k=walk.solvable?Math.max(0,Math.min(n,k)):-1;
-  st=newState(walk.solid,walk.given);
+  st=newState(walk.solid,walk.given);st.borrowed=true;
   if(walk.fitRad==null){const t=newState(walk.solid,walk.given);(walk.acts||[]).forEach(a=>runWalkAct(t,a));walk.fitRad=Math.max(...t.points.map(q=>len(sub(q.p,t.solid.center))));}
   st.fitRad=walk.fitRad;
   sel=null;undo=[];expected=null;revealed=false;hover=null;hoverCross=null;
@@ -2543,6 +2843,7 @@ if(matchMedia('(pointer:fine)').matches){$('solve-photo-btn').textContent='Вы�
 $('solve-photo').onchange=$('solve-gallery').onchange=async e=>{
   const file=e.target.files&&e.target.files[0];e.target.value='';
   if(!file)return;
+  if(typeof SECH_PAY!=='undefined'&&!SECH_PAY.photo())return; // 1 разбор по фото в день без полного доступа
   const img=$('solve-img');img.src=URL.createObjectURL(file);
   try{await img.decode();}catch(err){setSolveStatus('Не получилось открыть фото.',true);return;}
   crop={...CROP_ALL};drawCropBox();$('crop-go').hidden=true;
@@ -2861,7 +3162,7 @@ function hwResultPage(r){
         <span class="hw-tags"><i class="${x.status===1?'ok':x.status===2?'seen':'no'}">${hwStatusText(x)}</i>${x.status?`<i>${hwModeText(x)}</i><i>${hwTime(x.sec)}</i><i${x.err?' class="bad"':''}>${x.err} ${hwN(x.err,'ошибка','ошибки','ошибок')}</i>${o.hints?`<i>${x.hints} ${hwN(x.hints,'подсказка','подсказки','подсказок')}</i>`:''}${x.auto?`<i class="bad">${x.auto} ${stepsWord(x.auto)} за ученика</i>`:''}${x.steps?`<i>всего ${x.steps} ${stepsWord(x.steps)}</i>`:''}`:''}</span></span>
       <button class="hw-mini" data-see="${i}" aria-label="Разбор задачи ${i+1}">${hwIc('eye')}</button>
     </div></li>`;}).join('')}</ol>
-    <p class="solve-note hw-foot">«Ошибка» — построение, которое тренажёр не принял: соединил точки разных граней, отметил пересечение скрещивающихся прямых и т. п. «Подсказка» — нажатая кнопка «Подсказка», «шаг за ученика» — «Сделать шаг за меня»; «помощь» — подсказки и шаги за ученика вместе. «По шагам» — ученик видел цель каждого шага, «сам» — строил без неё. Сайт ничего не хранит: итог — в самой ссылке.</p>
+    <p class="solve-note hw-foot">«Ошибка» — построение, которое тренажёр не принял: отметил пересечение скрещивающихся прямых, параллельных прямых и т. п. «Подсказка» — нажатая кнопка «Подсказка», «шаг за ученика» — «Сделать шаг за меня»; «помощь» — подсказки и шаги за ученика вместе. «По шагам» — ученик видел цель каждого шага, «сам» — строил без неё. Сайт ничего не хранит: итог — в самой ссылке.</p>
     <div class="solve-row"><button class="btn" id="hw-new2">Составить своё задание</button><button class="btn ghost" id="hw-home">На главную</button></div>`;
   v.querySelectorAll('[data-see]').forEach(b=>b.onclick=()=>{const t=r.tasks[+b.dataset.see],x=buildTask(t);if(x.error)return;x.title=hwTaskName(t);startWalk(x);});
   $('hw-new2').onclick=()=>{location.hash='hw-new';};$('hw-home').onclick=()=>goLearn();
@@ -2926,7 +3227,7 @@ function startSandbox(key){
   sbx={key:SOLIDS[k]?k:'cube',n:0,kind:null,moved:false,okT:0};
   if(location.hash!=='#sandbox')history.replaceState(null,'','#sandbox');
   sbxSolid(sbx.key);
-  showView('train');sbxSolids();
+  renderSlide(null);showView('train');sbxSolids();
 }
 function sbxSolid(k){
   sbx.key=k;store.set('sech-sbx-solid',k);
@@ -3022,6 +3323,7 @@ const sbxHit=(x,y,touch)=>{let best=-1,bd=touch?30:16;
   for(const p of screenPts){if(p.hid||st.points[p.i].kind!=='given')continue;const d=Math.hypot(p.x-x,p.y-y);if(d<bd){bd=d;best=p.i;}}return best;};
 cv.addEventListener('pointerdown',e=>{
   if(!sbx||!st)return;
+  if(e.isPrimary){ptrs.clear();if(sbDrag&&sbDrag.id!==e.pointerId)sbDrag=null;} // касания, которые система оборвала
   if(sbDrag){e.stopImmediatePropagation();return;}
   if(ptrs.size)return; // второй палец — масштаб, как обычно
   const i=sbxHit(e.offsetX,e.offsetY,e.pointerType!=='mouse');if(i<0)return; // мимо точки — вращение
@@ -3089,12 +3391,13 @@ function showView(v){
   // a lesson takes the whole screen: no header, no tabs — only the drawing, the step and a way out
   document.body.classList.toggle('focus',v==='train'&&!!lesson);
   document.body.classList.toggle('in-train',v==='train');
-  setTopH();
+  if(v==='train')setTopH(); // высота шапки нужна только чертежу
+  if(v!=='train')document.body.classList.remove('try-mode','demo-mode'); // меню прячет только вступление
   if(v==='learn')renderLearn();
   window.scrollTo(0,0);
   if(v==='train')requestAnimationFrame(draw);
 }
-function goLearn(){hwOff();$('lcard').hidden=true;lesson=null;walk=null;ownTask=null;history.replaceState(null,'','#learn');showView('learn');}
+function goLearn(){courseView=null;hwOff();$('lcard').hidden=true;lesson=null;walk=null;ownTask=null;history.replaceState(null,'','#learn');showView('learn');}
 function startDaily(){
   redoOn=null;redoRun=false;hwOff();
   $('lcard').hidden=true;lesson=null;walk=null;ownTask=null;customSolid=null;presetKey='';
@@ -3104,6 +3407,7 @@ function startDaily(){
 }
 // ---------- first visit: three short questions, then straight into lesson 1 ----------
 const OI={
+  solid:'<path d="M4 8l9 2v11l-9-3zM13 10l7-3v10l-7 4M4 8l8-4 8 3"/>',
   exam:'<path d="M5 4h11l3 3v13H5z"/><path d="M9 11l2 2 4-4M9 17h6"/>',
   school:'<path d="M3 9l9-5 9 5-9 5z"/><path d="M7 11.5V16c3 2 7 2 10 0v-4.5"/>',
   fun:'<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/>',
@@ -3111,24 +3415,27 @@ const OI={
   some:'<path d="M4 20l6-14 4 9 2-4 4 9z"/>',
   sure:'<path d="M5 12l4 4 10-10"/>'
 };
-const ONB=[
+const ONB_COURSE={key:'sech-course',title:'Что будем учить?',sub:'Остальное всегда можно открыть на главной.',opts:[['plan','school','Планиметрия','7–9 класс: углы, треугольники, окружность'],['stereo','solid','Стереометрия','10–11 класс: фигуры в объёме, сечения'],['oge','exam','Готовлюсь к ОГЭ','9 класс, задания по геометрии']]};
+const ONB3=[
   {key:'sech-aim',title:'Для чего тебе сечения?',sub:'Подберём задачи под твою цель.',opts:[['exam','exam','Готовлюсь к ЕГЭ','Профиль, задача по стереометрии'],['school','school','Проходим в школе','10–11 класс, контрольные'],['fun','fun','Просто интересно','Разобраться для себя']]},
   {key:'sech-self',title:'Сечения уже строил?',sub:'От этого зависит, с чего начнём.',opts:[['new','new','Ни разу','Начнём с самого начала'],['some','some','Немного умею','Короткий тест покажет, что уже умеешь'],['sure','sure','Строю уверенно','Тест — и сразу к своему уровню']]},
   {key:'sech-goal',title:'Сколько задач в день?',sub:'Цель дня можно поменять на главной.',opts:[['1','1','Спокойно','1 задача — 5 минут'],['3','3','Обычно','3 задачи — 15 минут'],['5','5','Серьёзно','5 задач — 25 минут']]}
 ];
 let onbI=0;const onbAns={};
+// про сечения спрашиваем только тех, кто выбрал стереометрию
+let ONB=ONB3;const onbList=()=>COURSES.list().length<2?ONB3:onbAns['sech-course']&&onbAns['sech-course']!=='stereo'?[ONB_COURSE,ONB3[2]]:[ONB_COURSE,...ONB3];
 function showOnb(i){
-  onbI=i;const q=ONB[i];$('onb').hidden=false;
+  ONB=onbList();onbI=i;const q=ONB[i];$('onb').hidden=false;
   $('onb-fill').style.width=`${(i+1)/ONB.length*100}%`;
   $('onb-count').textContent=`Вопрос ${i+1} из ${ONB.length}`;
   $('onb-title').textContent=q.title;$('onb-sub').textContent=q.sub;
   $('onb-back').style.visibility=i?'visible':'hidden';
   $('onb-opts').innerHTML=q.opts.map(([v,ic,t,s])=>`<button class="onb-opt" data-v="${v}" aria-pressed="${onbAns[q.key]===v}"><span class="onb-ic">${/^\d$/.test(ic)?`<b>${ic}</b>`:`<svg viewBox="0 0 24 24">${OI[ic]}</svg>`}</span><span><b>${esc(t)}</b><small>${esc(s)}</small></span></button>`).join('');
   $('onb-opts').querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{onbAns[q.key]=b.dataset.v;
-    $('onb-opts').querySelectorAll('[data-v]').forEach(x=>x.setAttribute('aria-pressed',x===b));$('onb-go').disabled=false;});
+    $('onb-opts').querySelectorAll('[data-v]').forEach(x=>x.setAttribute('aria-pressed',x===b));$('onb-go').disabled=false;if(q===ONB_COURSE){ONB=onbList();$('onb-count').textContent=`Вопрос 1 из ${ONB.length}`;$('onb-fill').style.width=`${100/ONB.length}%`;}});
   $('onb-go').disabled=!onbAns[q.key];
   const last=i===ONB.length-1;
-  $('onb-go').textContent=!last?'Дальше':onbAns['sech-self']&&onbAns['sech-self']!=='new'?'Пройти входной тест':'Начать первый урок';
+  $('onb-go').textContent=!last?'Дальше':ONB.includes(ONB3[1])&&onbAns['sech-self']&&onbAns['sech-self']!=='new'?'Пройти входной тест':'Начать первый урок';
   const c=$('onb').querySelector('.onb-in');c.classList.remove('in');void c.offsetWidth;c.classList.add('in');
 }
 function closeOnb(go){
@@ -3139,7 +3446,8 @@ function closeOnb(go){
   const lv={new:0,some:1,sure:2}[onbAns['sech-self']];if(lv!=null){level=lv;store.set('sech-level',lv);stage=[1,3,4][lv];store.set('sech-stage',stage);}
   renderLearn();
   // «немного умею» and «уверенно» both take the entrance test: it skips the topics already known
-  if(go)location.hash=onbAns['sech-self']&&onbAns['sech-self']!=='new'?'test':'lesson-1';
+  const oc=onbAns['sech-course'],st0=!oc||oc==='stereo';
+  if(go)location.hash=st0&&onbAns['sech-self']&&onbAns['sech-self']!=='new'?'test':'lesson-'+(COURSES.lessons(oc||'stereo')[0]+1);
 }
 $('onb-go').onclick=()=>onbI<ONB.length-1?showOnb(onbI+1):closeOnb(true);
 $('onb-back').onclick=()=>onbI&&showOnb(onbI-1);
@@ -3147,8 +3455,8 @@ $('onb-skip').onclick=()=>closeOnb(false);
 function goPractice(){
   $('lcard').hidden=true;
   const wasLesson=!!lesson||!!walk||!!ownTask||!!hwRun||!!sbx||sbxStale;if(sbx)sbxLeave();hwOff();lesson=null;walk=null;ownTask=null;
-  history.replaceState(null,'',location.pathname+location.search);
-  if(wasLesson||!st)newTask();
+  history.replaceState(null,'',location.pathname+location.search+'#practice'); // практика со своим адресом: пустой адрес теперь всегда главная
+  if(wasLesson||!st||st.borrowed)newTask();
   showView('train');renderAll();
 }
 function route(){
@@ -3161,7 +3469,8 @@ function route(){
   if(h==='#solve'){goSolve();return;}
   if(h==='#solve-try'){if(ownTask){showView('train');renderAll();}else goSolve();return;}
   if(h==='#solve-run'){if(walk){showView('train');renderAll();}else goSolve();return;}
-  if(h==='#learn'){lesson=null;showView('learn');return;}
+  if(h==='#learn'){courseView=null;lesson=null;showView('learn');return;}
+  {const c=COURSES.list().find(c=>c.hash===h);if(c){lesson=null;openCourse(c.id);return;}}
   if(h==='#sandbox'){if(sbx){showView('train');draw();}else startSandbox();return;}
   if(m&&LESSONS[+m[1]-1]){if(!lesson||lesson.i!==+m[1]-1)startLesson(+m[1]-1);return;}
   if(h==='#test'){if(!lesson||!lesson.placement)startPlacement();return;}
@@ -3187,25 +3496,27 @@ window.addEventListener('resize',draw);
 new ResizeObserver(draw).observe(cv);
 window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',themeChanged);
 new MutationObserver(themeChanged).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
-if(document.fonts)document.fonts.ready.then(draw);
-newTask();
+{const f=()=>{labelW.clear();draw();};if(document.fonts){document.fonts.ready.then(f);document.fonts.addEventListener&&document.fonts.addEventListener('loadingdone',f);}}
 // first visit: open the course; later visits keep whatever the link says
-if(!location.hash&&!lessonsDone().length&&store.get('sech-visited','')!=='1')history.replaceState(null,'','#learn');
+if(!location.hash)history.replaceState(null,'','#learn'); // sechenia.ru без адреса раздела — всегда главная (раньше открывалась практика)
 // a link with a teacher's task opens the task at once: the welcome and the questions wait for a usual visit
 const hwLink=/^#(hw|task=|solve-text=|practice)/.test(location.hash); // пришёл по ссылке с задачей — сразу к делу, без приветствия
 const firstVisit=!hwLink&&!lessonsDone().length&&store.get('sech-visited','')!=='1'&&store.get('sech-onb','')!=='1';
 if(!hwLink)store.set('sech-visited','1');
 document.querySelectorAll('[data-arrow]').forEach(b=>b.insertAdjacentHTML('beforeend',ICON_ARROW));
 route();
-// the demo of the welcome screen: the real walkthrough of a task by the trace method, driven by the scroll
+// задача практики нужна не на главной: готовим её, когда страница уже показана
+if(!st)(window.requestIdleCallback||(f=>setTimeout(f,400)))(()=>{if(!st)newTask();},{timeout:1500});
+// the demo of the welcome screen: the real walkthrough of a short task, driven by the scroll
 window.SECH_DATA={STAGES,ALBUM};
 window.SECH_HOME=()=>{document.body.classList.remove('try-mode','demo-mode');goLearn();scrollTo(0,0);};
 window.SECH_DEMO={start(){form.solid='cube';form.labels=solidDefLabels('cube');form.kind=null;
-    form.points=[{name:'K',kind:'edge',a:'A',b:'A1',p:1,q:1},{name:'L',kind:'edge',a:'B',b:'C',p:1,q:2},{name:'M',kind:'edge',a:'C1',b:'D1',p:1,q:1}];
+    // короткий пример: соединить точки, провести параллельную, отметить вершину — главное за 4 шага
+    form.points=[{name:'K',kind:'edge',a:'A',b:'A1',p:1,q:1},{name:'L',kind:'edge',a:'B',b:'B1',p:1,q:2},{name:'M',kind:'edge',a:'C',b:'C1',p:2,q:1}];
     const b=buildTask({solid:form.solid,labels:form.labels,points:form.points});if(b.error)return 0;b.title='Куб ABCDA1B1C1D1';
     document.body.classList.add('try-mode','demo-mode');startWalk(b);return walk&&walk.solvable?walk.acts.length:0;},
   go(k){if(walk&&walk.solvable&&k!==walk.k)walkGo(k,k>walk.k);},
-  stop(){walk=null;document.body.classList.remove('demo-mode');}};
+  stop(){walk=null;document.body.classList.remove('demo-mode','try-mode');}};
 // the try-out of the welcome screen: a real drawing, a real (very easy) task, guided step by step
 window.SECH_TRY=onDone=>{
   const def={title:'Первое сечение',level:0,solid:'cube',given:[['B1','A1',[2,3],'K'],['B1','C1',[2,3],'L'],['B1','B',[1,3],'M']],
@@ -3226,6 +3537,7 @@ const examClock=()=>{const s=Math.max(0,Math.round((Date.now()-(lesson&&lesson.e
 function ratioWords(v){for(let q=1;q<=60;q++){const p=v*q;if(Math.abs(p-Math.round(p))<1e-6)return `${Math.round(p)} : ${q}`;}return String(Math.round(v*1000)/1000).replace('.',',');}
 // задача практики решена: обоснуй каждый шаг своего построения
 function startJustify(){
+  if(typeof SECH_PAY!=='undefined'&&!SECH_PAY.feature('justify'))return;
   if(!st||!isSolved(st)||lesson||typeof JUSTIFY==='undefined')return;
   const saved=cloneState(st);saved.fitRad=st.fitRad;
   const def={title:'Обоснование построения',solid:solidKey,given:st.given,justifyRun:true,steps:[{type:'justify'}]};
@@ -3243,6 +3555,7 @@ function finishJustify(){
 }
 // режим ЕГЭ: а) построй и обоснуй, б) отношение, в котором сечение делит ребро. Таймер, без подсказок
 function startExam(){
+  if(typeof SECH_PAY!=='undefined'&&!SECH_PAY.feature('exam'))return;
   const e=typeof JUSTIFY!=='undefined'&&JUSTIFY.exam();if(!e)return goPractice();
   const nm=e.given.map(g=>g.name).join('');
   const def={title:'Задание 14 · режим ЕГЭ',solid:e.solid,given:e.given,exam:true,steps:[

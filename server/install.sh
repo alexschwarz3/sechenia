@@ -20,6 +20,9 @@ chown -R pocketbase:pocketbase /opt/pocketbase
 # секреты (.env) живут только на сервере
 [ -f /opt/pocketbase/.env ] || { install -m 600 -o pocketbase -g pocketbase /dev/null /opt/pocketbase/.env; }
 # секрет, по которому сервер отличает первый вход через Google от попытки создать аккаунт напрямую через API
+# публичный IP сервера — для вебхука Telegram (main.pb.js)
+IP4=$(ip -4 route get 1.1.1.1 | grep -o "src [0-9.]*" | cut -d" " -f2)
+sed -i "/^PUBLIC_IP=/d" /opt/pocketbase/.env; [ -n "$IP4" ] && echo "PUBLIC_IP=$IP4" >> /opt/pocketbase/.env
 grep -q '^OAUTH_GATE=' /opt/pocketbase/.env || echo "OAUTH_GATE=$(openssl rand -hex 24)" >> /opt/pocketbase/.env
 install -m 644 "$HERE/pocketbase.service" /etc/systemd/system/pocketbase.service
 
@@ -37,6 +40,7 @@ install -m 755 "$HERE/backup.sh" /usr/local/bin/sechenia-backup
 install -m 755 "$HERE/health.sh" /usr/local/bin/sechenia-health
 install -m 755 "$HERE/secrets.sh" /usr/local/bin/sechenia-secrets
 install -m 755 "$HERE/domain.sh" /usr/local/bin/sechenia-domain
+install -m 755 "$HERE/support-admin.sh" /usr/local/bin/sechenia-support-admin
 install -m 644 "$HERE/sechenia.cron" /etc/cron.d/sechenia
 
 systemctl daemon-reload

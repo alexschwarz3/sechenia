@@ -2,7 +2,7 @@
 // SOLIDLOOK.svg — маленькая неподвижная фигура (темы, цель дня); SOLIDLOOK.spin — живая фигура, которую крутят пальцем.
 const SOLIDLOOK=(()=>{
   // у каждой темы своя фигура: по ней видно, где ты в курсе
-  const THEME_SOLID=['cube','tetra','prism','box','pyr4','prism6','pyr3','cube','pyr4','prism4','slant','pyr6','frustum'];
+  const THEME_SOLID=['cube','tetra','prism','box','pyr4','prism6','pyr3','cube','pyr4','prism4','slant','pyr6','frustum','prism5','tetra','trap','pyr5','pyrSA','box'];
   const themeSolid=k=>THEME_SOLID[k]||'cube';
   const YAW=-0.55,PITCH=0.42;
   function rot(p,yaw,pitch){
@@ -44,15 +44,18 @@ const SOLIDLOOK=(()=>{
     host.querySelectorAll('canvas.look-spin').forEach(c=>c.remove());
     const cv=document.createElement('canvas');cv.className='look-spin';cv.setAttribute('aria-hidden','true');host.prepend(cv);
     const ctx=cv.getContext('2d'),reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let yaw=YAW-(reduce?0:0.9),vel=reduce?0:0.035,pitch=PITCH,drag=null,raf=0,stopped=false,born=performance.now();
+    let yaw=YAW-(reduce?0:0.9),vel=reduce?0:0.0021,pitch=PITCH,drag=null,trail=[],prev=0,raf=0,stopped=false,born=performance.now();
     const from=o.from==null?0:o.from,dur=reduce?0:1300;
-    const col=n=>getComputedStyle(cv).getPropertyValue(n).trim();
+    // цвета темы спрашиваем раз за кадр, а не на каждую линию
+    let cs=null;const memo={},col=n=>memo[n]||(memo[n]=cs.getPropertyValue(n).trim());
     function frame(now){
       raf=0;if(stopped)return;
       const W=cv.clientWidth,H=cv.clientHeight,dpr=Math.min(2,window.devicePixelRatio||1);if(!W||!H){raf=requestAnimationFrame(frame);return;}
-      if(cv.width!==Math.round(W*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);}
+      if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);}
       const e=dur?Math.min(1,(now-born)/dur):1,ease=1-Math.pow(1-e,3),tt=from+(t-from)*ease;
-      if(!drag){yaw+=vel;vel*=0.94;if(Math.abs(vel)<0.0004)vel=0;}
+      cs=getComputedStyle(cv);for(const k in memo)delete memo[k];
+      const dt=prev&&now-prev<120?now-prev:16.7;prev=now; // скорость — в рад/мс: одинаково при любой частоте кадров
+      if(!drag){const f=Math.exp(-dt/270);yaw+=vel*270*(1-f);vel*=f;if(Math.abs(vel)<2.4e-5)vel=0;}
       const size=Math.min(W,H),sc=scene(key,tt,yaw,pitch,size,o.pad||14);
       ctx.setTransform(dpr,0,0,dpr,(W-size)/2*dpr,(H-size)/2*dpr);ctx.clearRect(-W,-H,3*W,3*H);
       ctx.lineJoin='round';ctx.lineCap='round';
@@ -72,12 +75,13 @@ const SOLIDLOOK=(()=>{
       if(drag||vel||e<1)raf=requestAnimationFrame(frame);
     }
     const kick=()=>{if(!raf)raf=requestAnimationFrame(frame);};
-    cv.addEventListener('pointerdown',ev=>{drag={x:ev.clientX,y:ev.clientY,t:performance.now()};vel=0;cv.setPointerCapture(ev.pointerId);kick();
+    cv.addEventListener('pointerdown',ev=>{drag={x:ev.clientX,y:ev.clientY,t:performance.now()};vel=0;trail=[];cv.setPointerCapture(ev.pointerId);kick();
       if(o.onSpin)o.onSpin();});
     cv.addEventListener('pointermove',ev=>{if(!drag)return;const dx=ev.clientX-drag.x,dy=ev.clientY-drag.y;
-      yaw+=dx*0.012;vel=dx*0.012;if(ev.pointerType==='mouse')pitch=Math.max(-0.2,Math.min(1.2,pitch+dy*0.008));
+      yaw+=dx*0.012;const t=performance.now();trail=trail.filter(m=>t-m.t<100);trail.push({t,y:yaw});if(ev.pointerType==='mouse')pitch=Math.max(-0.2,Math.min(1.2,pitch+dy*0.008));
       drag.x=ev.clientX;drag.y=ev.clientY;kick();});
-    const up=()=>{drag=null;kick();};
+    const up=()=>{if(!drag)return;drag=null;const a=trail[0],b=trail[trail.length-1];
+      vel=a&&a!==b&&performance.now()-b.t<60&&b.t-a.t>=12?Math.max(-0.015,Math.min(0.015,(b.y-a.y)/(b.t-a.t))):0;kick();};
     cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
     cv._stop=()=>{stopped=true;if(raf)cancelAnimationFrame(raf);};
     cv._redraw=kick;

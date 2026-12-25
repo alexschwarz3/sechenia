@@ -31,8 +31,10 @@ onBootstrap((e) => {
     { label: "POST /api/sech/register", maxRequests: 5, duration: 600, audience: "" },
     { label: "POST /api/sech/email", maxRequests: 5, duration: 300, audience: "" },
     { label: "POST /api/sech/tg/start", maxRequests: 10, duration: 300, audience: "" },
+    { label: "POST /api/sech/pay", maxRequests: 10, duration: 600, audience: "" },
     { label: "*:auth", maxRequests: 20, duration: 60, audience: "" },
     { label: "POST /api/sech/join", maxRequests: 10, duration: 60, audience: "" },
+    { label: "POST /api/sech/ev", maxRequests: 30, duration: 60, audience: "" },
     { label: "/api/sech/", maxRequests: 240, duration: 60, audience: "" },
     { label: "/api/", maxRequests: 300, duration: 10, audience: "" },
   ];
@@ -65,7 +67,9 @@ onBootstrap((e) => {
         $app.store().set("tgBot", me.json.result.username);
         const hook = (env("API_URL") || "https://api.sechenia.ru") + "/api/sech/tg/hook";
         const r = $http.send({ url: api + "/setWebhook", method: "POST", headers: { "Content-Type": "application/json" }, timeout: 15,
-          body: JSON.stringify({ url: hook, secret_token: S.tgSecret(), allowed_updates: ["message"], drop_pending_updates: true }) });
+          body: JSON.stringify(Object.assign({ url: hook, secret_token: S.tgSecret(), allowed_updates: ["message", "callback_query"], drop_pending_updates: true },
+          // IP сервера явно: после переезда Telegram иначе ещё долго шлёт по старому адресу из своего DNS-кэша
+          env("PUBLIC_IP") ? { ip_address: env("PUBLIC_IP") } : {})) });
         console.log("telegram webhook", r.statusCode, hook);
       } else console.log("telegram: токен не подошёл", me.statusCode);
     } catch (err) { console.log("telegram недоступен", err); }
@@ -121,6 +125,29 @@ onRecordAuthWithOAuth2Request((e) => {
 }, "users");
 
 // неподтверждённые аккаунты (код запросили, но не ввели) удаляются через сутки
+// напоминания в Telegram: раз в 15 минут — кому пора
+cronAdd("sech-remind", "*/15 * * * *", () => {
+  try { const S = require(`${__hooks}/lib/sech.js`); S.remindTick(); } catch (e) { console.log("remind", e); }
+});
+
+// напоминания: включить/выключить с сайта (только если Telegram привязан к аккаунту)
+routerAdd("POST", "/api/sech/remind", (e) => {
+  const S = require(`${__hooks}/lib/sech.js`);
+  const body = e.requestInfo().body || {};
+  const u = $app.findRecordById("users", e.auth.id);
+  if (!u.getString("tg_id")) throw new BadRequestError("Сначала привяжи Telegram в «Способах входа».");
+  return e.json(200, { remind_at: S.remindSet(u, body.at) });
+}, $apis.requireAuth("users"));
+
+// ручной запуск напоминаний для проверки (только с сервера: секрет вебхука бота в заголовке)
+routerAdd("POST", "/api/sech/remind/run", (e) => {
+  const S = require(`${__hooks}/lib/sech.js`);
+  if (!$security.equal(e.request.header.get("X-Sech-Admin"), S.tgSecret() || "-")) throw new ForbiddenError();
+  const body = e.requestInfo().body || {};
+  if (body.user) { const u = $app.findRecordById("users", String(body.user)); return e.json(200, { sent: S.remindOne(u, Date.now(), !!body.force), remind_at: $app.findRecordById("users", u.id).getInt("remind_at") }); }
+  return e.json(200, { sent: S.remindTick() });
+});
+
 cronAdd("sech-cleanup", "17 4 * * *", () => {
   const old = new Date(Date.now() - 864e5).toISOString().replace("T", " ");
   const list = $app.findRecordsByFilter("users", "verified = false && has_pw = false && tg_id = '' && created < {:t}", "", 500, 0, { t: old });
@@ -132,7 +159,7 @@ routerAdd("GET", "/api/sech/config", (e) => {
   const users = $app.findCollectionByNameOrId("users");
   const has = (n) => users.oauth2.enabled && users.oauth2.providers.some((p) => p.name === n);
   return e.json(200, { mail: $app.settings().smtp.enabled || $os.getenv("DEV_MAIL") === "1", dev: $os.getenv("DEV_MAIL") === "1",
-    password: true, google: has("google"), tg: $app.store().get("tgBot") || "" });
+    password: true, google: has("google"), tg: $app.store().get("tgBot") || "", payments: require(`${__hooks}/lib/sech.js`).payMode() });
 });
 
 // ---------- аккаунт ----------
@@ -415,12 +442,14 @@ routerAdd("POST", "/api/sech/tg/hook", (e) => {
   const S = require(`${__hooks}/lib/sech.js`);
   if (!$app.store().get("tgBot") || !$security.equal(e.request.header.get("X-Telegram-Bot-Api-Secret-Token"), S.tgSecret())) throw new ForbiddenError();
   const body = e.requestInfo().body || {};
+  if (body.callback_query) { S.tgCallback(body.callback_query); return e.json(200, {}); } // кнопки меню поддержки
   const m = body.message;
   if (!m || !m.from || !m.chat || m.chat.type !== "private") return e.json(200, {});
   const tg = String(m.from.id), text = String(m.text || "");
   const mm = text.match(/^\/start\s+([A-Za-z0-9]{24})$/);
   const r = mm ? S.tgRow(mm[1]) : null;
-  if (!r) { S.tgSend(m.chat.id, mm ? "Ссылка для входа устарела. Нажми «Войти через Telegram» на сайте ещё раз." : "Это бот для входа в тренажёр «Сечения». Нажми на сайте «Войти через Telegram» — и вернись сюда."); return e.json(200, {}); }
+  if (mm && !r) { S.tgSend(m.chat.id, "Ссылка для входа устарела. Нажми «Войти через Telegram» на сайте ещё раз."); return e.json(200, {}); }
+  if (!r) { S.tgSupport(m); return e.json(200, {}); } // не вход — вопрос в поддержку (или команда админа)
   if (r.getString("user")) {
     const other = $app.findRecordsByFilter("users", "tg_id = {:t}", "", 1, 0, { t: tg });
     if (other.length && other[0].id !== r.getString("user")) { $app.delete(r); S.tgSend(m.chat.id, "Этот Telegram уже привязан к другому аккаунту на сайте."); return e.json(200, {}); }
@@ -456,4 +485,96 @@ routerAdd("POST", "/api/sech/tg/check", (e) => {
   }
   $app.delete(r);
   return $apis.recordAuthResponse(e, u, "telegram");
+});
+
+// ---------- оплата через ЮKassa: полный доступ ----------
+// что открыто человеку: срок полного доступа, лимиты бесплатной части, включена ли оплата
+routerAdd("GET", "/api/sech/access", (e) => {
+  const S = require(`${__hooks}/lib/sech.js`);
+  const u = e.auth && e.auth.collection().name === "users" ? $app.findRecordById("users", e.auth.id) : null;
+  const out = S.accessOut(u);
+  const day = String(e.request.url.query().get("day") || "");
+  if (u && /^\d{4}-\d{2}-\d{2}$/.test(day)) out.today = { task: S.usageHit(u.id, day, "task", true), photo: S.usageHit(u.id, day, "photo", true) };
+  return e.json(200, out);
+});
+
+// создать платёж: только вошедшим; ЮKassa вернёт адрес страницы оплаты
+routerAdd("POST", "/api/sech/pay", (e) => {
+  const S = require(`${__hooks}/lib/sech.js`);
+  if (S.payMode() === "off") throw new BadRequestError("Оплата пока не работает.");
+  const body = e.requestInfo().body || {};
+  const plan = S.PLANS[String(body.plan || "")];
+  if (!plan) throw new BadRequestError("Нет такого тарифа.");
+  const amount = S.priceOf(plan);
+  const u = $app.findRecordById("users", e.auth.id);
+  const email = String(body.email || u.email() || "").trim().toLowerCase();
+  const receipt = ($os.getenv("YK_RECEIPT") || "") === "1";
+  if (receipt && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) throw new BadRequestError("Укажи почту — на неё придёт чек.");
+  const row = new Record($app.findCollectionByNameOrId("payments"));
+  row.set("user", u.id); row.set("plan", body.plan); row.set("amount", amount); row.set("status", "pending"); row.set("test", S.payMode() === "test");
+  $app.save(row);
+  const site = ($os.getenv("SITE_URL") || "https://sechenia.ru/").replace(/\/?$/, "/");
+  const req = {
+    amount: { value: amount.toFixed(2), currency: "RUB" }, capture: true,
+    confirmation: { type: "redirect", return_url: site + "#paid=" + row.id },
+    description: plan.receipt, metadata: { pay: row.id, plan: body.plan },
+  };
+  if (receipt) req.receipt = { customer: { email: email }, items: [{ description: plan.receipt, quantity: "1.00", amount: { value: amount.toFixed(2), currency: "RUB" }, vat_code: 1, payment_mode: "full_payment", payment_subject: "service" }] };
+  let p;
+  try { p = S.yk("POST", "/payments", req, row.id); }
+  catch (err) { row.set("status", "canceled"); $app.save(row); throw err; }
+  row.set("yk_id", p.id); $app.save(row);
+  return e.json(200, { id: row.id, url: p.confirmation && p.confirmation.confirmation_url });
+}, $apis.requireAuth("users"));
+
+// после возврата с оплаты сайт спрашивает, чем кончилось (сервер сам перепроверяет у ЮKassa)
+routerAdd("POST", "/api/sech/pay/check", (e) => {
+  const S = require(`${__hooks}/lib/sech.js`);
+  const body = e.requestInfo().body || {};
+  let row;
+  try { row = $app.findRecordById("payments", String(body.id || "")); } catch (err) { throw new NotFoundError("Платёж не найден."); }
+  if (row.getString("user") !== e.auth.id) throw new NotFoundError("Платёж не найден.");
+  if (row.getString("yk_id") && row.getString("status") === "pending") row = S.applyPayment(row);
+  const u = $app.findRecordById("users", e.auth.id);
+  return e.json(200, { status: row.getString("status"), plan: row.getString("plan"), amount: row.getFloat("amount"), access: S.accessOut(u) });
+}, $apis.requireAuth("users"));
+
+// уведомления ЮKassa: телу не верим — берём id и спрашиваем платёж у ЮKassa сами
+routerAdd("POST", "/api/sech/yk/hook", (e) => {
+  const S = require(`${__hooks}/lib/sech.js`);
+  const body = e.requestInfo().body || {};
+  const id = body && body.object && String(body.object.id || "");
+  if (!id || !/^[A-Za-z0-9-]{10,64}$/.test(id)) return e.json(200, {});
+  const row = $app.findRecordsByFilter("payments", "yk_id = {:i}", "", 1, 0, { i: id })[0];
+  if (!row) return e.json(200, {}); // чужой или неизвестный платёж
+  S.applyPayment(row);
+  return e.json(200, {});
+});
+
+// дневные лимиты бесплатной части: задача в практике (5) и разбор по фото (1); с полным доступом — без счёта
+routerAdd("POST", "/api/sech/usage", (e) => {
+  const S = require(`${__hooks}/lib/sech.js`);
+  const body = e.requestInfo().body || {};
+  const u = $app.findRecordById("users", e.auth.id), acc = S.accessOut(u);
+  if (acc.full || acc.payments === "off") return e.json(200, { ok: true, full: acc.full });
+  const kind = String(body.kind || ""), day = String(body.day || "");
+  const before = S.usageHit(u.id, day, kind, true);
+  if (before >= S.LIMITS[kind]) return e.json(200, { ok: false, n: before, limit: S.LIMITS[kind] });
+  const n = S.usageHit(u.id, day, kind, false);
+  return e.json(200, { ok: true, n: n, limit: S.LIMITS[kind] });
+}, $apis.requireAuth("users"));
+
+// ---------- анонимный счётчик шагов (без согласия: ни id, ни IP, ни адреса не сохраняются) ----------
+// сайт шлёт название шага не чаще раза в день с устройства; сервер прибавляет 1 к счётчику «день по Москве + шаг».
+// Смотреть: sqlite3 data.db "select * from sech_ev order by day desc, n desc"
+routerAdd("POST", "/api/sech/ev", (e) => {
+  const NAMES = ["open", "seo_open", "intro_done", "task_solved", "lesson_done", "signup", "paywall", "pw_topic", "pw_task", "pw_photo",
+    "pw_exam", "pw_justify", "pw_redo", "pw_buy", "tarify_open", "buy_click", "checkout_start", "purchase"];
+  const body = e.requestInfo().body || {};
+  const name = String(body.e || "");
+  if (NAMES.indexOf(name) < 0) return e.json(200, {});
+  const day = new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10); // Москва, UTC+3
+  $app.db().newQuery("INSERT INTO sech_ev (day, name, n) VALUES ({:d}, {:n}, 1) ON CONFLICT(day, name) DO UPDATE SET n = n + 1")
+    .bind({ d: day, n: name }).execute();
+  return e.json(200, {});
 });

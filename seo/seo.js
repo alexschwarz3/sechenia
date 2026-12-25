@@ -34,3 +34,12 @@
     location.href=f.getAttribute('action')+(t?'#solve-text='+encodeURIComponent(t):'#solve');
   }));
 })();
+
+// Цена запуска на /tarify/: после 23:59 по Москве даты data-until показываем обычную цену (страницу пересоберут позже).
+(function(){
+  document.querySelectorAll('[data-until]').forEach(el=>{
+    if(Date.now()<=Date.parse(el.dataset.until+'T23:59:59+03:00'))return;
+    if(el.classList.contains('launch-note')){el.hidden=true;return;}
+    const lp=el.querySelector('.lp'),rp=el.querySelector('.rp');if(lp&&rp){lp.hidden=true;rp.hidden=false;}
+  });
+})();
